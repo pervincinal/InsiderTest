@@ -1,6 +1,6 @@
 {
   "board": {
-    "title": "Lövhə · 28 noyabr, gün 71",
+    "title": "Lövhə · 29 noyabr, gün 72",
     "stats": [
       {
         "b": "build 27",
@@ -11,19 +11,19 @@
         "s": "səviyyə bot ilə keçir"
       },
       {
-        "b": "2890",
+        "b": "2909",
         "s": "unit test, e2e 199 + 4 + 6 + WebKit + soak"
       },
       {
-        "b": "81,0 kB",
-        "s": "ilk yükləmə (büdcə 82, boşluq 1,0 kB); hiss balı 13/14"
+        "b": "81,3 kB",
+        "s": "ilk yükləmə (büdcə 82, boşluq 0,7 kB); hiss balı 13/14"
       },
       {
-        "b": "46 gün",
+        "b": "47 gün",
         "s": "rəyin gözlənilir"
       }
     ],
-    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 69–71). Statuslar 28 noyabr vəziyyətidir."
+    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 70–72). Statuslar 29 noyabr vəziyyətidir."
   },
   "team": [
     {
@@ -42,11 +42,11 @@
         "build nömrəsi, commit və push"
       ],
       "recent": [
+        "Gün 72: ikinci baxış dövrü — dünənki tənbəl-yükləmə kodunun 7 tapıntısı (1 regressiya) eyni gün bağlandı; 570 e2e təkrarı yük altında 0 uğursuz; build 27 mətnləri və plan 68–71-ci günlərlə yeniləndi; artefakt v87.",
         "Gün 71: on ikinci (son) kod baxışı — AI modulu: 8 tapıntı, 2-si neytral və daxil, 6-sı ölçülüb playtest-dən sonraya yamaq kimi saxlanılıb; playtest günü quru məşqi 3 iki tənbəl-yükləmə xətası tapdı, hər ikisi eyni gün düzəldildi; artefakt v86.",
-        "Gün 70: ilk yükləmə paketi 0,9 kB yüngülləşdi (boşluq 0,4 → 1,3 kB); on birinci kod baxışı (playtest qapı alətləri) — 10 tapıntı eyni gün bağlandı, qapı nəticələri bayt-bayt eyni; artefakt v85.",
-        "Gün 69: doqquzuncu (səs) və onuncu (hissəciklər) kod baxışları — 12 tapıntı eyni gün bağlandı; ilk yükləmə paketinin tərkibi ölçüldü (boşluq 0,4 kB), iki yüngülləşdirmə maddəsi qeydə alındı; artefakt v84."
+        "Gün 70: ilk yükləmə paketi 0,9 kB yüngülləşdi (boşluq 0,4 → 1,3 kB); on birinci kod baxışı (playtest qapı alətləri) — 10 tapıntı eyni gün bağlandı, qapı nəticələri bayt-bayt eyni; artefakt v85."
       ],
-      "status": "Bu gün işlədi · sabah gün 72 (sakit rejim)"
+      "status": "Bu gün işlədi · sabah gün 73 (sakit rejim)"
     },
     {
       "id": "game-designer",
@@ -102,9 +102,9 @@
         "src/main.ts"
       ],
       "recent": [
+        "Gün 72: REV-83…89 (fable) — yenidən yüklənən səviyyə hissəsi düzgün formada gəlir (regressiya), çağırış nəticəsi hissə uğursuz olanda geri ilə çıxış, Diaqnostika sətri gec gələn hissə ilə yazılır, yoxlama sorğusu servis işçisindən keçmir, nəticə hissəsinin isitməsi xəritədən sonra, bir avtomatik təkrar; +19 test.",
         "Gün 71: QA-49-1/2 (fable) — uğursuz yüklənən nəticə / çağırış hissəsi təkrar yükləməde düzgün açılır (əvvəl TypeError, nəticə ekranı vuruş kadrında ilişirdi), Diaqnostika sətri hissə gələndə yazılır, ilişmiş asılılıq bir avtomatik yenidən yükləmə ilə açılır; +13 unit, +3 e2e test.",
-        "Gün 70: PERF-16 — gündəlik / həftəlik nəticə qeydiyyatı və servis işçisi isitməsi tənbəl hissəyə çıxdı (−897 B, 81,6 → 80,7 kB); çağırış nəticəsi hissə gələnə qədər vuruş kadrında gözləyir, iki dəfə yazılmır; +6 test; e2e 29 + 6 yaşıl.",
-        "Gün 69: REV-59…64 — hissəcik qatı \"azaldılmış hərəkət\"i canlı oxuyur, iqtisadiyyat hissəsi yüklənməsə yenidən cəhd edilir, DAVAM ET-dən sonra bütün qüllələr birdən \"zərbə\" halqası göstərmir, toplanma animasiyası sürətli kadrda ötürülmür; +6 test, eager +31 B. PERF-15: ilk yükləmə paketinin tərkibi (sonnet)."
+        "Gün 70: PERF-16 — gündəlik / həftəlik nəticə qeydiyyatı və servis işçisi isitməsi tənbəl hissəyə çıxdı (−897 B, 81,6 → 80,7 kB); çağırış nəticəsi hissə gələnə qədər vuruş kadrında gözləyir, iki dəfə yazılmır; +6 test; e2e 29 + 6 yaşıl."
       ],
       "status": "Bu gün işlədi (fable)"
     },
@@ -114,7 +114,7 @@
       "role": "Düşmən və bot",
       "color": "#c9453d",
       "tag": "gözləyir",
-      "cls": "",
+      "cls": "wait",
       "does": "Düşmən şəxsiyyətlərini (hücumçu, tısbağa, fürsətçi), çətinlik artımını və istinad botunu yazır. Bot hər səviyyəni udmalıdır — bu, \"səviyyə keçilə bilər\" sübutudur; sadə oyunçu xətti isə ilk dəfə oynayanı modelləşdirir.",
       "owns": [
         "tower-clash/src/ai/",
@@ -125,7 +125,7 @@
         "Gün 63: AI-D1 — 60 gün daily + 12 həftə weekly: referans oyunçu hamısını qazanır; sadə xətt 41-lean-də uduzur → dizayner qərarı.",
         "Gün 49: LevelDef.ai səviyyə-səviyyə açar — sxem, validator, play.ts, headless; heç bir səviyyə qoymur, hər şey bayt-bayt eyni (+11 B)"
       ],
-      "status": "Bu gün işlədi (fable)"
+      "status": "Gözləyir · 6 yamaq playtest-dən sonra"
     },
     {
       "id": "level-designer",
@@ -161,9 +161,9 @@
         "Bugs bölməsi"
       ],
       "recent": [
+        "Gün 72: QA-50 — son 10 günün e2e səthinin CI-şəkilli təkrarı: 570 test, 0 uğursuz, 0 qeyri-sabit, dayanma dökümü yox; smoke testi yük 17–19-da büdcənin 87 %-inə çatır — yalnız izləmə.",
         "Gün 71: QA-49 quru məşq 3 — 15 səviyyə + gündəlik + həftəlik real UI-da, hər çağırış bir dəfə yazıldı, jurnal 20/20 MATCH; bloklanmış yükləmə halında iki xəta (QA-49-1/2) tapıldı. QA-48: --twist --level N bir səviyyəni işlədir.",
-        "Gün 70: REV-65…74 — playtest arqument analizi səhv yazılmış bayraqda susmur (əvvəl default kampaniya işləyib 0 ilə çıxırdı), --gate + --upgrades rədd edilir, --level N qapını N-N-ə daraldır, boş toxum siyahısı qapını keçmir, mina xətası doğru minaya; +14 test; qapılar bayt-bayt eyni.",
-        "Gün 68: QA-47 (sonnet) — qalan 127 ekran gözləməsi (26 spec) diaqnoz dökümlü köməkçiyə keçirildi; chromium 196 / PWA 6 / WebView 4 yaşıl; vaxt limitləri dəyişməyib."
+        "Gün 70: REV-65…74 — playtest arqument analizi səhv yazılmış bayraqda susmur (əvvəl default kampaniya işləyib 0 ilə çıxırdı), --gate + --upgrades rədd edilir, --level N qapını N-N-ə daraldır, boş toxum siyahısı qapını keçmir, mina xətası doğru minaya; +14 test; qapılar bayt-bayt eyni."
       ],
       "status": "Bu gün işlədi"
     },
@@ -215,7 +215,7 @@
       "role": "Mağaza və buraxılış",
       "color": "#6b8e23",
       "tag": "gözləyir",
-      "cls": "wait",
+      "cls": "",
       "does": "App Store və Google Play mətnlərini (4 dildə), kadrları, məxfilik siyasətini, buraxılış qeydlərini, TestFlight test planını və buraxılış siyahısını yazır. Hər iddianı kodla yoxlayır; səndən heç nə istəmir, lazım olanı siyahıya status ilə yazır.",
       "owns": [
         "docs/publishing/",
@@ -223,11 +223,11 @@
         "fastlane/"
       ],
       "recent": [
+        "Gün 72: PUB-47 (sonnet) — build 27 buraxılış qeydləri (EN + AZ) və TestFlight mətni 68–71-ci günlərlə yeniləndi (+ \"Hərəkəti azalt\" addımı; EN 1 621 / AZ 1 640 simvol); PLAN.md 29 noyabr vəziyyəti.",
         "Gün 68: PUB-46 (sonnet) — build 27 buraxılış qeydləri (EN + AZ) və TestFlight \"Nəyi test etməli\" mətni 62–67-ci günlərin 45 düzəlişi ilə yeniləndi (EN 1 442 / AZ 1 452 simvol); buraxılış siyahısının 8 sətri 25 noyabra tarixləndi.",
-        "Gün 62: PUB-45 — TestFlight \"Nəyi test etməli\" build 27 (EN 1 111 / AZ 1 122), Beta təsviri build 27-yə.",
-        "Gün 58: PUB-44 — buraxılış siyahısı §3/§4/§5/§8 15 noyabr vəziyyətində; Pages \"canlı deyil\" qeydləri hər yerdə düzəldildi; TestFlight planı build 27-yə."
+        "Gün 62: PUB-45 — TestFlight \"Nəyi test etməli\" build 27 (EN 1 111 / AZ 1 122), Beta təsviri build 27-yə."
       ],
-      "status": "Gözləyir · sakit rejim"
+      "status": "Bu gün işlədi (sonnet)"
     },
     {
       "id": "monetization-designer",
@@ -263,9 +263,9 @@
         "qərarlar (defaultlar hesabatda)"
       ],
       "recent": [
+        "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu — 5 dəqiqəlik iş) və AUD-Q1 / A2 (build 27 ilə cihaz yoxlaması + playtest vərəqi). Build 27: 13 kod baxışı, 570 e2e təkrarı təmiz, mətnlər hazır.",
         "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu — 5 dəqiqəlik iş) və AUD-Q1 / A2 (build 27 ilə cihaz yoxlaması + playtest vərəqi). Build 27 on iki kod baxışından keçib — baxış dövrü tamamlandı.",
-        "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu — 5 dəqiqəlik iş) və AUD-Q1 / A2 (build 27 ilə cihaz yoxlaması + playtest vərəqi). Build 27 on bir kod baxışından keçib.",
-        "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu — 5 dəqiqəlik iş) və AUD-Q1 / A2 (build 27 ilə cihaz yoxlaması + playtest vərəqi). Build 27 on kod baxışından keçib."
+        "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu — 5 dəqiqəlik iş) və AUD-Q1 / A2 (build 27 ilə cihaz yoxlaması + playtest vərəqi). Build 27 on bir kod baxışından keçib."
       ],
       "status": "Səndə: Apple müqaviləsi + cihaz yoxlaması (P0) + playtest vərəqi"
     }
@@ -307,32 +307,31 @@
       ]
     },
     {
-      "title": "Gün 71 — bağlandı (28 noyabr)",
+      "title": "Gün 72 — bağlandı (29 noyabr)",
       "items": [
         {
-          "id": "REV-0l",
+          "id": "REV-83…89",
           "p": "p2",
           "own": [
-            "ai-engineer",
-            "producer"
-          ],
-          "day": "bağlı",
-          "t": "AI baxışı: 2 neytral düzəliş daxil; 6 rəqib-davranışı düzəlişi ölçülüb yamaq kimi saxlanıldı (playtest-dən sonra Dizayner qərarı)."
-        },
-        {
-          "id": "QA-49 · QA-49-1/2",
-          "p": "p2",
-          "own": [
-            "qa-engineer",
             "frontend-engineer"
           ],
           "day": "bağlı",
-          "t": "Playtest quru məşqi 3 keçdi; tapılan iki tənbəl-yükləmə xətası düzəldildi."
+          "t": "Tənbəl-yükləmə bərpa kodunun ikinci baxışı: 7 tapıntı (1 regressiya) düzəldildi."
+        },
+        {
+          "id": "QA-50 · PUB-47 · DOC-11",
+          "p": "p3",
+          "own": [
+            "qa-engineer",
+            "publisher"
+          ],
+          "day": "bağlı",
+          "t": "570 e2e təkrarı təmiz; build 27 mətnləri və plan yeniləndi."
         }
       ]
     },
     {
-      "title": "Gün 72",
+      "title": "Gün 73",
       "items": [
         {
           "id": "CI",
@@ -340,8 +339,17 @@
           "own": [
             "producer"
           ],
-          "day": "gün 72",
-          "t": "Sakit rejim: CI izləmə; on iki kod baxışı tamamlandı — MM-15 və playtest gözlənilir."
+          "day": "gün 73",
+          "t": "Sakit rejim: CI izləmə — MM-15 və playtest gözlənilir."
+        },
+        {
+          "id": "QA-51",
+          "p": "p3",
+          "own": [
+            "qa-engineer"
+          ],
+          "day": "gün 73",
+          "t": "İki e2e halı: səviyyə hissəsi testinin yoxlama sorğusundan asılı olmaması; servis işçisinin yoxlama sorğusunu ötürməsi və keşin böyüməməsi."
         },
         {
           "id": "FEEL-2-1…3",
