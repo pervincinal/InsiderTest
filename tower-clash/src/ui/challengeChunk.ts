@@ -9,8 +9,10 @@ import { chunkBackoff, chunkFailures, loadChunk } from '../lazyChunk';
  * module map against the map itself). When it is not in at the outcome, the play screen holds the
  * result beat's frame and books the result once it lands (`PlayScreen.update` retries under the
  * src/lazyChunk.ts back-off, the existing load-failed toast once per failed download): the result is
- * never lost or booked twice. QA-49-2: the retry's `?r=` re-fetch names `recordChallengeResult` so it
- * resolves the module, not the raw chunk namespace Rollup wraps it in.
+ * never booked twice, and never lost while the player waits — REV-84: after a failed download platform
+ * back leaves for the map unbooked (no gold, streak or best; the challenge stays playable) rather than
+ * holding the player on the beat frame. QA-49-2: the retry's `?r=` re-fetch names `recordChallengeResult`
+ * so it resolves the module, not the raw chunk namespace Rollup wraps it in.
  * Not a static import of ./daily or ./weekly from anything src/main.ts reaches (tests/repo/hygiene.test.ts).
  */
 

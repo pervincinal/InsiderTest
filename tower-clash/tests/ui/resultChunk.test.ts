@@ -4,21 +4,23 @@ import { getPalette } from '../../src/render/palette';
 import type { HudPlayUi } from '../../src/render/hud';
 import { createAdSession } from '../../src/economy/adsFlow';
 import { RETRY_AFTER_MS, resetChunkFailuresForTests } from '../../src/lazyChunk';
-import type { SaveData } from '../../src/ui/save';
+import type { SaveData, SaveStorage } from '../../src/ui/save';
 import { defaultSave, setSaveStorageForTests } from '../../src/ui/save';
 import type { App, Screen } from '../../src/ui/screens';
 import { t } from '../../src/ui/i18n';
 import { setReducedMotionOverride } from '../../src/ui/motion';
 import { PlayScreen, RESULT_BEAT_MS } from '../../src/ui/play';
-import { resultChunkFailures, resultChunkLoaded } from '../../src/ui/resultChunk';
+import { queuedResultDiagCount, registerResultChunk, resultChunkFailures, resultChunkLoaded, warmResultChunk } from '../../src/ui/resultChunk';
+import { diagRows } from '../../src/ui/diagnostics';
 import { makeLevel } from '../helpers';
 
 /*
  * PERF-11: the result screen is a lazy chunk (src/ui/resultChunk.ts). This file does not import
- * tests/registerResult.ts: the chunk starts out missing and its download fails until `net.offline`
- * is cleared. The play screen must then hold the beat's undimmed frame (never a blank, never a
- * half-drawn result), say so once, let platform back leave for the map (the result is booked), and
- * open the result as soon as a retry lands.
+ * tests/registerResult.ts: the chunk starts out missing (and is reset to missing before each test) and its
+ * download fails until `net.offline` is cleared. The play screen must then hold the beat's undimmed frame
+ * (never a blank, never a half-drawn result), say so once, let platform back leave for the map (the result
+ * is booked), and open the result as soon as a retry lands. REV-86: the AUD-B6 diagnostics row the beat
+ * was waiting to book must survive that back — booked once when the chunk lands later.
  */
 
 const net = vi.hoisted(() => ({ offline: true }));
@@ -81,6 +83,11 @@ const CHUNK_IMPORT_BUDGET_MS = 30_000;
 const POLL = { timeout: CHUNK_IMPORT_BUDGET_MS, interval: 10 } as const;
 const beat = (play: PlayScreen) => (play as unknown as { buildUi(): HudPlayUi }).buildUi().resultBeat;
 
+const memory = (): SaveStorage & { data: Map<string, string> } => {
+  const data = new Map<string, string>();
+  return { data, getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v), removeItem: (k) => void data.delete(k) };
+};
+
 let save: SaveData;
 let clock = 1_000_000;
 beforeEach(() => {
@@ -88,15 +95,17 @@ beforeEach(() => {
   save = defaultSave();
   net.offline = true;
   resetChunkFailuresForTests();
+  registerResultChunk(null);
   vi.spyOn(Date, 'now').mockImplementation(() => clock);
 });
 afterEach(() => {
   setReducedMotionOverride(null);
+  setSaveStorageForTests(undefined);
   vi.restoreAllMocks();
 });
 
 describe('result chunk (PERF-11)', () => {
-  it('a failed download holds the undimmed last frame with a toast; back leaves for the map; a retry after the back-off opens the result', async () => {
+  it('a failed download holds the undimmed last frame with a toast; a retry after the back-off opens the result', async () => {
     const shell = fakeApp(save);
     const play = winning(shell); // the constructor's warm fails
     await vi.waitFor(() => expect(resultChunkFailures()).toBe(1), POLL);
@@ -111,9 +120,7 @@ describe('result chunk (PERF-11)', () => {
     expect(play.toast.opts(1000 + RESULT_BEAT_MS)?.text).toBe(t('common.loadFailed'));
     play.update(16, 2000);
     expect(shell.current()).toBe(play);
-    // platform back is no longer swallowed once a failure was reported: the map (the result is saved)
-    expect(play.back()).toBe(true);
-    expect(shell.levels()).toBe(1);
+    expect(shell.levels()).toBe(0);
 
     // network back: the next frame after the back-off re-requests the chunk and the result opens once it lands
     net.offline = false;
@@ -126,5 +133,43 @@ describe('result chunk (PERF-11)', () => {
     const { ResultScreen } = await import('../../src/ui/result');
     expect(result).toBeInstanceOf(ResultScreen);
     expect((result as InstanceType<typeof ResultScreen>).info.ui.outcome).toBe('won');
+  }, 2 * CHUNK_IMPORT_BUDGET_MS + 10_000);
+
+  /*
+   * REV-86: `back()` with `pendingResult.failures > 0` called `goLevels()` and dropped the pending result with its
+   * unbooked AUD-B6 `diag` — the row was lost although the result itself was saved. The row now goes to the chunk
+   * loader (`queueResultDiag`) and is booked the moment a later download lands; the left screen opens nothing.
+   */
+  it('REV-86: back after a failed download leaves for the map (the result is saved); the diagnostics row waits with the loader and is booked once when the chunk lands', async () => {
+    setSaveStorageForTests(memory());
+    save.settings.diagnostics = true;
+    const shell = fakeApp(save);
+    const play = winning(shell);
+    await vi.waitFor(() => expect(resultChunkFailures()).toBe(1), POLL);
+    play.update(50, 1000);
+    expect(play.over).toBe(true);
+    expect(save.stars['5']).toBeGreaterThan(0);
+    play.update(16, 1000 + RESULT_BEAT_MS);
+    expect(play.toast.opts(1000 + RESULT_BEAT_MS)?.text).toBe(t('common.loadFailed'));
+    expect(diagRows(), 'no row while the chunk is missing').toEqual([]);
+    expect(queuedResultDiagCount()).toBe(0);
+    // platform back is no longer swallowed once a failure was reported: the map (the result is saved)
+    expect(play.back()).toBe(true);
+    expect(shell.levels()).toBe(1);
+    expect(queuedResultDiagCount(), 'the row went with the loader, not with the screen').toBe(1);
+    expect(beat(play), 'nothing pending on the left screen').toBeFalsy();
+    expect(play.back(), 'nothing more to swallow').toBe(false);
+
+    // the chunk lands later (the next match's start warms it): the row is booked once; the left screen stays quiet
+    net.offline = false;
+    clock += RETRY_AFTER_MS + 1;
+    warmResultChunk();
+    await vi.waitFor(() => expect(resultChunkLoaded()).toBe(true), POLL);
+    expect(queuedResultDiagCount()).toBe(0);
+    expect(diagRows().map((r) => [r.lvl, r.mode, r.outcome])).toEqual([[5, 'campaign', 'won']]);
+    play.update(16, 5000);
+    play.update(16, 5000 + RESULT_BEAT_MS);
+    expect(shell.current()?.name).toBe('play');
+    expect(diagRows(), 'booked once').toHaveLength(1);
   }, 2 * CHUNK_IMPORT_BUDGET_MS + 10_000);
 });

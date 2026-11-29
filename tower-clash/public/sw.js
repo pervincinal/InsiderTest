@@ -162,13 +162,35 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+/**
+ * The cache key of a runtime request: its URL without the query. The lazy-chunk retry re-fetches a failed
+ * ./assets/* file under `?r=<time>` (src/lazyChunk.ts) and `match` ignores the query, so the content-hashed file
+ * is one entry however it was requested — REV-87: stored under the full URL, every retry that reached the network
+ * added an entry of its own.
+ */
+function cacheKey(request) {
+  const url = new URL(request.url);
+  url.search = '';
+  return url.href;
+}
+
 async function cacheFirst(request) {
   const cache = await caches.open(CACHE_NAME);
   const hit = await cache.match(request, { ignoreSearch: true });
   if (hit) return hit;
   const response = await fetch(request);
-  if (response && response.ok && response.type === 'basic') cache.put(request, response.clone());
+  if (response && response.ok && response.type === 'basic') cache.put(cacheKey(request), response.clone());
   return response;
+}
+
+/**
+ * REV-87: the app shell's reachability probe (src/lazyChunk.ts `chunkReachable`: `GET <chunk>?r=<time>` with the
+ * `x-chunk-probe: 1` header) asks whether the chunk's bytes arrive from the network now; answered from the cache it
+ * would read "reachable" while offline and trigger a useless reload. Left to the network, like a request the
+ * worker does not handle.
+ */
+function isProbe(request) {
+  return request.headers?.get('x-chunk-probe') === '1';
 }
 
 const SHELL_PATHS = [scopeUrl.pathname, new URL('./index.html', scopeUrl).pathname];
@@ -231,5 +253,6 @@ self.addEventListener('fetch', (event) => {
     if (isShellNavigation(url)) event.respondWith(networkFirstShell(event));
     return;
   }
+  if (isProbe(request)) return; // REV-87: the reachability probe goes to the network
   if (isPrecached(url) || isRuntimeCached(url)) event.respondWith(cacheFirst(request));
 });

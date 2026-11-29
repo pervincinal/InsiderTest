@@ -1,6 +1,6 @@
 import type { GameState, LevelDef } from './sim/types';
 import { LEVEL_META, getLoadedLevel, levelChunkKey, levelIndex, loadLevel } from './levels/index';
-import { chunkFailures, chunkReachable, chunkRecoverable, loadChunk, reloadOnce } from './lazyChunk';
+import { chunkFailures, loadChunk, loadWithRetry, recoverChunk } from './lazyChunk';
 import type { Palette } from './render/palette';
 import { settingsPalette } from './render/palette';
 import { setSpritePalette } from './render/spriteCache';
@@ -475,45 +475,34 @@ export class TowerClashApp implements App {
     const from = backOf(this.current);
     const loading = new LoadingScreen(this, from);
     this.go(loading);
-    return this.loadLazy().then(
+    // the key of what failed is read after the failure: the screens' chunk or their English strings (PERF-8)
+    const failedKey = (): string => (chunkFailures(ENGLISH_MENUS_CHUNK) > 0 ? ENGLISH_MENUS_CHUNK : LAZY_SCREENS_KEY);
+    return loadWithRetry(failedKey, () => this.loadLazy()).then(
       (screens) => {
         if (this.current === loading) this.go(make(screens));
       },
       () => {
         if (this.current !== loading) return;
         this.current = from; // no enter(): the screen never left
-        this.chunkFailed(chunkFailures(ENGLISH_MENUS_CHUNK) > 0 ? ENGLISH_MENUS_CHUNK : LAZY_SCREENS_KEY, from);
+        this.chunkFailed(failedKey(), from);
         this.handOverToasts([]);
       },
     );
   }
 
   /**
-   * A user-initiated chunk download failed (BUG-8): tell the player on the screen they are back
-   * on — the next tap re-fetches. When the chunk keeps failing and the browser never named its URL
-   * (the module map keeps the first failure, so a plain retry can never succeed), reload the page
-   * once per session — only from the title / level map, never over a match or a result.
+   * A user-initiated chunk download failed (BUG-8) — after `loadWithRetry` gave it one more try (REV-89): tell the
+   * player on the screen they are back on; the next tap re-fetches. When the chunk keeps failing on an idle screen
+   * (the title / level map — never over a match or a result), src/lazyChunk.ts `recoverChunk` reloads the page once
+   * per session where a reload can help: at once when the browser never named the URL (the module map keeps the
+   * first failure, so a plain retry can never succeed), or after the QA-49-1 probe when the URL is known and the
+   * chunk's own bytes arrive (a static dependency pinned as failed — one aborted fetch of challengeRecord-*.js at title
+   * idle once made every PLAY fail without a request for it) while the player is still here and the chunk is still
+   * failed (REV-85). The toast comes first either way; the probe may take a moment, and offline it just says no.
    */
   private chunkFailed(key: string, from: Screen): void {
-    const idle = from.name === 'title' || from.name === 'levelSelect';
-    const again = idle && chunkFailures(key) > 1 && navigator.onLine !== false;
-    if (again && !chunkRecoverable(key) && reloadOnce()) {
-      location.reload();
-      return;
-    }
+    if (recoverChunk(key, from.name === 'title' || from.name === 'levelSelect', () => this.current === from)) return;
     from.toast?.show(t('common.loadFailed'), 'error');
-    /*
-     * QA-49-1: the browser named the URL, so this failure came from a `?r=` re-fetch — which renews the
-     * top chunk only. When the chunk itself is reachable, what failed is a static dependency the module
-     * map pinned from an earlier attempt (one aborted fetch of challengeRecord-*.js at title idle made
-     * every PLAY fail without a request for it), and only a reload clears it: once per session, from the
-     * title / map only, after the toast (the probe may take a moment; offline it just says no).
-     */
-    if (again && chunkRecoverable(key)) {
-      void chunkReachable(key).then((reachable) => {
-        if (reachable && this.current === from && reloadOnce()) location.reload();
-      });
-    }
   }
 
   /**
@@ -524,11 +513,18 @@ export class TowerClashApp implements App {
     if (this.preloadQueued) return;
     this.preloadQueued = true;
     whenIdle(() => {
-      // FEEL-1-6: then the shop's skin / theme previews (opening it fetched them), so a first SHOP is drawn in full at once
-      void this.loadLazy().then(() => warmCosmetics(), () => undefined);
+      // FEEL-1-6: then the shop's skin / theme previews (opening it fetched them), so a first SHOP is drawn in full at once.
+      // PERF-11: and the result screen, in (and in the worker's cache) before the first outcome — only once the lazy
+      // screens are in (REV-88): result-*.js shares daily-*.js / diagnostics-*.js with the lazyScreens graph, and a
+      // standalone idle request that aborted on one of those pinned it in the module map, so every SHOP / map / settings
+      // open failed until the probe-reload — the QA-49-1 hazard the challenge chunk had. The play screen's start warms
+      // the result chunk on its own, so a failed lazyScreens preload costs the result nothing.
+      void this.loadLazy().then(() => {
+        warmCosmetics();
+        warmResultChunk();
+      }, () => undefined);
       this.preloadLevel(LEVEL_META[currentLevelIndex(this.save, LEVEL_META)]?.id);
       void loadAi().catch(() => undefined); // PERF-9: the enemy AI, so the first PLAY is instant
-      warmResultChunk(); // PERF-11: the result screen, in (and in the worker's cache) before the first outcome
       // PERF-16's Daily / Weekly result rules (src/ui/challengeChunk.ts) are NOT warmed on their own here: the level map
       // chunk above imports them statically, a challenge only starts from the map, and the play screen warms them at a
       // challenge's start. QA-49-1: a standalone request that failed pinned the module map and made the map unreachable.
@@ -655,14 +651,18 @@ export class TowerClashApp implements App {
     const from = backOf(this.current);
     const loading = new LoadingScreen(this, from);
     this.go(loading);
-    const levelChunk = cached ? Promise.resolve(cached) : loadLevel(levelId);
-    const start = Promise.all([
-      levelChunk,
-      loadAi(),
-      cosmetics ? within(cosmetics, COSMETIC_WAIT_MS) : undefined,
-      camera ? within(camera, COSMETIC_WAIT_MS) : undefined,
-      tutorial ? within(tutorial, COSMETIC_WAIT_MS) : undefined,
-    ]).then(
+    // REV-89: the level / AI download gets one more try before its failure is shown (src/lazyChunk.ts `loadWithRetry`);
+    // the cosmetic waits are re-raced from the retry (they are small and usually in by then)
+    const load = () =>
+      Promise.all([
+        getLoadedLevel(levelId) ?? loadLevel(levelId),
+        loadAi(),
+        cosmetics ? within(cosmetics, COSMETIC_WAIT_MS) : undefined,
+        camera ? within(camera, COSMETIC_WAIT_MS) : undefined,
+        tutorial ? within(tutorial, COSMETIC_WAIT_MS) : undefined,
+      ]);
+    const failedKey = (): string => (chunkFailures(AI_CHUNK) > 0 ? AI_CHUNK : levelChunkKey(levelId));
+    const start = loadWithRetry(failedKey, load).then(
       ([level]) => {
         if (seq !== this.startSeq || this.current !== loading) return null; // superseded
         if (!level) {
@@ -675,7 +675,7 @@ export class TowerClashApp implements App {
       () => {
         if (seq === this.startSeq && this.current === loading) {
           this.current = from;
-          this.chunkFailed(chunkFailures(AI_CHUNK) > 0 ? AI_CHUNK : levelChunkKey(levelId), from);
+          this.chunkFailed(failedKey(), from);
           this.handOverToasts([]);
         }
         return null;

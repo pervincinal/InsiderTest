@@ -1006,12 +1006,16 @@ describe('PERF-11 lazy chunks: result screen and store boot', () => {
     }
   });
 
-  it('the result chunk has one loader (src/ui/resultChunk.ts), warmed by the title idle preload and the play screen start', () => {
+  it('the result chunk has one loader (src/ui/resultChunk.ts), warmed by the title idle preload once the lazy screens are in (REV-88) and by the play screen start', () => {
     const loaders = readdirSync(SRC, { recursive: true })
       .map(String)
       .filter((f) => f.endsWith('.ts') && /\bimport\(\s*'\.\/result'\s*\)/.test(src(f)));
     expect(loaders.map((f) => f.split(path.sep).join('/'))).toEqual(['ui/resultChunk.ts']);
-    expect(src('main.ts')).toMatch(/whenIdle\(\(\) => \{[^}]*warmResultChunk\(\)/);
+    // REV-88: never a standalone idle request — result-*.js shares daily-*.js / diagnostics-*.js with the lazyScreens
+    // graph, and one aborted standalone fetch of a shared dependency pinned it against the map (the QA-49-1 hazard the
+    // challenge chunk had); the warm runs only after `loadLazy()` resolved, so those are in the module map already
+    expect(src('main.ts')).toMatch(/whenIdle\(\(\) => \{[\s\S]*?void this\.loadLazy\(\)\.then\(\(\) => \{\s*warmCosmetics\(\);\s*warmResultChunk\(\);\s*\}, \(\) => undefined\);/);
+    expect(src('main.ts').match(/warmResultChunk\(\)/g), 'one call in main.ts, inside that then').toHaveLength(1);
     expect(src('ui/play.ts')).toMatch(/StalemateCardWatch\([^)]*\);\n\s*warmResultChunk\(\);/);
     // the play screen opens the result only through the chunk, after the beat (never a blank: it waits)
     expect(src('ui/play.ts')).not.toMatch(/new ResultScreen\(/);

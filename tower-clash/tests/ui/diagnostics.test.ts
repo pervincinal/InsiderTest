@@ -621,9 +621,12 @@ describe('lazy chunk', () => {
     const eager = graph(join(SRC, 'main.ts'));
     expect(eager.has(join(SRC, 'ui/play.ts'))).toBe(true);
     expect(eager.has(join(SRC, 'ui/diagnostics.ts'))).toBe(false);
-    // QA-49-2: booked at the outcome when the chunk is in, else by `showResult` the moment it lands — never lost to a failed download
+    // QA-49-2: booked at the outcome when the chunk is in, else by `showResult` the moment it lands; REV-86: back after a
+    // failed download hands it to the loader (src/ui/resultChunk.ts `queueResultDiag`, booked when the chunk lands) rather
+    // than dropping it with the screen — tests/ui/resultChunk.test.ts runs that path
     expect(read(join(SRC, 'ui/play.ts'))).toMatch(/diag: this\.app\.save\.settings\.diagnostics === true && !logResultDiag\(this\.app\.save, info, this\) \};/);
     expect(read(join(SRC, 'ui/play.ts'))).toMatch(/if \(pending\.diag\) pending\.diag = !logResultDiag\(this\.app\.save, pending\.info, this\);/);
+    expect(read(join(SRC, 'ui/play.ts'))).toMatch(/if \(this\.pendingResult\.diag\) queueResultDiag\(this\.app\.save, this\.pendingResult\.info, this\);\n\s*this\.pendingResult = null;\n\s*this\.app\.goLevels\(\);/);
     expect(read(join(SRC, 'ui/play.ts'))).not.toMatch(/loadResultChunk\(\)\.then\(\(m\) => m\.logLevelEnd/);
     expect(read(join(SRC, 'ui/result.ts'))).toMatch(/export \{ logLevelEnd \} from '\.\/diagnostics';/);
   });

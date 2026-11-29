@@ -13,7 +13,7 @@ import { ResultScreen } from '../../src/ui/result';
 import '../registerResult'; // PERF-11: the lazy result chunk is in — this file is about the challenge chunk only
 import { PlayScreen, RESULT_BEAT_MS } from '../../src/ui/play';
 import * as challengeRecord from '../../src/ui/challengeRecord';
-import { CHALLENGE_CHUNK, challengeChunk, challengeChunkFailures, registerChallengeChunk } from '../../src/ui/challengeChunk';
+import { CHALLENGE_CHUNK, challengeChunk, challengeChunkFailures, loadChallengeChunk, registerChallengeChunk } from '../../src/ui/challengeChunk';
 import { challengeDone } from '../../src/ui/daily';
 import { weeklyDone } from '../../src/ui/weekly';
 import { t } from '../../src/ui/i18n';
@@ -168,8 +168,6 @@ describe('challenge result chunk (PERF-16)', () => {
     expect(shell.current()).toBe(play);
     expect(beat(play)).toBe(true);
     expect(weeklyDone(save, WEEK)).toBe(false);
-    expect(play.back()).toBe(true);
-    expect(shell.levels()).toBe(0);
     const loadsBefore = net.loads;
     play.update(16, 2000); // inside the back-off: no new request
     expect(net.loads).toBe(loadsBefore);
@@ -187,6 +185,57 @@ describe('challenge result chunk (PERF-16)', () => {
     expect((result as ResultScreen).info.weeklyOutcome?.firstWin).toBe(true);
     play.update(16, 6000);
     expect(save.gold).toBe(WEEKLY_REWARD.gold);
+  }, 40_000);
+
+  /*
+   * REV-84: `back()` returned true unconditionally while `pendingBook` was set, `down()` ignores input once `over` and
+   * `awaitChallengeChunk` only re-warms and toasts — a daily / weekly whose chunk kept failing trapped the player on the
+   * beat frame (the reload recovery runs only from the title / map). Now, as for `pendingResult`, back leaves for the
+   * map after ≥ 1 failed download: the outcome is NOT booked (no gold, no streak, no best) and the challenge stays
+   * playable; while the chunk is merely slow back is still swallowed (leaving would lose a bookable outcome).
+   */
+  it('REV-84: back is swallowed while the chunk is only in flight (nothing failed): the outcome is booked once it lands', async () => {
+    net.mode = 'hold';
+    const shell = fakeApp(save);
+    const play = new PlayScreen(shell.app, makeLevel({ id: 999 }), 5, 1, { weekly: weekly() });
+    shell.app.go(play);
+    winAt(play, 1000);
+    expect(play.back()).toBe(true);
+    expect(shell.levels()).toBe(0);
+    expect(beat(play)).toBe(true);
+    await vi.waitFor(() => expect(net.release).not.toBeNull(), POLL);
+    net.release!();
+    await vi.waitFor(() => expect(challengeChunk()).not.toBeNull(), POLL);
+    play.update(16, 1000 + RESULT_BEAT_MS);
+    expect(weeklyDone(save, WEEK)).toBe(true);
+    expect(save.gold).toBe(WEEKLY_REWARD.gold);
+  }, 40_000);
+
+  it('REV-84: after a failed download back leaves for the map unbooked — no gold, the daily still open — and a chunk landing later books nothing from the left screen', async () => {
+    net.mode = 'offline';
+    const shell = fakeApp(save);
+    const ch = daily();
+    const play = new PlayScreen(shell.app, makeLevel({ id: 999 }), ch.seed, 1, { challenge: ch });
+    shell.app.go(play);
+    await vi.waitFor(() => expect(challengeChunkFailures()).toBe(1), POLL);
+    winAt(play, 1000);
+    expect(play.toast.opts(1000)?.text).toBe(t('common.loadFailed'));
+    expect(beat(play)).toBe(true);
+    expect(play.back()).toBe(true);
+    expect(shell.levels()).toBe(1);
+    expect(challengeDone(save, DAY), 'not booked: the daily stays playable').toBe(false);
+    expect(save.gold).toBe(0);
+    expect(beat(play), 'nothing pending on the left screen').toBeFalsy();
+    // the chunk lands later (the next match's start warms it): the left screen books nothing, shows nothing
+    net.mode = 'online';
+    clock += RETRY_AFTER_MS + 1;
+    await loadChallengeChunk();
+    play.update(16, 5000);
+    play.update(16, 5000 + RESULT_BEAT_MS);
+    expect(challengeDone(save, DAY)).toBe(false);
+    expect(save.gold).toBe(0);
+    expect(shell.current()).not.toBeInstanceOf(ResultScreen);
+    expect(play.back(), 'nothing more to swallow').toBe(false);
   }, 40_000);
 
   it('a campaign match never asks for the chunk: with it failed (title idle warm) the result is booked and shown on time, no toast', async () => {

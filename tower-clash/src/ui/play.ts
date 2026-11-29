@@ -27,7 +27,7 @@ import { starsFor, writeSave } from './save';
 import type { App, Screen, StartOptions } from './screens';
 import { Toast } from './screens';
 import type { ResultInfo, ResultScreen } from './result';
-import { logResultDiag, makeResultScreen, resultChunkFailures, warmResultChunk } from './resultChunk';
+import { logResultDiag, makeResultScreen, queueResultDiag, resultChunkFailures, warmResultChunk } from './resultChunk';
 import type { Tutorial, TutorialStep } from './tutorial';
 import { stepTowerId, tutorialFor } from './tutorial';
 import { drawTutorial } from '../render/tutorialDraw';
@@ -610,7 +610,8 @@ export class PlayScreen implements Screen {
   /**
    * PERF-11: open the result screen when its lazy chunk is in; otherwise keep the beat's undimmed frame
    * (`pendingResult` stays set, input stays ignored), re-request the chunk under the back-off and say
-   * so once per failed download. Platform back leaves for the map after a failure (the result is booked).
+   * so once per failed download. Platform back leaves for the map after a failure (the result is booked;
+   * REV-86: the diagnostics row still waiting goes to `queueResultDiag`).
    */
   private showResult(pending: { info: ResultInfo; at: number; failures: number; diag: boolean; screen?: ResultScreen | null }): boolean {
     const screen = pending.screen ?? makeResultScreen(this.app, pending.info);
@@ -621,7 +622,8 @@ export class PlayScreen implements Screen {
       pending.failures = failures;
       return false;
     }
-    // AUD-B6: the diagnostics row, once, through the chunk that is in now (QA-49-2: never lost to a failed download)
+    // AUD-B6: the diagnostics row, once, through the chunk that is in now (QA-49-2: a failed download only delays it;
+    // REV-86: `back` after one hands it to the loader instead)
     if (pending.diag) pending.diag = !logResultDiag(this.app.save, pending.info, this);
     this.pendingResult = null;
     this.app.go(screen);
@@ -631,7 +633,8 @@ export class PlayScreen implements Screen {
   /**
    * PERF-16: the outcome of a challenge match waits for the challenge rules chunk. Once it is in, `finish`
    * books and presents the result (the beat counted from the outcome); until then re-request it under the
-   * back-off and show the load-failed toast once per failed download. The world frame stays as the beat's.
+   * back-off and show the load-failed toast once per failed download. The world frame stays as the beat's;
+   * after a failed download platform back leaves for the map unbooked (REV-84, `back`).
    */
   private awaitChallengeChunk(book: { at: number; failures: number }): void {
     if (challengeChunk()) {
@@ -1100,13 +1103,35 @@ export class PlayScreen implements Screen {
     return p.x >= r.x && p.x <= r.x + r.w && p.y >= y && p.y <= y + r.h;
   }
 
-  /** Platform back (main.ts `onBack`): swallowed during the result beat; on the stalemate card it is Keep playing (GDD §2.4); false when it did nothing here. */
+  /**
+   * Platform back (main.ts `onBack`): swallowed during the result beat; on the stalemate card it is Keep playing
+   * (GDD §2.4); false when it did nothing here. After a lazy chunk the beat waits for has failed once, back leaves for
+   * the map (the beat frame is never a trap): with the result chunk missing the result is booked already and only the
+   * card is lost; with the challenge rules chunk missing (REV-84) the outcome is NOT booked — no gold, no streak, no
+   * best — and the daily / weekly stays playable from the map.
+   */
   back(): boolean {
     if (this.adPending) return true; // REV-4: swallowed (the ad provider owns the screen)
-    if (this.pendingBook) return true; // PERF-16: the outcome is not booked yet — leaving now would lose it
+    if (this.pendingBook) {
+      // PERF-16: the outcome is not booked yet — leaving now would lose it, so back is swallowed while the chunk is only
+      // slow; REV-84: once a download failed (toasted), leave unbooked rather than hold the player on the beat frame.
+      // `pendingBook` is cleared so a stale screen can never book from off screen.
+      if (this.pendingBook.failures > 0) {
+        this.pendingBook = null;
+        this.app.goLevels();
+      }
+      return true;
+    }
     if (this.pendingResult) {
-      // AUD-F4: the result beat ignores input, back included — PERF-11: unless the result chunk failed (the result is booked)
-      if (this.pendingResult.failures > 0) this.app.goLevels();
+      // AUD-F4: the result beat ignores input, back included — PERF-11: unless the result chunk failed (the result is booked).
+      // REV-86: the AUD-B6 diagnostics row the beat was waiting to book goes with the chunk loader, which books it the
+      // moment a later download lands (`queueResultDiag`), not with this screen; `pendingResult` is cleared so the left
+      // screen can never open the result from off screen.
+      if (this.pendingResult.failures > 0) {
+        if (this.pendingResult.diag) queueResultDiag(this.app.save, this.pendingResult.info, this);
+        this.pendingResult = null;
+        this.app.goLevels();
+      }
       return true;
     }
     if (!this.stallUp) return false;

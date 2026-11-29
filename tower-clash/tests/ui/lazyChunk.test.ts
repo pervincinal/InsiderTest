@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PROBE_TIMEOUT_MS, RETRY_AFTER_MS, chunkBackoff, chunkFailures, chunkReachable, chunkRecoverable, chunkUrlFromError, loadChunk, reloadOnce, resetChunkFailuresForTests, setChunkImportForTests, unwrapChunk } from '../../src/lazyChunk';
+import type { RecoveryEnv } from '../../src/lazyChunk';
+import { PROBE_HEADER, PROBE_TIMEOUT_MS, RETRY_AFTER_MS, chunkBackoff, chunkFailures, chunkReachable, chunkRecoverable, chunkUrlFromError, loadChunk, loadWithRetry, recoverChunk, reloadOnce, resetChunkFailuresForTests, setChunkImportForTests, unwrapChunk } from '../../src/lazyChunk';
+import type { LevelDef } from '../../src/sim/types';
+import { LEVEL_MANIFEST } from '../../src/levels/manifest';
+import { levelChunkKey, levelFromChunk, loadLevel } from '../../src/levels/index';
 
 /*
  * BUG-8: a lazy chunk that failed once must be reachable again without a page reload. The browser's
@@ -129,6 +133,193 @@ describe('loadChunk', () => {
       expect(() => unwrapChunk<Mod>({ r: null }, 'ResultScreen', 'x')).toThrow(TypeError);
     });
   });
+
+  /*
+   * REV-83 (regression from 2ac106d): a level JSON chunk keeps Vite's named exports next to `default`
+   * (`export { _ as default, towers, roads, … }`), so `hasExport(raw, 'towers')` was true at the top level and the
+   * `?r=` re-fetch resolved the Module Namespace object (a frozen object with an extra `default` key) where the first
+   * load (levels/manifest.ts `def`) resolves `m.default`. The caller passes its mapping (`levelFromChunk`) and the
+   * retry applies it to whichever namespace carries `expect`.
+   */
+  describe('REV-83: a level re-fetched under `?r=` resolves what its `load` resolves (`m.default`)', () => {
+    const level = { id: 3, towers: [{ id: 'home' }], roads: [{ from: 'home', to: 'west' }] };
+    /** The built chunk's shape: the level's fields as named exports, the level as `default`, frozen like a namespace. */
+    const namespace = Object.freeze({ default: level, id: level.id, towers: level.towers, roads: level.roads });
+
+    it('unwrapChunk with the level mapping picks `default` of the namespace that carries `towers`, top or nested', () => {
+      expect(unwrapChunk<typeof level>(namespace, 'towers', 'x'), 'without the mapping: the namespace itself — the defect').toBe(namespace);
+      expect(unwrapChunk<typeof level>(namespace, 'towers', 'x', levelFromChunk)).toBe(level);
+      expect(unwrapChunk<typeof level>({ n: namespace }, 'towers', 'x', levelFromChunk), 'a wrapped chunk').toBe(level);
+      expect(() => unwrapChunk<typeof level>({ towers: [] }, 'towers', 'x', levelFromChunk), 'no `default` anywhere').toThrow(/has no export 'towers'/);
+      expect(() => unwrapChunk<typeof level>({ default: 'text' }, 'towers', 'x', levelFromChunk)).toThrow(TypeError);
+    });
+
+    it('loadChunk: the re-fetch of the frozen namespace resolves the level, deep-equal to the first load and without `default`', async () => {
+      const load = vi.fn<() => Promise<typeof level>>().mockRejectedValue(CHROMIUM);
+      setChunkImportForTests(() => Promise.resolve(namespace));
+      await expect(loadChunk('level:3', load, 'towers', levelFromChunk)).rejects.toBe(CHROMIUM);
+      const retried = await loadChunk('level:3', load, 'towers', levelFromChunk);
+      expect(retried).toBe(level);
+      expect(retried).toEqual(level);
+      expect(retried).not.toHaveProperty('default');
+      expect(Object.isFrozen(retried)).toBe(false);
+      expect(load).toHaveBeenCalledTimes(1);
+    });
+
+    it('loadLevel (the real call site, src/levels/index.ts): after a failed download the retry of the real JSON namespace is the very object `load` resolves', async () => {
+      const entry = LEVEL_MANIFEST.find((e) => e.id === 3)!;
+      const expected = await entry.load();
+      const raw = (await import('../../src/levels/003-free-real-estate.json')) as Record<string, unknown>;
+      expect(Object.keys(raw), "Vite's JSON namespace: named exports next to `default`").toEqual(expect.arrayContaining(['default', 'id', 'towers']));
+      expect('towers' in raw, 'the shape that fooled `hasExport`').toBe(true);
+      // a failed download of level 3 that named its URL (recorded under the key loadLevel uses)
+      await expect(loadChunk<LevelDef>(levelChunkKey(3), () => Promise.reject(CHROMIUM), 'towers', levelFromChunk)).rejects.toBe(CHROMIUM);
+      expect(chunkRecoverable(levelChunkKey(3))).toBe(true);
+      setChunkImportForTests(() => Promise.resolve(raw));
+      const retried = await loadLevel(3);
+      expect(retried).toBe(expected);
+      expect(retried).toEqual(expected);
+      expect(retried).not.toHaveProperty('default');
+      expect(() => structuredClone(retried)).not.toThrow();
+      expect(chunkFailures(levelChunkKey(3))).toBe(0);
+    });
+  });
+});
+
+/*
+ * REV-89: main.ts `chunkFailed` counted the idle preload's failure towards its reload rule, so one failed tap after a
+ * failed preload already probed and reloaded, and two transient failures reloaded where a third attempt would have
+ * landed. A user-initiated load that fails when the chunk already failed once on this page is tried once more before
+ * the failure is shown.
+ */
+describe('loadWithRetry (REV-89)', () => {
+  afterEach(() => setChunkImportForTests(null));
+
+  it("the page's first failure of a chunk is shown as is: no second try", async () => {
+    const attempt = vi.fn<() => Promise<Mod>>().mockRejectedValue(SAFARI);
+    const load = vi.fn(() => loadChunk('k', attempt, 'ResultScreen'));
+    await expect(loadWithRetry(() => 'k', load, () => true)).rejects.toBe(SAFARI);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(chunkFailures('k')).toBe(1);
+  });
+
+  it('after an earlier failure (the idle preload), a failed attempt runs once more — a transient failure lands, nothing to reload', async () => {
+    await expect(loadChunk('k', () => Promise.reject<Mod>(SAFARI), 'ResultScreen')).rejects.toBe(SAFARI); // the preload
+    const attempt = vi.fn<() => Promise<Mod>>().mockRejectedValueOnce(SAFARI).mockResolvedValue(MODULE);
+    const load = vi.fn(() => loadChunk('k', attempt, 'ResultScreen'));
+    expect(await loadWithRetry(() => 'k', load, () => true)).toBe(MODULE);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(chunkFailures('k')).toBe(0);
+  });
+
+  it('two failures in a row reject with the last one (three recorded: preload, tap, retry)', async () => {
+    await expect(loadChunk('k', () => Promise.reject<Mod>(SAFARI), 'ResultScreen')).rejects.toBe(SAFARI);
+    const attempt = vi.fn<() => Promise<Mod>>().mockRejectedValueOnce(SAFARI).mockRejectedValueOnce(CHROMIUM);
+    await expect(loadWithRetry(() => 'k', () => loadChunk('k', attempt, 'ResultScreen'), () => true)).rejects.toBe(CHROMIUM);
+    expect(attempt).toHaveBeenCalledTimes(2);
+    expect(chunkFailures('k')).toBe(3);
+  });
+
+  it('offline (the browser says so): no second try — a tap retries when the player is back', async () => {
+    await expect(loadChunk('k', () => Promise.reject<Mod>(SAFARI), 'ResultScreen')).rejects.toBe(SAFARI);
+    const load = vi.fn(() => loadChunk('k', () => Promise.reject<Mod>(SAFARI), 'ResultScreen'));
+    await expect(loadWithRetry(() => 'k', load, () => false)).rejects.toBe(SAFARI);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('the key is read after the failure (which of two chunks failed is known only then)', async () => {
+    await expect(loadChunk('b', () => Promise.reject<Mod>(SAFARI), 'ResultScreen')).rejects.toBe(SAFARI);
+    const key = vi.fn(() => (chunkFailures('b') > 0 ? 'b' : 'a'));
+    const attempt = vi.fn<() => Promise<Mod>>().mockRejectedValueOnce(SAFARI).mockResolvedValue(MODULE);
+    const load = () => Promise.all([loadChunk('a', () => Promise.resolve(MODULE), 'ResultScreen'), loadChunk('b', attempt, 'ResultScreen')]);
+    expect(await loadWithRetry(key, load, () => true)).toEqual([MODULE, MODULE]);
+    expect(key).toHaveBeenCalledTimes(1);
+    expect(key).toHaveReturnedWith('b');
+  });
+});
+
+/*
+ * The app shell's recovery after a user-initiated failure (main.ts `chunkFailed` → `recoverChunk`): a reload once per
+ * session only from an idle screen, only when it can help — at once with no URL known, after the QA-49-1 probe
+ * otherwise, and (REV-85) not when the chunk recovered while the probe was out.
+ */
+describe('recoverChunk (QA-49-1, REV-85)', () => {
+  // once the URL is known the next failure comes from the `?r=` re-fetch (never Node's import())
+  beforeEach(() => setChunkImportForTests(() => Promise.reject(CHROMIUM)));
+  afterEach(() => setChunkImportForTests(null));
+  const settle = () => vi.advanceTimersByTimeAsync(0);
+  const fail = (key: string, err: Error) => expect(loadChunk(key, () => Promise.reject<Mod>(err), 'ResultScreen')).rejects.toBe(err);
+  function env(over: Partial<RecoveryEnv> = {}) {
+    const reload = vi.fn();
+    const reloadOnce = vi.fn(() => true);
+    const reachable = vi.fn((_key: string) => Promise.resolve(true));
+    return { env: { online: () => true, reachable, reloadOnce, reload, ...over } as RecoveryEnv, reload, reloadOnce, reachable };
+  }
+
+  it("the page's first failure, a non-idle screen, or offline: the toast only (false) — no reload, no probe", async () => {
+    await fail('k', SAFARI);
+    const e = env();
+    expect(recoverChunk('k', true, () => true, e.env), 'first failure').toBe(false);
+    await fail('k', SAFARI);
+    expect(recoverChunk('k', false, () => true, e.env), 'over a match / result').toBe(false);
+    expect(recoverChunk('k', true, () => true, { ...e.env, online: () => false }), 'offline').toBe(false);
+    await settle();
+    expect(e.reload).not.toHaveBeenCalled();
+    expect(e.reloadOnce).not.toHaveBeenCalled();
+    expect(e.reachable).not.toHaveBeenCalled();
+  });
+
+  it('URL unknown (Safari) and failing again on an idle screen: reload now (true, no toast), once per session', async () => {
+    await fail('k', SAFARI);
+    await fail('k', SAFARI);
+    const e = env();
+    expect(recoverChunk('k', true, () => true, e.env)).toBe(true);
+    expect(e.reload).toHaveBeenCalledTimes(1);
+    expect(e.reachable).not.toHaveBeenCalled();
+    const spent = env({ reloadOnce: () => false });
+    expect(recoverChunk('k', true, () => true, spent.env), 'the session reload is spent: the toast').toBe(false);
+    expect(spent.reload).not.toHaveBeenCalled();
+  });
+
+  it('URL known: the toast (false) and the probe; reachable, still on the screen, still failed → one reload', async () => {
+    await fail('k', CHROMIUM);
+    await fail('k', CHROMIUM);
+    const e = env();
+    expect(recoverChunk('k', true, () => true, e.env)).toBe(false);
+    expect(e.reachable).toHaveBeenCalledWith('k');
+    await settle();
+    expect(e.reloadOnce).toHaveBeenCalledTimes(1);
+    expect(e.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('the probe says no (offline, or the chunk itself is gone), or the player left the screen → no reload', async () => {
+    await fail('k', CHROMIUM);
+    await fail('k', CHROMIUM);
+    const down = env({ reachable: () => Promise.resolve(false) });
+    expect(recoverChunk('k', true, () => true, down.env)).toBe(false);
+    const gone = env();
+    expect(recoverChunk('k', true, () => false, gone.env)).toBe(false);
+    await settle();
+    expect(down.reload).not.toHaveBeenCalled();
+    expect(gone.reload).not.toHaveBeenCalled();
+    expect(gone.reloadOnce, 'the session reload is kept for a case that needs it').not.toHaveBeenCalled();
+  });
+
+  it('REV-85: the chunk recovered while the probe was out (up to PROBE_TIMEOUT_MS) → no reload, the session reload kept', async () => {
+    await fail('k', CHROMIUM);
+    await fail('k', CHROMIUM);
+    let answer: ((reachable: boolean) => void) | null = null;
+    const e = env({ reachable: () => new Promise<boolean>((resolve) => (answer = resolve)) });
+    expect(recoverChunk('k', true, () => true, e.env)).toBe(false);
+    // a retry (the player's next tap, or a draw-time warm) lands the chunk under `?r=` meanwhile
+    setChunkImportForTests(() => Promise.resolve(MODULE));
+    expect(await loadChunk('k', () => Promise.reject<Mod>(new Error('must not run')), 'ResultScreen')).toBe(MODULE);
+    expect(chunkFailures('k')).toBe(0);
+    answer!(true);
+    await settle();
+    expect(e.reload).not.toHaveBeenCalled();
+    expect(e.reloadOnce).not.toHaveBeenCalled();
+  });
 });
 
 /*
@@ -147,7 +338,7 @@ describe('chunkReachable', () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
-  it('GETs the failed URL under a fresh query with no cache; true on 2xx', async () => {
+  it('GETs the failed URL under a fresh query with no cache, marked as the probe (REV-87: the worker leaves it to the network); true on 2xx', async () => {
     await expect(loadChunk('k', () => Promise.reject<Mod>(CHROMIUM), 'ResultScreen')).rejects.toBe(CHROMIUM);
     const fetchFn = vi.fn<typeof fetch>().mockResolvedValue(okResponse);
     expect(await chunkReachable('k', fetchFn)).toBe(true);
@@ -156,6 +347,8 @@ describe('chunkReachable', () => {
     expect(String(url)).toMatch(/^http:\/\/localhost:4173\/assets\/003-tRetwDss\.js\?r=\d+$/);
     expect(init?.cache).toBe('no-store');
     expect(init?.signal).toBeInstanceOf(AbortSignal);
+    expect(PROBE_HEADER).toBe('x-chunk-probe'); // public/sw.js `isProbe` reads the same name
+    expect(init?.headers).toEqual({ [PROBE_HEADER]: '1' });
   });
 
   it('a network error or a non-2xx answer → false, never rejects', async () => {

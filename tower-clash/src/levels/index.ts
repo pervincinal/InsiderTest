@@ -6,6 +6,7 @@
  * play screen can be built synchronously from `getLoadedLevel` once a level is in.
  */
 import type { LevelDef } from '../sim/types';
+import type { ChunkPick } from '../lazyChunk';
 import { loadChunk } from '../lazyChunk';
 import { LEVEL_MANIFEST } from './manifest';
 import type { LevelManifestEntry } from './manifest';
@@ -33,6 +34,13 @@ export function levelChunkKey(id: number): string {
 }
 
 /**
+ * What a manifest `load` resolves from its JSON module namespace: `m.default` (manifest.ts `def`). REV-83: the
+ * `?r=` re-fetch of a failed level applies the same mapping — the JSON chunk keeps Vite's named exports
+ * (`towers`, `roads`, …) next to `default`, so without it the retry resolved the frozen namespace object itself.
+ */
+export const levelFromChunk: ChunkPick = (namespace) => (namespace as { default?: unknown }).default;
+
+/**
  * Fetch a level (once; later calls resolve from the cache). Resolves `undefined` for an unknown
  * id. A failed download is forgotten so the next call retries — under a fresh URL when the browser
  * named it (src/lazyChunk.ts), since the module map keeps the failed one.
@@ -44,7 +52,7 @@ export function loadLevel(id: number): Promise<LevelDef | undefined> {
   if (!entry) return Promise.resolve(undefined);
   let inFlight = pending.get(id);
   if (!inFlight) {
-    inFlight = loadChunk(levelChunkKey(id), entry.load, 'towers')
+    inFlight = loadChunk(levelChunkKey(id), entry.load, 'towers', levelFromChunk)
       .then((level) => {
         cache.set(id, level);
         return level;
