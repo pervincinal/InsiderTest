@@ -202,7 +202,7 @@ function loadWorker() {
   /** Dispatch a GET; resolves to the response, or null when the worker leaves it to the network. */
   const request = async (path: string): Promise<FakeResponse | null> => {
     let responded: Promise<FakeResponse> | null = null;
-    handlers.fetch!({ request: { method: 'GET', url: new URL(path, SCOPE).href, mode: 'cors' }, respondWith: (p: Promise<FakeResponse>) => void (responded = p) });
+    handlers.fetch!({ request: { method: 'GET', url: new URL(path, SCOPE).href, mode: 'cors' }, respondWith: (p: Promise<FakeResponse>) => void (responded = p), waitUntil: (p: Promise<unknown>) => void p });
     return responded;
   };
   const activate = async () => {

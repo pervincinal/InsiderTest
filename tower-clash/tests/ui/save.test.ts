@@ -146,7 +146,26 @@ describe('resetProgress and skins (REV-13)', () => {
       expect(save.skins.owned).toEqual(pack); // catalog order, nothing hardcoded, the unknown id gone with the crystal skins
       expect(save.purchases).toEqual(['tx-1', 'owned:premium_bundle', 'owned:starter_pack']); // the purchase markers stay, so do their skins
       expect(save.gold).toBe(0);
-      expect(save.skins.equipped).toEqual({ roof: null, helmet: null, theme: null }); // a reset unequips (the default look), as today
+      // REV-98: the equipped pack skins (roof_gold, helmet_royal) stay equipped; the crystal theme is wiped, so its slot is the default look
+      expect(save.skins.equipped).toEqual({ roof: 'roof_gold', helmet: 'helmet_royal', theme: null });
+    } finally {
+      setSaveStorageForTests(undefined);
+    }
+  });
+
+  it('REV-98: per family, an equipped pack skin survives a reset and an equipped crystal skin falls back to null', async () => {
+    const { resetProgress, setSaveStorageForTests } = await import('../../src/ui/save');
+    setSaveStorageForTests(null);
+    try {
+      const save = defaultSave();
+      save.skins.owned = ['roof_slate', 'helmet_bronze', 'theme_neon'];
+      save.skins.equipped = { roof: 'roof_slate', helmet: 'helmet_bronze', theme: 'theme_neon' };
+      resetProgress(save);
+      expect(save.skins.owned).toEqual(['helmet_bronze']);
+      expect(save.skins.equipped).toEqual({ roof: null, helmet: 'helmet_bronze', theme: null });
+      const none = defaultSave();
+      resetProgress(none);
+      expect(none.skins.equipped).toEqual({ roof: null, helmet: null, theme: null });
     } finally {
       setSaveStorageForTests(undefined);
     }

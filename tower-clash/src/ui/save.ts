@@ -646,6 +646,11 @@ export function resetProgress(data: SaveData): void {
   fresh.reviewAsked = data.reviewAsked; // "once per install", not once per progress
   // pack skins (catalog `source` starter / premium, REV-13) come from store purchases, not progress, and stay owned; crystal skins are wiped
   fresh.skins.owned = data.skins.owned.filter(isPackSkin);
+  // REV-98: an equipped pack skin stays equipped; a wiped one falls back to the default look
+  for (const f of ['roof', 'helmet', 'theme'] as const) {
+    const id = data.skins.equipped[f];
+    if (id && fresh.skins.owned.includes(id)) fresh.skins.equipped[f] = id;
+  }
   Object.assign(data, fresh);
   writeSave(data);
 }

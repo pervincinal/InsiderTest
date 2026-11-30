@@ -69,7 +69,7 @@ function loadWorker() {
   const request = async (path: string, headers: Record<string, string> = {}): Promise<FakeResponse | null> => {
     let responded: Promise<FakeResponse> | null = null;
     const req = { method: 'GET', url: new URL(path, SCOPE).href, mode: 'cors', headers: { get: (name: string) => headers[name.toLowerCase()] ?? null } };
-    handlers.fetch!({ request: req, respondWith: (p: Promise<FakeResponse>) => void (responded = p) });
+    handlers.fetch!({ request: req, respondWith: (p: Promise<FakeResponse>) => void (responded = p), waitUntil: (p: Promise<unknown>) => void p });
     return responded;
   };
   const keys = (name: string) => [...(stores.get(name)?.keys() ?? [])].map((k) => k.slice(new URL(SCOPE).origin.length)).sort();

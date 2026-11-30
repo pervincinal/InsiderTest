@@ -84,7 +84,10 @@ function shellModuleUrls(html) {
 async function precacheShellModules(cache, html) {
   const missing = [];
   for (const url of shellModuleUrls(html)) if (!(await cache.match(url))) missing.push(url);
-  if (missing.length > 0) await cache.addAll(missing);
+  // REV-96: one module at a time, each failure swallowed: `addAll` rejected the whole install when one chunk
+  // 404'd during a deploy in flight, so the new worker never installed; a chunk missed here is fetched (and
+  // stored) by `cacheFirst` on its first use.
+  await Promise.all(missing.map((url) => cache.add(url).catch(() => undefined)));
 }
 
 self.addEventListener('install', (event) => {
@@ -174,12 +177,19 @@ function cacheKey(request) {
   return url.href;
 }
 
-async function cacheFirst(request) {
+/**
+ * REV-95: the store is `waitUntil`ed on the fetch `event` (as `networkFirstShell` does), so the worker is not
+ * terminated before the copy lands; the response is returned at once and a failed store is swallowed.
+ */
+async function cacheFirst(event) {
+  const { request } = event;
   const cache = await caches.open(CACHE_NAME);
   const hit = await cache.match(request, { ignoreSearch: true });
   if (hit) return hit;
   const response = await fetch(request);
-  if (response && response.ok && response.type === 'basic') cache.put(cacheKey(request), response.clone());
+  if (response && response.ok && response.type === 'basic') {
+    event.waitUntil(cache.put(cacheKey(request), response.clone()).catch(() => undefined));
+  }
   return response;
 }
 
@@ -254,5 +264,5 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (isProbe(request)) return; // REV-87: the reachability probe goes to the network
-  if (isPrecached(url) || isRuntimeCached(url)) event.respondWith(cacheFirst(request));
+  if (isPrecached(url) || isRuntimeCached(url)) event.respondWith(cacheFirst(event));
 });
