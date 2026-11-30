@@ -102,8 +102,14 @@ function setUp(carry = true): void {
 const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 const toastOn = (s: { toast: { opts(now: number): { text: string } | null } }): string | undefined => s.toast.opts(performance.now())?.text;
 
+/** A healthy save store: the grant's `writeSave` lands (REV-92 — a refused write changes the toast; see shopBuyToast.test.ts). */
+function memStorage() {
+  const m = new Map<string, string>();
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+}
+
 beforeEach(() => {
-  setSaveStorageForTests(null);
+  setSaveStorageForTests(memStorage());
   save = defaultSave();
   setUp();
 });

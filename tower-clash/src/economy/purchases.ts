@@ -94,6 +94,14 @@ export interface GrantResult {
   skins: string[];
   noAds: boolean;
   premium: boolean;
+  /**
+   * REV-92: whether `writeSave` took the grant. False while the save is read-only (newer-schema
+   * save, blocked storage) or the write threw: the goods are in memory only, though the store has
+   * consumed the transaction — the shop then says so ("keep your receipt, use Restore") instead of
+   * celebrating; a consumable's id is not in a persisted `save.purchases`, so a later Restore pays
+   * it out (REV-91).
+   */
+  saved: boolean;
 }
 
 /**
@@ -159,13 +167,14 @@ export function tryGrantProduct(save: SaveData, productId: string, transactionId
     skins: [],
     noAds: g.removeAds === true,
     premium: (g.boosterDiscount ?? 0) > 0,
+    saved: false,
   };
   save.gold += result.gold;
   save.crystals += result.crystals;
   result.skins = applyEntitlements(save, product);
   if (transactionId) save.purchases.push(transactionId);
   if (marker) save.purchases.push(marker);
-  writeSave(save);
+  result.saved = writeSave(save);
   return result;
 }
 
@@ -176,16 +185,24 @@ export function grantProduct(save: SaveData, productId: string, transactionId?: 
 }
 
 /**
- * Ask the store for the owned non-consumables and grant each one idempotently (consumables the
- * store may report — the fake does — are ignored). Returns the ids granted for the first time.
+ * Ask the store what it has on record and grant each item idempotently: a bare id is an owned
+ * non-consumable (granted once per save, then `owned`; a consumable named this way — the fake does —
+ * is ignored: no transaction id, nothing to dedupe on); a `{ productId, transactionId }` item is a
+ * consumable transaction (REV-91: a deferred payment the store completed after `purchase()` said
+ * `pending`, a pack whose grant never ran) — granted once under its id, a `duplicate` from then on.
+ * Returns the product ids granted for the first time.
  */
 export async function restorePurchases(save: SaveData, store: StoreProvider = getStore()): Promise<string[]> {
-  const ids = await store.restore();
+  const items = await store.restore();
   const granted: string[] = [];
-  for (const id of ids) {
-    const product = productById(id);
-    if (!product || product.kind !== 'nonConsumable') continue;
-    if (grantProduct(save, id)) granted.push(id);
+  for (const item of items) {
+    if (typeof item === 'string') {
+      const product = productById(item);
+      if (!product || product.kind !== 'nonConsumable') continue;
+      if (grantProduct(save, item)) granted.push(item);
+    } else if (item.transactionId && grantProduct(save, item.productId, item.transactionId)) {
+      granted.push(item.productId);
+    }
   }
   return granted;
 }

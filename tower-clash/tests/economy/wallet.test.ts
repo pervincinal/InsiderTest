@@ -172,6 +172,19 @@ describe('grantProduct', () => {
     expect(tryGrantProduct(save, 'nope', 'tx-x')).toBe('unknown');
   });
 
+  it('REV-92: `saved` tells whether the grant reached storage (false while the write is refused: in memory only)', () => {
+    expect(grantProduct(save, 'crystals_100', 'tx-1')).toMatchObject({ crystals: 100, saved: true });
+    expect(JSON.parse(store.dump()[SAVE_KEY]!)).toMatchObject({ crystals: 100, purchases: ['tx-1'] });
+    const refusing = { ...memStore(), setItem: () => { throw new DOMException('quota', 'QuotaExceededError'); } };
+    setSaveStorageForTests(refusing);
+    expect(grantProduct(save, 'crystals_100', 'tx-2')).toMatchObject({ crystals: 100, saved: false });
+    expect(save.crystals).toBe(200); // the player paid: granted in memory either way
+    expect(save.purchases).toEqual(['tx-1', 'tx-2']);
+    setSaveStorageForTests(store);
+    loadSaveFrom(store); // drops the refused write's retry
+    expect(grantProduct(save, 'remove_ads')).toMatchObject({ noAds: true, saved: true });
+  });
+
   it('REV-20: a non-consumable without an id (restore on a fresh save) is still granted once, then owned', () => {
     const g = tryGrantProduct(save, 'remove_ads');
     expect(g).toMatchObject({ noAds: true });
@@ -249,6 +262,28 @@ describe('grantProduct', () => {
     expect(save.crystals).toBe(50); // remove_ads grants 50; the crystal pack is not restored
     expect(await restorePurchases(save, fake)).toEqual([]);
     expect(save.crystals).toBe(50);
+  });
+
+  it('REV-91: restorePurchases delivers consumable transactions once (a duplicate afterwards) and still ignores bare consumable ids', async () => {
+    const fake: StoreProvider = {
+      init: async () => undefined,
+      getProducts: async () => [],
+      purchase: async (id) => ({ ok: false, productId: id, error: 'unavailable' }),
+      restore: async () => [
+        'crystals_100', // a pack named without a transaction: nothing to dedupe on, ignored (as before)
+        { productId: 'crystals_100', transactionId: 'GPA.pending' }, // the deferred payment the store completed
+        { productId: 'crystals_550', transactionId: '' }, // no id: ignored
+        { productId: 'nope', transactionId: 'GPA.x' }, // not in the catalog
+      ],
+      isAvailable: () => true,
+      getSupportId: async () => null,
+    };
+    expect(await restorePurchases(save, fake)).toEqual(['crystals_100']);
+    expect(save.crystals).toBe(100);
+    expect(save.purchases).toEqual(['GPA.pending']);
+    expect(await restorePurchases(save, fake)).toEqual([]);
+    expect(save.crystals).toBe(100);
+    expect(grantProduct(save, 'crystals_100', 'GPA.pending')).toBeNull(); // the shop's own grant of that transaction: a duplicate too
   });
 
   /** A store that reports `owned` from restore() (RevenueCat after a reinstall / on a second device). */

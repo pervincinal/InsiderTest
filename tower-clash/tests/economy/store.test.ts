@@ -130,6 +130,15 @@ describe('fakeStore', () => {
     expect((await fakeStore.restore()).sort()).toEqual(['remove_ads', 'starter_bundle']);
   });
 
+  it('REV-91: a crystal pack bought this session is restored as its transaction, like the real store reports it, not as an owned id', async () => {
+    configureFakeStore({ owned: ['remove_ads'], delayMs: 0 });
+    await fakeStore.purchase('crystals_100');
+    await fakeStore.purchase('premium_bundle');
+    expect(await fakeStore.restore()).toEqual(['remove_ads', 'premium_bundle', { productId: 'crystals_100', transactionId: 'fake-1' }]);
+    resetFakeStore();
+    expect(await fakeStore.restore()).toEqual([]);
+  });
+
   it('has no support id on the web (the UI hides the row)', async () => {
     expect(await fakeStore.getSupportId()).toBeNull();
     await fakeStore.init();

@@ -254,6 +254,7 @@ export const az: Dictionary = {
   'shop.toast.purchasePending': 'Ödəniş gözləyir · mağaza onu sonra tamamlayacaq, hələ pul çıxılmayıb',
   'shop.toast.alreadyOwned': 'Artıq alınıb',
   'shop.toast.alreadyDelivered': 'Artıq çatdırılıb',
+  'shop.toast.grantNotSaved': 'Alış çatdırıldı, amma saxlanmadı — qəbzi saxla və yaddaş düzələndə ALIŞLARI BƏRPA ET-ə bas',
   'shop.toast.adsRemoved': 'reklamlar qaldırıldı',
   'shop.toast.skin': '1 görünüş',
   'shop.toast.skins': '{n} görünüş',

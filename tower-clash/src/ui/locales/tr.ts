@@ -254,6 +254,7 @@ export const tr: Dictionary = {
   'shop.toast.purchasePending': 'Ödeme bekliyor · mağaza daha sonra tamamlayacak, henüz ücret alınmadı',
   'shop.toast.alreadyOwned': 'Zaten alınmış',
   'shop.toast.alreadyDelivered': 'Zaten teslim edildi',
+  'shop.toast.grantNotSaved': 'Satın alma teslim edildi ama kaydedilemedi — fişini sakla ve kayıt çalışınca SATIN ALMALARI GERİ YÜKLE\'ye bas',
   'shop.toast.adsRemoved': 'reklamlar kaldırıldı',
   'shop.toast.skin': '1 görünüm',
   'shop.toast.skins': '{n} görünüm',

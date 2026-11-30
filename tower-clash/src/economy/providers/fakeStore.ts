@@ -6,7 +6,7 @@
  * The frontend may expose `configureFakeStore` on its own debug hook (e.g.
  * `window.__towerclash.fakeStore.failNext(reason)`); this module does not touch `window`.
  */
-import type { PurchaseError, PurchaseResult, StoreProduct, StoreProvider } from '../store';
+import type { PurchaseError, PurchaseResult, RestoredItem, RestoredTransaction, StoreProduct, StoreProvider } from '../store';
 import type { IapProductDef } from '../catalog';
 import { IAP_PRODUCTS } from '../catalog';
 
@@ -29,6 +29,7 @@ interface CatalogEntry {
   id: string;
   priceUsd: number;
   title?: string;
+  kind: IapProductDef['kind'];
 }
 
 /**
@@ -36,10 +37,12 @@ interface CatalogEntry {
  * `priceUsd`). PERF-11: a named import, not the old `import.meta.glob` walk over the whole module —
  * that namespace pinned every catalog export (offers, price points, …) into the eager bundle.
  */
-const catalogEntries = new Map<string, CatalogEntry>((IAP_PRODUCTS as readonly IapProductDef[]).map((p) => [p.id, { id: p.id, priceUsd: p.priceUsd, title: p.title }]));
+const catalogEntries = new Map<string, CatalogEntry>((IAP_PRODUCTS as readonly IapProductDef[]).map((p) => [p.id, { id: p.id, priceUsd: p.priceUsd, title: p.title, kind: p.kind }]));
 
 let failNext: PurchaseError | null = null;
 let owned = new Set<string>();
+/** Consumable (crystal pack) purchases of this session, as the real store reports them from `restore()` (REV-91). */
+let transactions: RestoredTransaction[] = [];
 let delayMs = FAKE_PURCHASE_DELAY_MS;
 const priceOverrides = new Map<string, number>();
 let initialized = false;
@@ -56,6 +59,7 @@ export function configureFakeStore(options: FakeStoreOptions): void {
 export function resetFakeStore(): void {
   failNext = null;
   owned = new Set();
+  transactions = [];
   delayMs = FAKE_PURCHASE_DELAY_MS;
   priceOverrides.clear();
   initialized = false;
@@ -98,17 +102,21 @@ export const fakeStore: StoreProvider = {
     failNext = null;
     await sleep(delayMs);
     if (failure) return { ok: false, productId: id, error: failure };
-    owned.add(id);
     txCounter += 1;
-    return { ok: true, productId: id, transactionId: `fake-${txCounter}` };
+    const transactionId = `fake-${txCounter}`;
+    // A catalog consumable is a transaction on record (restored under its id, REV-91); anything else
+    // (catalog non-consumables, ids the catalog does not know) is reported as owned.
+    if (catalogEntries.get(id)?.kind === 'consumable') transactions.push({ productId: id, transactionId });
+    else owned.add(id);
+    return { ok: true, productId: id, transactionId };
   },
 
-  async restore(): Promise<string[]> {
-    // The fake cannot tell consumables from non-consumables: it reports every id purchased in
-    // this session plus `configureFakeStore({ owned })`. Callers must only treat catalog
-    // non-consumables as entitlements.
+  async restore(): Promise<RestoredItem[]> {
+    // Owned ids: every non-consumable (or unknown) id purchased this session plus
+    // `configureFakeStore({ owned })` — callers must only treat catalog non-consumables as
+    // entitlements — then this session's pack transactions.
     await sleep(Math.min(delayMs, 50));
-    return [...owned];
+    return [...owned, ...transactions];
   },
 
   async getSupportId(): Promise<string | null> {

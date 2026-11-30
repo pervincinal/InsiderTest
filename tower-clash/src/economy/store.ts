@@ -17,8 +17,11 @@
  *     on `error`, on a rejected promise, or before the promise settles.
  *   - `transactionId` (when present) is stable for a given store transaction: persist the ids you
  *     have already granted and skip duplicates, so a retry or a `restore()` never double-grants.
- *   - `restore()` returns the ids of NON-consumable products the user owns (e.g. "remove ads");
- *     consumables (crystal packs) are never restored. Grant each returned id idempotently.
+ *   - `restore()` returns the ids of NON-consumable products the user owns (e.g. "remove ads") as
+ *     plain strings — grant each idempotently — plus, as `{ productId, transactionId }` objects,
+ *     the consumable (crystal pack) transactions the store has on record (REV-91: a deferred
+ *     payment that completed later, a pack bought on another install). Grant those once per
+ *     transaction id; a consumable named by a bare id is never granted.
  *   - Call `init()` once at startup (it never rejects); check `isAvailable()` before rendering
  *     buy buttons — when false, `purchase()` resolves `{ ok: false, error: 'unavailable' }`.
  *   - Settings → About → "Support ID" (privacy policy B.7): show `await getSupportId()` verbatim
@@ -61,6 +64,16 @@ export interface PurchaseResult {
   error?: PurchaseError;
 }
 
+/** A consumable transaction the store has on record (REV-91): granted once, keyed by `transactionId`. */
+export interface RestoredTransaction {
+  productId: string;
+  /** Store transaction id — the dedupe key the grant persists. */
+  transactionId: string;
+}
+
+/** What `restore()` reports: an owned non-consumable's id, or a consumable's transaction. */
+export type RestoredItem = string | RestoredTransaction;
+
 export interface StoreProvider {
   /** Configure the underlying SDK. Idempotent, never rejects (failures make `isAvailable()` false). */
   init(): Promise<void>;
@@ -68,8 +81,11 @@ export interface StoreProvider {
   getProducts(ids: string[]): Promise<StoreProduct[]>;
   /** Run the platform purchase flow. Never rejects; errors are reported in the result. */
   purchase(id: string): Promise<PurchaseResult>;
-  /** Owned non-consumable product ids (after asking the store to restore). Never rejects. */
-  restore(): Promise<string[]>;
+  /**
+   * Owned non-consumable product ids (strings) and the consumable transactions on record
+   * (`RestoredTransaction`), after asking the store to restore. Never rejects.
+   */
+  restore(): Promise<RestoredItem[]>;
   /** False on the web, before `init()` finished, or when the store could not be configured. */
   isAvailable(): boolean;
   /**
@@ -117,7 +133,7 @@ const lazyRevenueCat: StoreProvider = {
   purchase(id: string): Promise<PurchaseResult> {
     return native ? native.purchase(id) : Promise.resolve({ ok: false, productId: id, error: 'unavailable' });
   },
-  restore(): Promise<string[]> {
+  restore(): Promise<RestoredItem[]> {
     return native ? native.restore() : Promise.resolve([]);
   },
   getSupportId(): Promise<string | null> {

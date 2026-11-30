@@ -9,16 +9,27 @@
  *     shows up in `getOfferings()`; ids missing from the offerings are fetched by id as a fallback.
  *   - Every NON-consumable (remove ads, permanent bundles) is attached to an entitlement;
  *     consumables (crystal packs) have no entitlement. `restore()` reports the product ids behind
- *     the ACTIVE entitlements, which is exactly the "owned non-consumables" set.
+ *     the ACTIVE entitlements, unioned with `allPurchasedProductIdentifiers` ∩ the catalog's
+ *     non-consumables (REV-97: two products on one entitlement), as the "owned non-consumables"
+ *     set — plus every consumable transaction in `nonSubscriptionTransactions` as
+ *     `{ productId, transactionId }` (REV-91: a PAYMENT_PENDING pack the store completed later is
+ *     delivered by Restore, once, under its transaction id).
  */
 import { getPlatform } from '../../native/index';
-import type { PurchaseError, PurchaseResult, StoreProduct, StoreProvider } from '../store';
+import type { IapProductDef } from '../catalog';
+import { IAP_PRODUCTS } from '../catalog';
+import type { PurchaseError, PurchaseResult, RestoredItem, RestoredTransaction, StoreProduct, StoreProvider } from '../store';
 import { revenueCatApiKey } from './config';
 
 type RcModule = typeof import('@revenuecat/purchases-capacitor');
 type RcPackage = import('@revenuecat/purchases-capacitor').PurchasesPackage;
 type RcProduct = import('@revenuecat/purchases-capacitor').PurchasesStoreProduct;
 type RcCustomerInfo = import('@revenuecat/purchases-capacitor').CustomerInfo;
+type RcTransaction = import('@revenuecat/purchases-capacitor').PurchasesStoreTransaction;
+
+/** Catalog ids by kind: which `customerInfo` entries are entitlements and which are pack transactions. */
+const CONSUMABLE_IDS = new Set((IAP_PRODUCTS as readonly IapProductDef[]).filter((p) => p.kind === 'consumable').map((p) => p.id));
+const NON_CONSUMABLE_IDS = new Set((IAP_PRODUCTS as readonly IapProductDef[]).filter((p) => p.kind === 'nonConsumable').map((p) => p.id));
 
 // String values of PURCHASES_ERROR_CODE (the enum is not imported to keep the module type-only
 // until `init()` runs; the values are part of RevenueCat's public contract).
@@ -89,7 +100,45 @@ function ownedNonConsumables(info: RcCustomerInfo): string[] {
   for (const ent of Object.values(info.entitlements.active)) {
     if (ent.isActive && ent.productIdentifier) ids.add(ent.productIdentifier);
   }
+  // REV-97: an entitlement names ONE product (the latest that unlocked it). Two non-consumables on the
+  // same entitlement (e.g. premium bundle + remove ads both unlocking "no_ads") would lose one on
+  // restore, so every purchased product that is a catalog non-consumable counts as owned too.
+  for (const id of info.allPurchasedProductIdentifiers ?? []) if (NON_CONSUMABLE_IDS.has(id)) ids.add(id);
   return [...ids];
+}
+
+/** The consumable (crystal pack) transactions on record, each with its store transaction id. */
+function consumableTransactions(info: RcCustomerInfo): RestoredTransaction[] {
+  const out: RestoredTransaction[] = [];
+  for (const tx of info.nonSubscriptionTransactions ?? []) {
+    if (CONSUMABLE_IDS.has(tx.productIdentifier) && tx.transactionIdentifier) out.push({ productId: tx.productIdentifier, transactionId: tx.transactionIdentifier });
+  }
+  return out;
+}
+
+/** Everything `restore()` reports from a `customerInfo`: owned non-consumables, then pack transactions. */
+function restoredItems(info: RcCustomerInfo): RestoredItem[] {
+  return [...ownedNonConsumables(info), ...consumableTransactions(info)];
+}
+
+function purchaseDateMs(tx: RcTransaction): number {
+  const ms = Date.parse(tx.purchaseDate);
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+/**
+ * REV-90: the id of the newest transaction of `productId` the backend knows — what an
+ * "already purchased" consumable refers to (Play ITEM_ALREADY_OWNED: an unconsumed pack whose JS
+ * grant never ran — the app was killed between the native purchase and `tryGrantProduct`, or the
+ * first `purchase()` never resolved). Undefined when the customer info has none.
+ */
+function newestTransactionId(info: RcCustomerInfo, productId: string): string | undefined {
+  let newest: RcTransaction | undefined;
+  for (const tx of info.nonSubscriptionTransactions ?? []) {
+    if (tx.productIdentifier !== productId || !tx.transactionIdentifier) continue;
+    if (!newest || purchaseDateMs(tx) >= purchaseDateMs(newest)) newest = tx;
+  }
+  return newest?.transactionIdentifier || undefined;
 }
 
 /** Map a rejection from the RevenueCat bridge to our error vocabulary. */
@@ -111,6 +160,17 @@ export function mapRevenueCatError(err: unknown): PurchaseError | 'alreadyOwned'
     return 'unavailable';
   }
   return 'failed';
+}
+
+/** REV-90: the newest recorded transaction of an "already purchased" consumable, or undefined (lookup failed / none). */
+async function alreadyOwnedTransactionId(mod: RcModule, id: string): Promise<string | undefined> {
+  try {
+    const { customerInfo } = await mod.Purchases.getCustomerInfo();
+    return newestTransactionId(customerInfo, id);
+  } catch (err) {
+    warn(`getCustomerInfo after already-purchased ${id}`, err);
+    return undefined;
+  }
 }
 
 async function doInit(): Promise<void> {
@@ -187,7 +247,12 @@ export const revenueCatStore: StoreProvider = {
         // Non-consumable the user already owns (e.g. re-tapping "remove ads" after a reinstall):
         // the store refuses to sell it twice, so treat it as owned. No transaction id — the
         // caller's idempotent grant makes this safe.
-        return { ok: true, productId: id };
+        if (!CONSUMABLE_IDS.has(id)) return { ok: true, productId: id };
+        // REV-90: a consumable "already purchased" is a pack the player PAID for and never received
+        // (the grant runs in JS after the native purchase). Its transaction is in the customer info:
+        // hand the newest id to the caller, whose grant pays it out exactly once (`save.purchases`
+        // holds the ids already delivered). Without an id the caller keeps refusing (`unverified`).
+        return { ok: true, productId: id, transactionId: await alreadyOwnedTransactionId(rc, id) };
       }
       if (mapped === 'pending') console.info(`[store/revenuecat] purchase(${id}) pending: the store completes it later`);
       else if (mapped !== 'cancelled') warn(`purchase(${id})`, err);
@@ -197,16 +262,16 @@ export const revenueCatStore: StoreProvider = {
     }
   },
 
-  async restore(): Promise<string[]> {
+  async restore(): Promise<RestoredItem[]> {
     if (!rc) return [];
     try {
       const { customerInfo } = await rc.Purchases.restorePurchases();
-      return ownedNonConsumables(customerInfo);
+      return restoredItems(customerInfo);
     } catch (err) {
       warn('restorePurchases', err);
       try {
         const { customerInfo } = await rc.Purchases.getCustomerInfo();
-        return ownedNonConsumables(customerInfo);
+        return restoredItems(customerInfo);
       } catch {
         return [];
       }

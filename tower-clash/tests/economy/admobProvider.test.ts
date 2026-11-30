@@ -22,6 +22,10 @@ const sdk = vi.hoisted(() => ({
   shownInterstitials: [] as string[],
   shownRewarded: [] as string[],
   listeners: new Map<string, Set<Listener>>(),
+  /** UMP `privacyOptionsRequirementStatus` the fake reports. */
+  privacyStatus: 'NOT_REQUIRED' as 'REQUIRED' | 'NOT_REQUIRED',
+  /** Closes the privacy options form held open under `manual` (null: no form is up). */
+  privacyForm: null as (() => void) | null,
   reset(): void {
     this.loads = [];
     this.manual = false;
@@ -31,6 +35,8 @@ const sdk = vi.hoisted(() => ({
     this.shownInterstitials = [];
     this.shownRewarded = [];
     this.listeners = new Map();
+    this.privacyStatus = 'NOT_REQUIRED';
+    this.privacyForm = null;
   },
   release(adId: string): void {
     const waiters = this.pending.get(adId) ?? [];
@@ -64,9 +70,17 @@ vi.mock('@capacitor-community/admob', () => {
   };
   const AdMob = {
     initialize: async () => undefined,
-    requestConsentInfo: async () => ({ status: 'NOT_REQUIRED', isConsentFormAvailable: false, canRequestAds: true, privacyOptionsRequirementStatus: 'NOT_REQUIRED' }),
+    requestConsentInfo: async () => ({ status: 'NOT_REQUIRED', isConsentFormAvailable: false, canRequestAds: true, privacyOptionsRequirementStatus: sdk.privacyStatus }),
     showConsentForm: async () => ({ status: 'OBTAINED', isConsentFormAvailable: true, canRequestAds: true }),
-    showPrivacyOptionsForm: async () => undefined,
+    showPrivacyOptionsForm: async () => {
+      if (!sdk.manual) return;
+      await new Promise<void>((resolve) => {
+        sdk.privacyForm = () => {
+          sdk.privacyForm = null;
+          resolve();
+        };
+      });
+    },
     addListener: (event: string, fn: Listener) => {
       const set = sdk.listeners.get(event) ?? new Set<Listener>();
       set.add(fn);
@@ -228,6 +242,62 @@ describe('showRewarded plays the placement\'s unit (REV-21)', () => {
     sdk.release('unit-A');
     expect(await next).toEqual({ rewarded: true });
     expect(sdk.shownRewarded).toEqual(['unit-A']);
+  });
+});
+
+describe('a new unit\'s load clears the ready pointer (REV-93)', () => {
+  it('after a timed-out show the default unit is loaded again rather than trusted from before, and the stale late load is ignored', async () => {
+    vi.useFakeTimers();
+    sdk.manual = true;
+    await adMobAds.init();
+    sdk.release('unit-I');
+    sdk.release('unit-A');
+    await settle(); // unit-A is the loaded rewarded ad
+    const result = adMobAds.showRewarded('rv_continue'); // hands the SDK's one rewarded slot to unit-B…
+    await settle();
+    expect(sdk.loads).toEqual(['unit-I', 'unit-A', 'unit-B']);
+    await vi.advanceTimersByTimeAsync(12_000); // …which never arrives in time
+    expect(await result).toEqual({ rewarded: false });
+    await settle();
+    // unit-A must not be reported ready any more (the SDK no longer holds it): the default preload loads it anew
+    expect(sdk.loads).toEqual(['unit-I', 'unit-A', 'unit-B', 'unit-A']);
+    sdk.release('unit-B'); // the stale load lands: a newer load is in flight, so it claims nothing
+    await settle();
+    const next = adMobAds.showRewarded('level_retry');
+    await settle();
+    expect(sdk.shownRewarded).toEqual([]); // waits for unit-A instead of playing what the SDK holds
+    sdk.release('unit-A');
+    expect(await next).toEqual({ rewarded: true });
+    expect(sdk.shownRewarded).toEqual(['unit-A']);
+  });
+});
+
+describe('the privacy options form claims the show guard (REV-94)', () => {
+  it('an interstitial or rewarded ad requested while the UMP form is up is refused; both work again once it closes', async () => {
+    sdk.privacyStatus = 'REQUIRED'; // recorded by the init-time consent read
+    await adMobAds.init(); // unit-I and unit-A load at once
+    sdk.manual = true; // holds the form open (and any new load)
+    const form = adMobAds.showPrivacyOptions();
+    await settle();
+    expect(sdk.privacyForm).not.toBeNull(); // the form is on screen
+    expect(await adMobAds.showInterstitial()).toBe(false);
+    expect(sdk.shownInterstitials).toEqual([]);
+    expect(await adMobAds.showRewarded('level_retry')).toEqual({ rewarded: false });
+    expect(sdk.shownRewarded).toEqual([]);
+    sdk.manual = false; // the reloads after the form settle at once
+    sdk.privacyForm!();
+    await form;
+    await settle();
+    expect(await adMobAds.showInterstitial()).toBe(true);
+    expect(sdk.shownInterstitials).toEqual(['unit-I']);
+    expect(await adMobAds.showRewarded('level_retry')).toEqual({ rewarded: true });
+    expect(sdk.shownRewarded).toEqual(['unit-A']);
+  });
+
+  it('a form that is not required releases the guard at once', async () => {
+    await adMobAds.init();
+    await adMobAds.showPrivacyOptions();
+    expect(await adMobAds.showInterstitial()).toBe(true);
   });
 });
 

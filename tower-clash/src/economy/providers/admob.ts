@@ -162,11 +162,16 @@ function preloadRewarded(unit: string): Promise<boolean> {
   const u = units;
   const seq = ++rewardedLoadSeq;
   rewardedLoadingUnit = unit;
+  // REV-93: from here on the SDK's one rewarded slot is in flux (the new load replaces whatever it
+  // held), so the old unit must not be reported as ready — a show request for it, or the default
+  // preload after a timed-out show, would otherwise trust a stale pointer and present the wrong ad.
+  rewardedReadyUnit = null;
   rewardedLoading = withTimeout(
     mod.AdMob.prepareRewardVideoAd({ adId: unit, isTesting: u.usesTestIds, npa: nonPersonalised, immersiveMode: true }).then(
       () => {
         // A load that only finished after a newer one started (timeout, then another unit was
-        // requested) no longer describes what the SDK holds.
+        // requested) no longer describes what the SDK holds: `rewardedReadyUnit` stays null until
+        // the newer load lands.
         if (seq !== rewardedLoadSeq) return false;
         rewardedReadyUnit = unit;
         return true;
@@ -246,23 +251,30 @@ export const adMobAds: AdsProvider = {
 
   async showPrivacyOptions(): Promise<void> {
     if (!admob || showing) return;
-    if (!(await this.privacyOptionsRequired())) return;
     const mod = admob;
+    // REV-94: claimed like a show (see showInterstitial), so no interstitial / rewarded ad can be
+    // presented over the UMP form while it is up.
+    showing = true;
     try {
-      await mod.AdMob.showPrivacyOptionsForm();
-    } catch (err) {
-      warn('showPrivacyOptionsForm', err);
-      return;
+      if (!(await this.privacyOptionsRequired())) return;
+      try {
+        await mod.AdMob.showPrivacyOptionsForm();
+      } catch (err) {
+        warn('showPrivacyOptionsForm', err);
+        return;
+      }
+      // The answer may have changed what we are allowed to request: refresh `canRequestAds` and
+      // drop the preloaded ads so the next load honours the new consent state.
+      try {
+        recordConsent(await mod.AdMob.requestConsentInfo());
+      } catch (err) {
+        warn('requestConsentInfo', err);
+      }
+      interstitialReady = false;
+      rewardedReadyUnit = null;
+    } finally {
+      showing = false;
     }
-    // The answer may have changed what we are allowed to request: refresh `canRequestAds` and
-    // drop the preloaded ads so the next load honours the new consent state.
-    try {
-      recordConsent(await mod.AdMob.requestConsentInfo());
-    } catch (err) {
-      warn('requestConsentInfo', err);
-    }
-    interstitialReady = false;
-    rewardedReadyUnit = null;
     if (canRequestAds && units) {
       void preloadInterstitial();
       void preloadRewarded(units.rewarded);

@@ -29,7 +29,7 @@ import { shopSkins, skinFamily, visibleProducts } from '../economy/shopListing';
 import { UPGRADE_DEFS, upgradeTier } from './upgrades';
 import { UPGRADE_GLYPH, buyUpgrade, upgradeCost, upgradeEffectText } from './shopUpgrades';
 import type { SkinFamily } from './save';
-import { writeSave } from './save';
+import { isSaveReadOnly, saveLoadIssue, writeSave } from './save';
 import type { App, QueuedToast, Screen } from './screens';
 import type { FocusItem } from './focus';
 import { onScreen, readingOrder, screenBand, segmentRects } from './focus';
@@ -606,6 +606,18 @@ export class ShopScreen implements Screen {
     this.app.carryToasts([{ text, kind, durationMs: 2400 }]); // Toast.show's default time
   }
 
+  /**
+   * REV-92: a real-money grant must be able to land in storage. While the save is read-only (a newer
+   * build's save, AUD-Q3) or storage is blocked (AUD-Q10) no purchase starts: the store would consume
+   * the transaction and the goods would live in memory only. The title's save notice text says why.
+   */
+  private saveRefusesPurchases(): boolean {
+    const blocked = saveLoadIssue()?.kind === 'blocked';
+    if (!blocked && !isSaveReadOnly()) return false;
+    this.toast.show(t(blocked ? 'save.writeFailed' : 'save.updateToKeep'), 'error', this.nowMs);
+    return true;
+  }
+
   /** Store purchase: pressed → spinner → grant on ok; cancelled = nothing; failures toast. */
   async buy(product: IapProductDef, rect: Rect): Promise<boolean> {
     if (this.pending) return false;
@@ -614,6 +626,7 @@ export class ShopScreen implements Screen {
       this.toast.show(t('shop.toast.storeUnavailablePlatform'), 'error', this.nowMs);
       return false;
     }
+    if (this.saveRefusesPurchases()) return false;
     this.pending = product.id;
     playSfx('button');
     const res = await store.purchase(product.id);
@@ -632,6 +645,13 @@ export class ShopScreen implements Screen {
       if (granted === 'unknown') this.say(t('shop.toast.purchaseFailed'), 'error');
       else this.say(t(granted === 'owned' ? 'shop.toast.alreadyOwned' : 'shop.toast.alreadyDelivered'), 'ok');
       return false;
+    }
+    if (!granted.saved) {
+      // REV-92: granted in memory, but storage refused the write (quota, storage disabled): no
+      // celebration — the player keeps the receipt; RESTORE delivers the pack again once saving works
+      // (its transaction id is not in a persisted `save.purchases`).
+      this.say(t('shop.toast.grantNotSaved'), 'error');
+      return true;
     }
     this.burst(granted.crystals > 0 ? 'crystal' : 'gold', rect);
     playSfx('purchase');

@@ -188,6 +188,7 @@ export const enMenus = {
   'shop.toast.purchasePending': 'Payment pending · the store will finish it later, nothing was charged yet',
   'shop.toast.alreadyOwned': 'Already owned',
   'shop.toast.alreadyDelivered': 'Already delivered',
+  'shop.toast.grantNotSaved': 'Purchase delivered but not saved — keep your receipt and use RESTORE PURCHASES once saving works',
   'shop.toast.adsRemoved': 'ads removed',
   'shop.toast.skin': '1 skin',
   'shop.toast.skins': '{n} {n|skin|skins}',

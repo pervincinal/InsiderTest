@@ -254,6 +254,7 @@ export const ru: Dictionary = {
   'shop.toast.purchasePending': 'Платёж в ожидании · магазин завершит его позже, деньги пока не списаны',
   'shop.toast.alreadyOwned': 'Уже куплено',
   'shop.toast.alreadyDelivered': 'Уже доставлено',
+  'shop.toast.grantNotSaved': 'Покупка доставлена, но не сохранена — сохрани чек и нажми ВОССТАНОВИТЬ ПОКУПКИ, когда сохранение заработает',
   'shop.toast.adsRemoved': 'реклама отключена',
   'shop.toast.skin': '1 облик',
   'shop.toast.skins': '{n} {n|облик|облика|обликов}',
