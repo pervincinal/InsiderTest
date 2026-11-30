@@ -1,6 +1,6 @@
 {
   "board": {
-    "title": "Lövhə · 29 noyabr, gün 72",
+    "title": "Lövhə · 30 noyabr, gün 73",
     "stats": [
       {
         "b": "build 27",
@@ -11,19 +11,19 @@
         "s": "səviyyə bot ilə keçir"
       },
       {
-        "b": "2909",
-        "s": "unit test, e2e 199 + 4 + 6 + WebKit + soak"
+        "b": "2934",
+        "s": "unit test, e2e 199 + 4 + 7 + WebKit + soak"
       },
       {
-        "b": "81,3 kB",
-        "s": "ilk yükləmə (büdcə 82, boşluq 0,7 kB); hiss balı 13/14"
+        "b": "81,4 kB",
+        "s": "ilk yükləmə (büdcə 82, boşluq 0,6 kB); hiss balı 13/14"
       },
       {
-        "b": "47 gün",
+        "b": "48 gün",
         "s": "rəyin gözlənilir"
       }
     ],
-    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 70–72). Statuslar 29 noyabr vəziyyətidir."
+    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 71–73). Statuslar 30 noyabr vəziyyətidir."
   },
   "team": [
     {
@@ -42,11 +42,11 @@
         "build nömrəsi, commit və push"
       ],
       "recent": [
+        "Gün 73: on dördüncü kod baxışı — pul / yaddaş / servis işçisi kodunun ikinci baxışı: 9 tapıntı (4 vacib: ödənilmiş kristal paketi itirilirdi, gözləyən ödəniş heç vaxt çatdırılmırdı, yalnız-oxu yaddaşda alış, səhv reklam vahidi), hamısı eyni gün bağlandı; QA-51 iki e2e halı; artefakt v88.",
         "Gün 72: ikinci baxış dövrü — dünənki tənbəl-yükləmə kodunun 7 tapıntısı (1 regressiya) eyni gün bağlandı; 570 e2e təkrarı yük altında 0 uğursuz; build 27 mətnləri və plan 68–71-ci günlərlə yeniləndi; artefakt v87.",
-        "Gün 71: on ikinci (son) kod baxışı — AI modulu: 8 tapıntı, 2-si neytral və daxil, 6-sı ölçülüb playtest-dən sonraya yamaq kimi saxlanılıb; playtest günü quru məşqi 3 iki tənbəl-yükləmə xətası tapdı, hər ikisi eyni gün düzəldildi; artefakt v86.",
-        "Gün 70: ilk yükləmə paketi 0,9 kB yüngülləşdi (boşluq 0,4 → 1,3 kB); on birinci kod baxışı (playtest qapı alətləri) — 10 tapıntı eyni gün bağlandı, qapı nəticələri bayt-bayt eyni; artefakt v85."
+        "Gün 71: on ikinci (son) kod baxışı — AI modulu: 8 tapıntı, 2-si neytral və daxil, 6-sı ölçülüb playtest-dən sonraya yamaq kimi saxlanılıb; playtest günü quru məşqi 3 iki tənbəl-yükləmə xətası tapdı, hər ikisi eyni gün düzəldildi; artefakt v86."
       ],
-      "status": "Bu gün işlədi · sabah gün 73 (sakit rejim)"
+      "status": "Bu gün işlədi · sabah gün 74 (sakit rejim)"
     },
     {
       "id": "game-designer",
@@ -102,11 +102,11 @@
         "src/main.ts"
       ],
       "recent": [
+        "Gün 73: REV-90…94, 97 (fable) — \"artıq alınıb\" cavablı kristal paketi tranzaksiya nömrəsi ilə bir dəfə çatdırılır (əvvəl 0 kristal), gözləyən ödəniş BƏRPA ET ilə gəlir, yaddaş yalnız-oxu / bloklu ikən alış başlamır, yazılmayan hədiyyə \"saxlanmadı\" bildirişi verir, gec yüklənən reklam vahidi səhv yerdə göstərilmir; REV-95/96/98 (opus) — servis işçisinin keş yazısı gözlənilir, quraşdırma bir 404-lə pozulmur, sıfırlamadan sonra geyinilmiş paket skini qalır; +31 test.",
         "Gün 72: REV-83…89 (fable) — yenidən yüklənən səviyyə hissəsi düzgün formada gəlir (regressiya), çağırış nəticəsi hissə uğursuz olanda geri ilə çıxış, Diaqnostika sətri gec gələn hissə ilə yazılır, yoxlama sorğusu servis işçisindən keçmir, nəticə hissəsinin isitməsi xəritədən sonra, bir avtomatik təkrar; +19 test.",
-        "Gün 71: QA-49-1/2 (fable) — uğursuz yüklənən nəticə / çağırış hissəsi təkrar yükləməde düzgün açılır (əvvəl TypeError, nəticə ekranı vuruş kadrında ilişirdi), Diaqnostika sətri hissə gələndə yazılır, ilişmiş asılılıq bir avtomatik yenidən yükləmə ilə açılır; +13 unit, +3 e2e test.",
-        "Gün 70: PERF-16 — gündəlik / həftəlik nəticə qeydiyyatı və servis işçisi isitməsi tənbəl hissəyə çıxdı (−897 B, 81,6 → 80,7 kB); çağırış nəticəsi hissə gələnə qədər vuruş kadrında gözləyir, iki dəfə yazılmır; +6 test; e2e 29 + 6 yaşıl."
+        "Gün 71: QA-49-1/2 (fable) — uğursuz yüklənən nəticə / çağırış hissəsi təkrar yükləməde düzgün açılır (əvvəl TypeError, nəticə ekranı vuruş kadrında ilişirdi), Diaqnostika sətri hissə gələndə yazılır, ilişmiş asılılıq bir avtomatik yenidən yükləmə ilə açılır; +13 unit, +3 e2e test."
       ],
-      "status": "Bu gün işlədi (fable)"
+      "status": "Bu gün işlədi (fable + opus)"
     },
     {
       "id": "ai-engineer",
@@ -161,11 +161,11 @@
         "Bugs bölməsi"
       ],
       "recent": [
+        "Gün 73: QA-51 — iki e2e halı: səviyyə hissəsi testi yoxlama sorğusundan asılı deyil və sorğunun ikinci uğursuzluqdan sonra (birincidən sonra yox) getdiyini yoxlayır; PWA testi işçinin yoxlama sorğusunu şəbəkəyə ötürdüyünü və `?r=` təkrarlarını bir açarla saxladığını yoxlayır — köhnə işçidə uğursuz.",
         "Gün 72: QA-50 — son 10 günün e2e səthinin CI-şəkilli təkrarı: 570 test, 0 uğursuz, 0 qeyri-sabit, dayanma dökümü yox; smoke testi yük 17–19-da büdcənin 87 %-inə çatır — yalnız izləmə.",
-        "Gün 71: QA-49 quru məşq 3 — 15 səviyyə + gündəlik + həftəlik real UI-da, hər çağırış bir dəfə yazıldı, jurnal 20/20 MATCH; bloklanmış yükləmə halında iki xəta (QA-49-1/2) tapıldı. QA-48: --twist --level N bir səviyyəni işlədir.",
-        "Gün 70: REV-65…74 — playtest arqument analizi səhv yazılmış bayraqda susmur (əvvəl default kampaniya işləyib 0 ilə çıxırdı), --gate + --upgrades rədd edilir, --level N qapını N-N-ə daraldır, boş toxum siyahısı qapını keçmir, mina xətası doğru minaya; +14 test; qapılar bayt-bayt eyni."
+        "Gün 71: QA-49 quru məşq 3 — 15 səviyyə + gündəlik + həftəlik real UI-da, hər çağırış bir dəfə yazıldı, jurnal 20/20 MATCH; bloklanmış yükləmə halında iki xəta (QA-49-1/2) tapıldı. QA-48: --twist --level N bir səviyyəni işlədir."
       ],
-      "status": "Bu gün işlədi"
+      "status": "Bu gün işlədi (sonnet)"
     },
     {
       "id": "tech-artist",
@@ -263,9 +263,9 @@
         "qərarlar (defaultlar hesabatda)"
       ],
       "recent": [
+        "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu — 5 dəqiqəlik iş) və AUD-Q1 / A2 (build 27 ilə cihaz yoxlaması + playtest vərəqi). Build 27: 14 kod baxışı (100 tapıntı, 93 düzəliş), 570 e2e təkrarı təmiz, mətnlər hazır.",
         "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu — 5 dəqiqəlik iş) və AUD-Q1 / A2 (build 27 ilə cihaz yoxlaması + playtest vərəqi). Build 27: 13 kod baxışı, 570 e2e təkrarı təmiz, mətnlər hazır.",
-        "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu — 5 dəqiqəlik iş) və AUD-Q1 / A2 (build 27 ilə cihaz yoxlaması + playtest vərəqi). Build 27 on iki kod baxışından keçib — baxış dövrü tamamlandı.",
-        "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu — 5 dəqiqəlik iş) və AUD-Q1 / A2 (build 27 ilə cihaz yoxlaması + playtest vərəqi). Build 27 on bir kod baxışından keçib."
+        "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu — 5 dəqiqəlik iş) və AUD-Q1 / A2 (build 27 ilə cihaz yoxlaması + playtest vərəqi). Build 27 on iki kod baxışından keçib — baxış dövrü tamamlandı."
       ],
       "status": "Səndə: Apple müqaviləsi + cihaz yoxlaması (P0) + playtest vərəqi"
     }
@@ -307,31 +307,31 @@
       ]
     },
     {
-      "title": "Gün 72 — bağlandı (29 noyabr)",
+      "title": "Gün 73 — bağlandı (30 noyabr)",
       "items": [
         {
-          "id": "REV-83…89",
-          "p": "p2",
+          "id": "REV-90…94, 97",
+          "p": "p1",
           "own": [
             "frontend-engineer"
           ],
           "day": "bağlı",
-          "t": "Tənbəl-yükləmə bərpa kodunun ikinci baxışı: 7 tapıntı (1 regressiya) düzəldildi."
+          "t": "Pul kodunun ikinci baxışı: ödənilmiş paket itirilmir, gözləyən ödəniş BƏRPA ET ilə gəlir, yalnız-oxu yaddaşda alış yox, reklam vahidi düzgün."
         },
         {
-          "id": "QA-50 · PUB-47 · DOC-11",
+          "id": "REV-95 · 96 · 98 · QA-51",
           "p": "p3",
           "own": [
-            "qa-engineer",
-            "publisher"
+            "frontend-engineer",
+            "qa-engineer"
           ],
           "day": "bağlı",
-          "t": "570 e2e təkrarı təmiz; build 27 mətnləri və plan yeniləndi."
+          "t": "Servis işçisinin keş yazısı gözlənilir, quraşdırma bir 404-lə pozulmur; sıfırlamada skin qalır; iki e2e halı."
         }
       ]
     },
     {
-      "title": "Gün 73",
+      "title": "Gün 74",
       "items": [
         {
           "id": "CI",
@@ -339,17 +339,8 @@
           "own": [
             "producer"
           ],
-          "day": "gün 73",
+          "day": "gün 74",
           "t": "Sakit rejim: CI izləmə — MM-15 və playtest gözlənilir."
-        },
-        {
-          "id": "QA-51",
-          "p": "p3",
-          "own": [
-            "qa-engineer"
-          ],
-          "day": "gün 73",
-          "t": "İki e2e halı: səviyyə hissəsi testinin yoxlama sorğusundan asılı olmaması; servis işçisinin yoxlama sorğusunu ötürməsi və keşin böyüməməsi."
         },
         {
           "id": "FEEL-2-1…3",
