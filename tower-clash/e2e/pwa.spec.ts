@@ -863,4 +863,63 @@ test.describe('PWA offline (QA-8)', () => {
       expect(pageErrors).toEqual([]);
     });
   });
+
+  test('REV-87: the worker passes the reachability probe (x-chunk-probe) to the network, and stores a ?r= retry under the query-less key — one cache entry per hashed file', async ({ page, context }) => {
+    expect(process.env.PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS, 'worker network emulation flag (playwright.config.ts)').toBeTruthy();
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(String(err)));
+    await page.addInitScript(([key, data]) => localStorage.setItem(key, JSON.stringify(data)), [SAVE_KEY, { version: 3 }] as const);
+
+    // boot with the worker claiming the page and wait for the idle preloads: lazyScreens-*.js is in the runtime cache
+    await navigate(page);
+    expect(await swReady(page, 20_000)).toBe(new URL('/', page.url()).href);
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { timeout: 20_000 });
+    await waitForWarm(page, CACHE_NAME);
+    // the chunk's URL as the page loaded it (Resource Timing); the cache key is the fallback should the idle preload have been served before this document (a claimed relaunch)
+    const fromTiming = await page.evaluate(
+      (source) => performance.getEntriesByType('resource').map((e) => e.name).find((n) => new RegExp(source).test(new URL(n).pathname)),
+      MENU_CHUNK.source,
+    );
+    const chunk = fromTiming ?? new URL((await cachedPaths(page))[CACHE_NAME]!.find((p) => MENU_CHUNK.test(p))!, page.url()).href;
+    expect(new URL(chunk).pathname).toMatch(MENU_CHUNK);
+    const chunkPath = new URL(chunk).pathname;
+    const cachedUrls = () =>
+      page.evaluate(
+        async ([name, path]) => (await (await caches.open(name!)).keys()).map((r) => r.url).filter((u) => new URL(u).pathname === path),
+        [CACHE_NAME, chunkPath] as const,
+      );
+    const probe = (url: string) =>
+      page.evaluate(
+        (u) => fetch(u, { cache: 'no-store', headers: { 'x-chunk-probe': '1' } }).then((r) => `served ${r.status}`, () => 'network error'),
+        url,
+      );
+    const plain = (url: string) => page.evaluate((u) => fetch(u).then((r) => (r.ok ? `ok ${r.status}` : `status ${r.status}`), () => 'network error'), url);
+
+    await test.step('offline: the probe fails like the network, the plain ?r= fetch is served from the cache', async () => {
+      await goOffline(context);
+      try {
+        expect(await onLine(page)).toBe(false);
+        expect(await probe(`${chunk}?r=${Date.now()}`), 'the probe is not answered from the cache').toBe('network error');
+        expect(await plain(`${chunk}?r=${Date.now()}`), 'a plain ?r= fetch is the cache-first path').toBe('ok 200');
+      } finally {
+        await goOnline(context);
+      }
+    });
+
+    await test.step('online: three ?r= fetches of an evicted entry leave exactly one query-less entry', async () => {
+      expect(await onLine(page)).toBe(true);
+      await page.evaluate(async ([name, path]) => {
+        const cache = await caches.open(name!);
+        for (const r of await cache.keys()) if (new URL(r.url).pathname === path) await cache.delete(r);
+      }, [CACHE_NAME, chunkPath] as const);
+      expect(await cachedUrls(), 'evicted').toEqual([]);
+      for (let i = 0; i < 3; i++) expect(await plain(`${chunk}?r=${Date.now()}${i}`), `?r= fetch ${i + 1} reaches the network`).toBe('ok 200');
+      await expect.poll(cachedUrls, { timeout: 10_000, message: 'the worker stored the chunk' }).not.toEqual([]);
+      const urls = await cachedUrls();
+      expect(urls, 'exactly one entry for the chunk').toHaveLength(1);
+      expect(urls[0], 'stored under the query-less key').not.toContain('?');
+      expect(urls[0]).toBe(new URL(chunkPath, page.url()).href);
+    });
+    expect(pageErrors).toEqual([]);
+  });
 });

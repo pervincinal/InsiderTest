@@ -85,12 +85,15 @@ async function boot(page: Page, seeded: Record<string, unknown> = { version: 3 }
 test.describe('lazy chunks under a failing network', () => {
   test('level chunk: a failed download returns to the screen the player was on with a toast; the level opens once the network is back', async ({ page }) => {
     const aborted: string[] = [];
+    const probes: string[] = []; // REV-87: aborted requests that carried the reachability probe header
     await page.route(LEVEL3_CHUNK, (route) => {
       aborted.push(route.request().url());
+      if (route.request().headers()['x-chunk-probe'] === '1') probes.push(route.request().url());
       void route.abort('failed');
     });
     const errors = await boot(page);
     expect(await page.evaluate(() => window.__towerclash.loadLevel(3, 1))).toBe(false);
+    expect(probes, 'no probe after a single failure').toEqual([]);
     expect(aborted.length).toBeGreaterThanOrEqual(1);
     await expectScreen(page, 'title');
     expect(await page.evaluate(() => window.__towerclash.getState())).toBeNull();
@@ -99,7 +102,11 @@ test.describe('lazy chunks under a failing network', () => {
     const before = aborted.length;
     expect(await page.evaluate(() => window.__towerclash.loadLevel(3, 1))).toBe(false);
     expect(aborted.length).toBeGreaterThan(before);
-    expect(aborted[aborted.length - 1]).toMatch(/003-[^/?]*\.js\?r=\d+$/);
+    expect(aborted.slice(before).some((u) => /003-[^/?]*\.js\?r=\d+$/.test(u)), 'a ?r= re-fetch happened').toBe(true);
+    // the second failure on the idle title, online: src/lazyChunk.ts recoverChunk fires the QA-49-1 reachability probe
+    // (async, after loadLevel resolved) — it carries the x-chunk-probe header and is aborted like the rest
+    await expect.poll(() => probes.length, { message: 'the reachability probe (x-chunk-probe) reached the network layer' }).toBeGreaterThanOrEqual(1);
+    expect(probes[0]).toMatch(/003-[^/?]*\.js\?r=\d+$/);
     await expectScreen(page, 'title');
     // the same text while the first pill may still be up: the recorder cannot tell a re-show from the first one,
     // so this holds as much as the one-shot read it replaces did (the `?r=` re-fetch above is the real evidence)
