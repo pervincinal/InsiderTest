@@ -21,7 +21,8 @@ if [ $E2E = 0 ]; then
   npm run playtest -- --naive --seeds 5 --gate 1-16 --tie both 2>&1 | grep "naive gate"; echo "naive-exit ${PIPESTATUS[0]}"
   npm run playtest -- --tier-gate --seeds 5 2>&1 | grep "tier gate"; echo "tier-exit ${PIPESTATUS[0]}"
 else
-  PW_PORT=4197 PW_OUTPUT="$S/pw-$TAG" npx playwright test --project=chromium --trace off --reporter=line 2>&1 | grep -E "passed|failed|flaky|✘|Error" | tail -6; echo "e2e-exit ${PIPESTATUS[0]}"
+  # the full line-reporter output is kept in pw-<tag>.log: a failure's assertion text rarely matches the filter below
+  PW_PORT=4197 PW_OUTPUT="$S/pw-$TAG" npx playwright test --project=chromium --trace off --reporter=line 2>&1 | tee "$S/pw-$TAG.log" | grep -E "passed|failed|flaky|✘|Error" | tail -6; echo "e2e-exit ${PIPESTATUS[0]}"
   PW_PORT=4198 PW_OUTPUT="$S/pw-${TAG}wv" npx playwright test --project=android-webview --trace off --reporter=line 2>&1 | grep -E "passed|failed|flaky|✘" | tail -3; echo "wv-exit ${PIPESTATUS[0]}"
   PW_PORT=4199 PW_OUTPUT="$S/pw-${TAG}pwa" npx playwright test --project=pwa --trace off --reporter=line 2>&1 | grep -E "passed|failed|flaky|✘" | tail -3; echo "pwa-exit ${PIPESTATUS[0]}"
 fi
