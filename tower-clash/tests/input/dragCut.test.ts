@@ -200,7 +200,7 @@ describe('AUD-U8: a drag from an own tower released on empty ground cuts the own
     expect(state.links).toHaveLength(1);
   });
 
-  it('a platform cancel over empty ground finishes the drag as a cut; a cancel without a point (pause) cuts nothing', () => {
+  it('a platform cancel over empty ground is not a cut (REV-99: the finger never lifted); a cancel without a point (pause) cuts nothing', () => {
     const state = fixture();
     link(state, 'player', 'p', 'n');
     const { g, sent, pt, wait } = harness(state);
@@ -212,8 +212,10 @@ describe('AUD-U8: a drag from an own tower released on empty ground cuts the own
     g.down(pt(ON_P.x, ON_P.y));
     wait();
     g.move(pt(GROUND.x, GROUND.y));
-    g.cancel(pt(GROUND.x, GROUND.y)); // pointercancel: as if lifted at the last point (BUG-33)
-    expect(sent).toEqual([{ type: 'unlink', owner: 'player', from: 'p', to: 'n' }]);
+    g.cancel(pt(GROUND.x, GROUND.y)); // pointercancel over empty ground: the press is dropped (cancelLift.test.ts)
+    expect(sent).toEqual([]);
+    expect(g.trail).toEqual([]);
+    expect(streams(state)).toEqual(['p>n']);
   });
 
   it('AUD-U6 still holds: the bounce tap is ignored; the drag-cut, like the swipe, is never guarded', () => {

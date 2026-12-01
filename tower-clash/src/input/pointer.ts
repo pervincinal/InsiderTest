@@ -508,13 +508,21 @@ export class PlayGestures {
     }
   }
 
-  /** `tapBack` = false: a drag back onto its start tower stays a no-op (a platform cancel is not a tap). */
-  up(p: PointerPoint, tapBack = true): void {
+  /**
+   * `lifted` = false (a platform cancel, via `cancel`): a drag back onto its start tower stays a no-op
+   * (a cancel is not a tap) and a drag over empty ground cuts nothing (REV-99: the finger never lifted —
+   * iOS WKWebView hands a touch to its scroll view mid-drag, and the AUD-U8 slash cut own supply lines).
+   * REV-104: a lift with no live press (one `cancel` already ended: a pause by key, a HUD takeover) is
+   * not a tap at the lift point — the finger may have crossed the map since. play.ts's BUG-37 guard
+   * drops a lift whose press the play screen never saw; this drops one the gestures no longer hold.
+   */
+  up(p: PointerPoint, lifted = true): void {
+    if (!this.pointerDown) return;
     const state = this.opts.getState();
     const downTowerId = this.downTowerId;
     const moved = this.moved;
     // the last piece of a swipe / drag path (the finger may lift without a final move event at this point)
-    if (state && this.pointerDown && moved && (p.x !== this.swipeX || p.y !== this.swipeY)) this.swipeTo(state, p, this.swipe ? this.trail : this.path);
+    if (state && moved && (p.x !== this.swipeX || p.y !== this.swipeY)) this.swipeTo(state, p, this.swipe ? this.trail : this.path);
     this.hoverTowerId = null;
     this.clearPress();
     if (!state) return;
@@ -527,13 +535,14 @@ export class PlayGestures {
       if (target && target.id !== src.id) {
         this.selectedTowerId = src.id;
         this.act(state, src.id, target.id, p.timeMs, false);
-      } else if (!target) {
+      } else if (!target && lifted) {
         // AUD-U8: released on empty ground it was a slash: cut the own streams its path crossed, as a swipe
+        // (REV-99: only on a real lift — a platform cancel there drops the press, nothing is cut)
         for (const s of this.cut.values()) this.opts.onCommand({ type: 'unlink', owner: 'player', ...s });
         if (this.cut.size) this.trail.splice(0, TRAIL_MAX, ...this.path.map((q) => ({ ...q, t: p.timeMs })));
       }
       // AUD-U3: released on its own start tower it is a tap that jittered past the slop (select / deselect)
-      if (!tapBack || target?.id !== src.id) return;
+      if (!lifted || target?.id !== src.id) return;
     } else if (moved) return; // a swipe (started on empty ground / a foreign tower): its cuts already happened live
 
     // Tap.
@@ -571,8 +580,10 @@ export class PlayGestures {
    * platform. `at` (only passed for a platform cancel: the pointer's last known position) finishes a
    * drag from an own tower as if the finger had lifted there (BUG-33): iOS WKWebView may cancel a
    * touch it decided to treat as a system gesture / scroll after the player already dragged onto
-   * the target, and dropping that drag made "drag to attack" fail silently. A swipe's cuts already
-   * happened live, a tap that never moved stays cancelled (a cancel is not a tap).
+   * the target, and dropping that drag made "drag to attack" fail silently. REV-99: only a drag that
+   * reached a tower finishes (`up(at, false)` links it); over empty ground the press is dropped without
+   * the AUD-U8 slash — the finger never lifted, so the streams its path crossed are not cut. A swipe's
+   * cuts already happened live, a tap that never moved stays cancelled (a cancel is not a tap).
    */
   cancel(at?: PointerPoint): void {
     const state = this.opts.getState();
