@@ -102,8 +102,8 @@ describe('handOverToasts (src/main.ts go)', () => {
     expect(toast.opts(0)).toBeNull();
   });
 
-  it('a screen without a toast drops them; nothing carried is a no-op', () => {
-    expect(handOverToasts(carried, screen('howto'), 0)).toEqual([]);
+  it('REV-105: a screen without a toast (the how-to card) keeps them for the next one; nothing carried is a no-op', () => {
+    expect(handOverToasts(carried, screen('howto'), 0)).toEqual(carried);
     const toast = new Toast();
     expect(handOverToasts([], screen('title', toast), 0)).toEqual([]);
     expect(toast.opts(0)).toBeNull();

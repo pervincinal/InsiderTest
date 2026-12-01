@@ -383,17 +383,14 @@ export class SettingsScreen implements Screen {
     // a drag past the slop scrolls the body (only when it is taller than the screen) and drops the press
     if (this.held && !this.confirming && this.maxScroll() > 0 && Math.abs(p.y - this.downY) > dragThreshold(this.app.view.scale)) {
       this.dragging = true;
-      this.pressed = null;
+      this.pressed = this.pressedKind = null; // REV-107: or a relayout mid-drag re-points `pressed` (REV-43)
     }
     if (this.dragging) {
       this.setScroll(this.scrollAtDown - (p.y - this.downY));
       return;
     }
     const l = this.toLayout(p.x, p.y);
-    if (this.pressed && !hitRect(this.app.view, this.pressed, l.x, l.y)) {
-      this.pressed = null;
-      this.pressedKind = null;
-    }
+    if (this.pressed && !hitRect(this.app.view, this.pressed, l.x, l.y)) this.pressed = this.pressedKind = null;
   }
 
   wheel(dy: number): void {

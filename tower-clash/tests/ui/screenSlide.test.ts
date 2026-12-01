@@ -204,8 +204,35 @@ describe('FEEL-1-6 title ↔ menu slide', () => {
     expect(slideHeld('move')).toBe(false);
     expect(slideHeld('up')).toBe(false);
     expect(slideHeld('wheel')).toBe(false);
-    // a press already down when the slide starts keeps going to the screen (cancel included)
+    // no press is down: a navigation holds nothing back
     go(h, 'title');
     expect(slideHeld('cancel')).toBe(false);
+  });
+
+  it('REV-101: a press the outgoing screen took never lifts on the incoming one (keyboard / async go)', () => {
+    for (const [from, to, end] of [
+      ['title', 'levelSelect', 'up'], // a slide pair: Enter on the title while a finger rests on it
+      ['levelSelect', 'play', 'up'], // no slide (a level start resolving under the finger)
+      ['title', 'shop', 'cancel'],
+    ] as const) {
+      resetSlideForTests();
+      const h = host(from);
+      expect(slideHeld('down'), from).toBe(false); // delivered to the outgoing screen
+      go(h, to);
+      run(h, 0);
+      expect(slideHeld('move'), to).toBe(true);
+      expect(slideHeld(end), to).toBe(true);
+      // the next press is the incoming screen's, whole
+      expect(slideHeld('down')).toBe(false);
+      expect(slideHeld('up')).toBe(false);
+    }
+    // under reduced motion (a cut) too
+    resetSlideForTests();
+    setReducedMotionOverride(true);
+    const h = host('title');
+    slideHeld('down');
+    go(h, 'settings');
+    expect(slideDone()).toBe(true);
+    expect(slideHeld('up')).toBe(true);
   });
 });

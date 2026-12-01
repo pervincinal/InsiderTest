@@ -17,14 +17,16 @@ import { t } from '../../src/ui/i18n';
  */
 
 let resolveAd: ((ok: boolean) => void) | null = null;
+let rejectAd: ((e: Error) => void) | null = null;
 vi.mock('../../src/economy/adsFlow', async (orig) => {
   const real = await orig<typeof import('../../src/economy/adsFlow')>();
   return {
     ...real,
     canShowRewarded: () => true,
     showRewarded: () =>
-      new Promise<boolean>((res) => {
+      new Promise<boolean>((res, rej) => {
         resolveAd = res;
+        rejectAd = rej;
       }),
   };
 });
@@ -79,6 +81,23 @@ describe('rewarded crystal chest toast (REV-37)', () => {
     setSaveStorageForTests(null);
     save = defaultSave();
     resolveAd = null;
+    rejectAd = null;
+  });
+
+  it('REV-103: a rejected video (a throw in rollDay / the save mirror) unlocks the chest: the next tap starts a new ad', async () => {
+    const app = makeApp(save);
+    const title = new TitleScreen(app);
+    app.current = title;
+    await openChest(app, title);
+    const crystals = save.crystals;
+    const first = resolveAd;
+    rejectAd!(new Error('save mirror'));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(save.crystals).toBe(crystals); // no grant
+    title.claimChest();
+    expect(resolveAd, 'a second ad is shown, not "come back"').not.toBe(first);
+    expect(title.toast.opts(0)?.text).not.toBe(t('title.comeBack'));
   });
 
   it('the title was replaced during the ad: the reward and achievement toasts show on the new current screen', async () => {

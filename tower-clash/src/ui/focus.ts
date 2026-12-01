@@ -50,7 +50,8 @@ const REVEAL_PAD = 24;
 let shown = false;
 let index = -1;
 let owner: Screen | null = null;
-let count = 0;
+/** The items of the last `sync` (REV-100: where the ring was when the count changes). */
+let last: readonly FocusItem[] = [];
 
 /** Rows top to bottom (an item joins a row when its centre is within half the smaller height of the row's first), each row left to right. */
 export function readingOrder<T extends Rect>(rects: readonly T[]): T[] {
@@ -151,15 +152,22 @@ function reveal(s: Screen, it: FocusItem | undefined): void {
   if (dy !== 0) s.wheel(dy);
 }
 
-/** Follow the host's current screen (a new one opens with no item, so its first key lands on its first item). */
+/**
+ * Follow the host's current screen (a new one opens with no item, so its first key lands on its first item).
+ * REV-100: on the same screen a changed item count (settings `relayout()`, the level map's Yesterday row,
+ * the result's `pending` flip) keeps the ring on the rect it was on, else clamps it — never back to item 0.
+ */
 function sync(host: FocusHost): readonly FocusItem[] {
   const s = host.current;
   const items = focusItems(s, host.view);
-  if (s !== owner || items.length !== count) {
-    owner = s;
-    count = items.length;
-    index = shown && items.length > 0 ? 0 : -1;
+  if (s !== owner) index = shown && items.length > 0 ? 0 : -1;
+  else if (items.length !== last.length && index >= 0) {
+    const r = last[index];
+    const j = r ? items.findIndex((it) => it.x === r.x && it.y === r.y && it.w === r.w && it.h === r.h) : -1;
+    index = j >= 0 ? j : Math.min(index, items.length - 1);
   }
+  owner = s;
+  last = [...items]; // a copy: a screen may hand back the same array, grown or shrunk in place
   return items;
 }
 
@@ -236,5 +244,5 @@ export function resetFocusForTests(): void {
   shown = false;
   index = -1;
   owner = null;
-  count = 0;
+  last = [];
 }

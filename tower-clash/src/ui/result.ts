@@ -471,19 +471,19 @@ export class ResultScreen implements Screen {
    */
   private rewarded(placementId: string, pre: () => boolean, grant: () => void): void {
     if (this.pending) return;
-    let shown: Promise<boolean>;
-    try {
-      if (!pre()) return;
-      shown = showRewarded(this.app.ads, this.app.save, placementId);
-    } catch {
-      shown = Promise.resolve(false);
-    }
-    this.pending = true;
     const settle = (ok: boolean): void => {
       this.pending = false;
       if (ok) grant();
       else this.toast.show(t('result.noVideo'), 'error', this.nowMs);
     };
+    let shown: Promise<boolean>;
+    try {
+      if (!pre()) return settle(false); // REV-106: no video to offer is said, not a silent tap
+      shown = showRewarded(this.app.ads, this.app.save, placementId);
+    } catch {
+      shown = Promise.resolve(false);
+    }
+    this.pending = true;
     void shown.then(settle, () => settle(false));
   }
 

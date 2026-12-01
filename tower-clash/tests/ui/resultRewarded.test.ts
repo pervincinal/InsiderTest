@@ -236,12 +236,12 @@ describe('REV-14: a failed rewarded video leaves the result screen usable', () =
     expect(toastText(s)).toBeNull();
   });
 
-  it('continue by video, no video available: nothing happens (no pending, no toast)', () => {
+  it('REV-106: continue by video, no video available: the "no video" toast at once, nothing pending', () => {
     const s = result('lost');
     ads.can = () => false;
     s.continueWithAd();
     expect(s.extras().pending).toBe(false);
-    expect(toastText(s)).toBeNull();
+    expect(toastText(s)).toBe(t('result.noVideo'));
   });
 });
 

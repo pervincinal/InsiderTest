@@ -272,3 +272,60 @@ describe('hide on pointer', () => {
     expect(focusState(host(c))).toMatchObject({ shown: false, rect: null });
   });
 });
+
+describe('REV-100: the item count changes on the same screen', () => {
+  beforeEach(() => resetFocusForTests());
+  const a = { x: 0, y: 0, w: 100, h: 60 };
+  const b = { x: 0, y: 100, w: 100, h: 60 };
+  const c = { x: 0, y: 200, w: 100, h: 60 };
+  const back = { x: 0, y: 1000, w: 100, h: 60 };
+
+  it('a row appearing / going (settings relayout, the Yesterday row) keeps the ring on its rect, not BACK at item 0', () => {
+    const rects = [back, b, c];
+    const s = recorder(rects);
+    const h = host(s);
+    focusKey(h, key('Tab'));
+    focusKey(h, key('Tab'));
+    expect(same(focusState(h).rect, b)).toBe(true);
+    rects.splice(1, 0, a); // a row appears before the ringed one
+    expect(focusState(h)).toMatchObject({ index: 2, count: 4 });
+    expect(same(focusState(h).rect, b)).toBe(true);
+    rects.splice(1, 1); // and goes again
+    expect(focusState(h)).toMatchObject({ index: 1, count: 3 });
+    focusKey(h, key('Enter'));
+    expect(s.taps).toEqual(['down 50,130', 'up 50,130']); // b, not BACK
+  });
+
+  it('the ringed rect itself went: the ring clamps to the list; a new screen still opens on its first item', () => {
+    const rects = [back, b, c];
+    const s = recorder(rects);
+    const h = host(s);
+    focusKey(h, key('Tab', true)); // the last: c
+    rects.pop();
+    expect(focusState(h)).toMatchObject({ index: 1, count: 2 });
+    expect(same(focusState(h).rect, b)).toBe(true);
+    const next = recorder([a, b, c]);
+    expect(focusState(host(next))).toMatchObject({ shown: true, index: 0 });
+  });
+});
+
+describe('REV-102: the title fires only the button the finger pressed', () => {
+  it('a finger landing on SOUND and sliding onto PLAY opens nothing; a tap on PLAY still does', () => {
+    const log: string[] = [];
+    const title = new TitleScreen(fakeApp(defaultSave(), log));
+    const at = (r: Rect): PointerPoint => ({ id: 1, x: r.x + r.w / 2, y: r.y + r.h / 2, timeMs: 0 });
+    title.down(at(TITLE.sound));
+    title.up(at(TITLE.play));
+    expect(log).toEqual([]);
+    title.down(at(TITLE.wallet));
+    title.up(at(TITLE.settings));
+    expect(log).toEqual([]);
+    title.up(at(TITLE.play)); // a lift with no press on the title (it began on another screen)
+    expect(log).toEqual([]);
+    title.down(at(TITLE.play));
+    title.up(at(TITLE.play));
+    title.down(at(TITLE.settings));
+    title.up(at(TITLE.settings));
+    expect(log).toEqual(['levels', 'settings']);
+  });
+});

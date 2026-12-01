@@ -215,13 +215,13 @@ export class Toast {
 /**
  * FE-9 hand-over: toasts queued on a screen the player left (`carried`) go to `to` when it is a
  * menu screen with a toast — behind that screen's own toast — and the result is empty. The spinner
- * screen keeps them waiting (returned as they are); a match start drops them (no status pills over
+ * and a screen without a toast (the how-to card) keep them waiting (returned as they are); a match start drops them (no status pills over
  * the first seconds of play — what they named is paid and listed on its own screen either way).
  */
 export function handOverToasts(carried: readonly QueuedToast[], to: Pick<Screen, 'name' | 'toast'>, nowMs = performance.now()): QueuedToast[] {
   if (carried.length === 0) return [];
-  if (to.name === 'loading') return [...carried];
-  if (to.name !== 'play') to.toast?.adopt(carried, nowMs);
+  if (to.name === 'loading' || !to.toast) return [...carried]; // REV-105: the how-to card (no toast) keeps them too
+  if (to.name !== 'play') to.toast.adopt(carried, nowMs);
   return [];
 }
 
@@ -327,17 +327,20 @@ export class TitleScreen implements Screen {
     if (this.pressed && !this.on(this.pressed, p)) this.pressed = null;
   }
 
+  /** REV-102: a button fires only when the finger lifts on the one it pressed (no slide from SOUND onto PLAY). */
   up(p: PointerPoint): void {
+    const r = this.pressed;
     this.pressed = null;
-    if (this.on(TITLE_PLAY, p)) this.app.goLevels();
-    else if (this.on(TITLE_SETTINGS, p)) this.app.openSettings(this);
-    else if (this.on(TITLE_SOUND, p)) toggleMuted(); // persists settings.sound via the audio facade
+    if (!r || !this.on(r, p)) return;
+    if (r === TITLE_PLAY) this.app.goLevels();
+    else if (r === TITLE_SETTINGS) this.app.openSettings(this);
+    else if (r === TITLE_SOUND) toggleMuted(); // persists settings.sound via the audio facade
     // AUD-U25: SHOP browses (the last tab picked this session, else SKINS); the wallet pill is "buy crystals"
-    else if (this.on(TITLE.shop, p)) this.app.goShop(undefined, () => this.app.goTitle());
-    else if (this.on(TITLE.wallet, p)) this.app.goShop('crystals', () => this.app.goTitle());
-    else if (this.on(TITLE.daily, p)) this.claimChest();
-    else if (this.on(TITLE.achievements, p)) this.app.goAchievements(() => this.app.goTitle());
-    else if (this.on(TITLE.lang, p)) {
+    else if (r === TITLE.shop) this.app.goShop(undefined, () => this.app.goTitle());
+    else if (r === TITLE.wallet) this.app.goShop('crystals', () => this.app.goTitle());
+    else if (r === TITLE.daily) this.claimChest();
+    else if (r === TITLE.achievements) this.app.goAchievements(() => this.app.goTitle());
+    else {
       playSfx('button');
       this.app.setLanguage(nextLanguage(currentLanguage()));
     }
@@ -384,7 +387,8 @@ export class TitleScreen implements Screen {
     }
     if (this.adChestOffered() && !this.pendingAd) {
       this.pendingAd = true;
-      void showRewarded(this.app.ads, save, DAILY_CHEST_PLACEMENT.id).then((ok) => {
+      // REV-103: a rejection is "no video" — `pendingAd` is reset on every outcome
+      void showRewarded(this.app.ads, save, DAILY_CHEST_PLACEMENT.id).catch(() => false).then((ok) => {
         this.pendingAd = false;
         if (!ok) return;
         const amount = DAILY_CHEST_PLACEMENT.reward.kind === 'crystals' ? DAILY_CHEST_PLACEMENT.reward.amount : 0;

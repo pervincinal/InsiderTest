@@ -156,3 +156,23 @@ describe('a settings tap that straddles probeNative()’s relayout (REV-43)', ()
     expect(storage.writes).toBe(0);
   });
 });
+
+describe('REV-107: a drag that scrolls the body drops the press for good', () => {
+  it('a relayout mid-drag (probeNative() resolving) does not re-point the press look onto the button', async () => {
+    save.settings.diagnostics = true; // the log rows make the body taller than the 9:16 screen
+    open();
+    screen.draw(VIEW, 0);
+    const toggle = screen.diagInfo.toggle;
+    const at = centre(toggle);
+    screen.down(at);
+    screen.move({ ...at, y: at.y - 120 }); // past the slop: the body scrolls
+    screen.draw(VIEW, 16);
+    expect(drawn.opts!.scroll).toBeGreaterThan(0); // the drag did scroll (else this test proves nothing)
+    expect(drawn.opts!.pressed).toBeNull();
+    await flush(); // relayout while the finger is still dragging
+    screen.draw(VIEW, 32);
+    expect(drawn.opts!.pressed).toBeNull();
+    screen.up({ ...at, y: at.y - 120 });
+    expect(save.settings.diagnostics).toBe(true); // the drag tapped nothing
+  });
+});

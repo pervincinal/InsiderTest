@@ -74,8 +74,12 @@ interface Slide {
 }
 
 let slide: Slide | null = null;
-/** The current press began while a slide ran: its moves and release are not delivered either. */
-let pressHeld = false;
+/**
+ * The current press: 0 none, 1 live (delivered), 2 held — it began while a slide ran, or (REV-101) a navigation
+ * happened under it (`startSlide`): its moves and release (or cancel) are not delivered either, so a press
+ * the outgoing screen took never lifts on the incoming one.
+ */
+let press: 0 | 1 | 2 = 0;
 
 /** The canvases the player sees, bottom to top. */
 function stack(view: View): CanvasImageSource[] {
@@ -113,10 +117,11 @@ function end(view: View): void {
 }
 
 /**
- * Called by the app shell before `host.current` becomes `to`: start a slide when the pair slides (and motion
- * is allowed), after ending any slide still running (another navigation won).
+ * Called by the app shell before `host.current` becomes `to` (every navigation): start a slide when the pair
+ * slides (and motion is allowed), after ending any slide still running (another navigation won).
  */
 export function startSlide(host: FocusHost, to: Pick<Screen, 'name'>): void {
+  if (press) press = 2; // REV-101: a press the outgoing screen took (a keyboard / async `go`) ends unseen
   const view = host.view;
   const midway = slide !== null; // the game canvas holds the last composite and the HUD layer is hidden
   if (!slides(host.current.name, to.name) || prefersReducedMotion()) {
@@ -161,14 +166,14 @@ export function afterDraw(host: FocusHost, nowMs: number): void {
 }
 
 /**
- * Input gate (app shell): true = do not deliver. A press that starts while a slide runs is held back with its
- * moves and its release (or cancel); the wheel is held back while a slide runs.
+ * Input gate (app shell): true = do not deliver. A press that starts while a slide runs, or that a navigation
+ * happened under, is held back with its moves and its release (or cancel); the wheel is held back while a slide runs.
  */
 export function slideHeld(kind: 'down' | 'move' | 'up' | 'cancel' | 'wheel'): boolean {
   if (kind === 'wheel') return slide !== null;
-  if (kind === 'down') return (pressHeld = slide !== null);
-  const held = pressHeld;
-  if (kind !== 'move') pressHeld = false;
+  if (kind === 'down') press = slide ? 2 : 1;
+  const held = press > 1;
+  if (kind === 'up' || kind === 'cancel') press = 0;
   return held;
 }
 
@@ -185,5 +190,5 @@ export function slideDone(): boolean {
 /** Test hook: drop any slide and held press. */
 export function resetSlideForTests(): void {
   slide = null;
-  pressHeld = false;
+  press = 0;
 }
