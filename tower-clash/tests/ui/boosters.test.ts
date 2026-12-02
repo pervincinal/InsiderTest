@@ -33,6 +33,16 @@ describe('booster bar model (M3-1, GDD §2.6)', () => {
     expect(canUseBooster(idle, 'airstrike', undefined as never)).toBe(false);
   });
 
+  it('REV-113: the free-charge video offer is never shown over a booster still running (the HUD chip reads `adOffer`)', () => {
+    const running = { boosters: [{ type: 'overdrive' as const, owner: 'player' as const, untilMs: 10_000 }], time: 4000 };
+    const broke = { gold: 0, adOffer: true };
+    expect(boosterStatus(running, 'overdrive', broke)).toMatchObject({ affordable: false, active: true, adOffer: false });
+    expect(boosterStatus(running, 'freeze', broke)).toMatchObject({ affordable: false, active: false, adOffer: true });
+    expect(boosterStatus(idle, 'overdrive', broke).adOffer).toBe(true);
+    expect(boosterStatus(idle, 'overdrive', { gold: 100, adOffer: true }).adOffer).toBe(false); // affordable: pay, no video
+    expect(canUseBooster(running, 'overdrive', broke)).toBe(false);
+  });
+
   it("an enemy's booster does not count as the player's", () => {
     const state = { boosters: [{ type: 'freeze' as const, owner: 'enemy1' as const, untilMs: 9000 }], time: 4000 };
     expect(boosterStatus(state, 'freeze', 100).active).toBe(false);

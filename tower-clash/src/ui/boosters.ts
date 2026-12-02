@@ -35,7 +35,7 @@ export interface BoosterStatus {
   charges: number;
   /** Payable: a charge or enough gold. */
   affordable: boolean;
-  /** Unaffordable and a rewarded video would give a free charge. */
+  /** Unaffordable, not running, and a rewarded video would give a free charge (REV-113: never over an active booster). */
   adOffer: boolean;
   /** Timed booster still running for the player. */
   active: boolean;
@@ -64,7 +64,8 @@ export function boosterStatus(state: Pick<GameState, 'boosters' | 'time'>, kind:
     }
   }
   const affordable = charges > 0 || w.gold >= cost;
-  return { kind, cost, charges, affordable, adOffer: !affordable && w.adOffer === true, active: remainingMs > 0, remainingMs, durationMs };
+  const active = remainingMs > 0;
+  return { kind, cost, charges, affordable, adOffer: !affordable && !active && w.adOffer === true, active, remainingMs, durationMs };
 }
 
 export function allBoosterStatus(state: Pick<GameState, 'boosters' | 'time'>, wallet: number | BoosterWallet): BoosterStatus[] {

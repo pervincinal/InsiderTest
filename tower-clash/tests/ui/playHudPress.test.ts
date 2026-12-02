@@ -191,6 +191,37 @@ describe('HUD buttons need a press that began on them (BUG-36)', () => {
   });
 });
 
+describe('REV-111: airstrike targeting — "tap elsewhere to cancel" includes the bands', () => {
+  const arm = () => {
+    play.down(centre(BOOSTERS.airstrike));
+    play.up(centre(BOOSTERS.airstrike));
+    expect(play.targeting).toBe(true);
+  };
+
+  it('a tap on a band off any button cancels (nothing fired, nothing paid)', () => {
+    arm();
+    play.down(pt(360, 48)); // the timer label on the top band: no button, no tower
+    play.up(pt(360, 48));
+    expect(play.targeting).toBe(false);
+    expect(boosterCommands()).toEqual([]);
+    expect(save.gold).toBe(200);
+  });
+
+  it('a targeting press on the map lifted on a band cancels; one on an enemy tower fires', () => {
+    arm();
+    play.down(pt(360, 850)); // empty ground
+    play.up(pt(360, 48));
+    expect(play.targeting).toBe(false);
+    expect(boosterCommands()).toEqual([]);
+    arm();
+    play.down(pt(200, 400));
+    play.up(pt(200, 400));
+    expect(play.targeting).toBe(false);
+    expect(boosterCommands()).toEqual([{ type: 'booster', owner: 'player', booster: 'airstrike', towerId: 'e' }]);
+    expect(save.gold).toBeLessThan(200);
+  });
+});
+
 describe('a press the gestures never saw never reaches them (BUG-37)', () => {
   it('home selected, a press on the STREAMS pill slid onto a reachable tower links nothing', () => {
     play.down(pt(200, 1000));

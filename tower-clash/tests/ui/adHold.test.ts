@@ -23,14 +23,16 @@ import level1 from '../../src/levels/001-first-taps.json';
  */
 
 let resolveAd: ((ok: boolean) => void) | null = null;
+let rejectAd: ((err: unknown) => void) | null = null;
 vi.mock('../../src/economy/adsFlow', async (orig) => {
   const real = await orig<typeof import('../../src/economy/adsFlow')>();
   return {
     ...real,
     canShowRewarded: () => true,
     showRewarded: () =>
-      new Promise<boolean>((res) => {
+      new Promise<boolean>((res, rej) => {
         resolveAd = res;
+        rejectAd = rej;
       }),
   };
 });
@@ -90,6 +92,7 @@ beforeEach(() => {
   save.stars[1] = 3; // not bare: the booster bar is up
   nav = [];
   resolveAd = null;
+  rejectAd = null;
   play = new PlayScreen(fakeApp(save, nav), fixture(), 1, 1);
   play.startMatch();
 });
@@ -150,6 +153,33 @@ describe('REV-4: the free-charge video holds the match on its own', () => {
     await ad;
     await flush();
     expect(save.charges).toMatchObject({ overdrive: 1, freeze: 0 });
+  });
+});
+
+describe('REV-110: a video that fails never leaves the hold up', () => {
+  it('a rejected showRewarded reads as "no reward": the sim ticks again, no charge, keys and the band work', async () => {
+    play.update(200, 0);
+    const t0 = play.state.time;
+    const ad = play.freeCharge('overdrive');
+    expect(rejectAd).not.toBeNull();
+    rejectAd!(new Error('provider down'));
+    expect(await ad).toBe(false); // the old code rejected here and kept `adPending` for the rest of the match
+    expect(save.charges.overdrive).toBe(0);
+    play.update(1000, 16);
+    expect(play.state.time).toBeGreaterThan(t0);
+    expect(play.back()).toBe(false); // not swallowed: main.ts pauses / leaves as usual
+    key(play, 'Escape');
+    expect(play.loop.paused).toBe(true);
+    expect(ui(play).paused).toBe(true);
+  });
+
+  it('a pause() during a video that then fails still opens the pause card', async () => {
+    const ad = play.freeCharge('freeze');
+    play.pause();
+    rejectAd!(new Error('provider down'));
+    expect(await ad).toBe(false);
+    expect(play.loop.paused).toBe(true);
+    expect(ui(play).paused).toBe(true);
   });
 });
 

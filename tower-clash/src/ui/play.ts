@@ -72,6 +72,8 @@ interface Snapshot {
   time: number;
   state: GameState;
   rng: { player: number; enemies: Record<string, number> };
+  /** REV-109: the achievement facts as of `time` (cloned by the ring with the state). */
+  match: MatchSummary;
 }
 
 /** Sim ms a player stream may run without landing anything before the stalemate hint may fire (FE-1 / BUG-13). */
@@ -430,7 +432,7 @@ export class PlayScreen implements Screen {
   private snapshot(): Snapshot {
     const enemies: Record<string, number> = {};
     for (const [owner, rng] of this.enemyRngs) enemies[owner] = rng.state;
-    return { time: this.state.time, state: this.state, rng: { player: this.playerRng.state, enemies } };
+    return { time: this.state.time, state: this.state, rng: { player: this.playerRng.state, enemies }, match: this.match };
   }
 
   /**
@@ -448,6 +450,11 @@ export class PlayScreen implements Screen {
     if (!restored) return false;
     this.replayLog.push({ t: this.state.time, r: { toMs: restored.time, freezeMs: C.CONTINUE_FREEZE_MS, infantry: C.CONTINUE_INFANTRY } }); // SIM-R3
     this.rewoundMs += this.state.time - restored.time;
+    // REV-109: the facts `evaluateAchievements` reads at the result describe the kept timeline only — a fortress /
+    // tank factory capture, an L3 upgrade, a lost tower or a triple stream in the abandoned future never happened,
+    // so they rewind with the state. What was really spent or seen stays: `boosters` (gold / charges paid),
+    // `supplyHintDone` (the hint was on screen), `rewoundMs` (the star clock).
+    Object.assign(this.match, snap.match);
     this.playerRng.state = snap.rng.player;
     for (const [owner, rng] of this.enemyRngs) {
       const saved = snap.rng.enemies[owner];
@@ -970,7 +977,7 @@ export class PlayScreen implements Screen {
       return false;
     }
     const status = boosterStatus(this.state, kind, this.wallet());
-    if (status.adOffer && !status.active) {
+    if (status.adOffer) {
       void this.freeCharge(kind);
       return false;
     }
@@ -1002,7 +1009,7 @@ export class PlayScreen implements Screen {
     this.targeting = false;
     this.pressedBooster = null;
     this.gestures.cancel();
-    const ok = await showRewarded(this.app.ads, this.app.save, 'rv_free_booster');
+    const ok = await showRewarded(this.app.ads, this.app.save, 'rv_free_booster').catch(() => false); // REV-110: a provider failure is "no reward", never a stuck hold
     this.adPending = false;
     if (this.pauseAfterAd) {
       this.pauseAfterAd = false;
@@ -1091,7 +1098,7 @@ export class PlayScreen implements Screen {
       this.pauseAfterAd = !this.over; // REV-4: the pause card opens when the ad ends
       return;
     }
-    if (this.loop.paused || this.over) return;
+    if (this.loop.paused || this.over || this.stallUp) return; // REV-112: the stalemate card already holds the sim
     this.togglePause();
   }
 
@@ -1205,10 +1212,9 @@ export class PlayScreen implements Screen {
     }
     if (!press || press.kind === 'card' || press.kind === 'stall') return; // BUG-37: a lift whose press nobody saw (or that began while paused) does nothing
     if (press.kind === 'target') {
-      if (this.targeting && this.onWorld(p)) {
-        const t = this.towerAt(p);
-        if (!t || !this.airstrike(t.id)) this.targeting = false; // tap elsewhere (or a non-enemy tower) cancels
-      }
+      // REV-111: an enemy tower fires; anywhere else — ground, a non-enemy tower, a lift on the bands — cancels
+      const t = this.onWorld(p) ? this.towerAt(p) : null;
+      if (this.targeting && (!t || !this.airstrike(t.id))) this.targeting = false;
       return;
     }
     if (press.kind === 'hud') {
@@ -1216,6 +1222,7 @@ export class PlayScreen implements Screen {
       // on the bands never reaches the gestures (BUG-37), wherever it lifts
       const b = press.button;
       if (b && this.hudButtonAt(p) === b) this.hudAction(b);
+      else this.targeting = false; // REV-111: a band tap off any button is "tap elsewhere": it cancels targeting
       return;
     }
     // a world press ends through the gestures, wherever the finger lifts (BUG-36: never a HUD button)

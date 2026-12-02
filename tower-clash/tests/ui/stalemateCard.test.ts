@@ -137,6 +137,20 @@ describe('the "Nothing is changing" card on the play screen (GDD §2.4)', () => 
     expect(play.state.time).toBe(45_000); // paused like the pause card
   });
 
+  it('REV-112: pause() while the card is up (app in the background) opens no pause card under it; Keep playing resumes', () => {
+    const shell = fakeApp(save);
+    const play = new PlayScreen(shell.app, frozen(STALEMATE_CARD_FROM_LEVEL), 1, 1);
+    startAt(play, 40_000);
+    runToCard(play);
+    expect(play.stalemateCardUp).toBe(true);
+    play.pause(); // main.ts visibilitychange / platform back
+    expect(play.loop.paused).toBe(false); // the card is the hold already
+    play.keepPlaying();
+    expect(play.stalemateCardUp).toBe(false);
+    frame(play);
+    expect(play.state.time).toBeGreaterThan(45_000); // the match goes on, not stuck under a pause card
+  });
+
   it(`never on levels 1–${STALEMATE_CARD_FROM_LEVEL - 1}`, () => {
     for (let id = 1; id < STALEMATE_CARD_FROM_LEVEL; id++) {
       const play = new PlayScreen(fakeApp(save).app, frozen(id), 1, 1);

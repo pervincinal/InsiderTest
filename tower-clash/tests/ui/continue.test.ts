@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { GameState, LevelDef } from '../../src/sim/types';
+import type { GameState, LevelDef, SimEvent } from '../../src/sim/types';
 import { C } from '../../src/sim/constants';
 import type { View } from '../../src/render/view';
 import { getPalette } from '../../src/render/palette';
@@ -103,6 +103,13 @@ function replayTo(level: LevelDef, timeMs: number): GameState {
     play.update(2.5, now);
   }
   return play.state;
+}
+
+/** `losingLevel` plus a neutral fortress the player may capture (REV-109). */
+function fortressLevel(): LevelDef {
+  const level = losingLevel();
+  level.towers.push({ id: 'f', x: 600, y: 160, owner: 'neutral', units: 50, kind: 'fortress' });
+  return level;
 }
 
 function playerTowers(state: GameState) {
@@ -236,6 +243,52 @@ describe('continue after defeat — rewind (ECONOMY.md §3.5, ECON-6b)', () => {
     expect(restarted.hasContinued).toBe(true);
     expect(restarted.state.modifiers.startGarrisonBonus).toBe(C.CONTINUE_INFANTRY);
     expect(restarted.resumeFromSnapshot()).toBe(false);
+  });
+
+  it('REV-109: facts collected in the abandoned future (a fortress capture after the rewind point) rewind with the state', () => {
+    const level = fortressLevel();
+    const tLost = loseLevel(level).play.state.time; // pass 1: when this run loses (deterministic)
+    expect(tLost).toBeGreaterThanOrEqual(C.CONTINUE_REWIND_MS + 2000);
+    // pass 2: the same run; one frame before the defeat the player captures the fortress (the capture
+    // event as the loop hands it to the screen) — inside the 20 s the continue throws away
+    save = defaultSave();
+    save.crystals = 10;
+    const shell = fakeApp(save);
+    const play = new PlayScreen(shell.app, level, SEED, 20);
+    shell.app.go(play);
+    play.setLoseBot(suicideCommands);
+    const clock = { now: 0 };
+    let captured = false;
+    while (shell.current() === play && play.state.time < 300_000) {
+      if (!captured && play.state.time >= tLost - 6000) {
+        captured = true;
+        (play as unknown as { onEvents(ev: SimEvent[]): void }).onEvents([{ type: 'capture', towerId: 'f', by: 'player', from: 'neutral' }]);
+        expect(play.match.capturedFortress).toBe(true);
+      }
+      clock.now += 250;
+      play.update(250, clock.now);
+    }
+    const lost = shell.current();
+    expect(lost).toBeInstanceOf(ResultScreen);
+    expect(captured).toBe(true);
+    expect(play.match).toMatchObject({ outcome: 'lost', capturedFortress: true });
+    (lost as ResultScreen).continueWithCrystals();
+    expect(shell.current()).toBe(play);
+    expect(play.match.capturedFortress).toBe(false); // the capture never happened in the kept timeline
+    // win the kept timeline: the final result's facts describe it alone
+    play.setLoseBot(null);
+    const state = play.state;
+    for (const t of Object.values(state.towers)) t.owner = 'player';
+    state.units = state.units.filter((u) => u.owner === 'player');
+    state.links = state.links.filter((l) => l.owner === 'player');
+    clock.now += 250;
+    play.update(250, clock.now);
+    clock.now += RESULT_BEAT_MS;
+    play.update(0, clock.now);
+    const won = shell.current();
+    expect(won).toBeInstanceOf(ResultScreen);
+    expect((won as ResultScreen).info.ui.outcome).toBe('won');
+    expect(play.match).toMatchObject({ outcome: 'won', capturedFortress: false, capturedTankFactory: false, upgradedToL3: false });
   });
 
   it('without a continue the clock is plain sim time and the offer is present', () => {
