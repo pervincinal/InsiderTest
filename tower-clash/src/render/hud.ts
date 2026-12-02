@@ -733,9 +733,9 @@ export function drawHud(ctx: CanvasRenderingContext2D, state: GameState, view: V
   // AUD-U10: then the band takes no tap, so its wallet and MENU are drawn in the disabled style)
   // AUD-U9 (GDD §4): level 1 has no second stream to count, so no STREAMS pill; a first-time save's levels 1–4
   // no booster bar and no coin pill
-  if (ui.level.id > 1) drawStreamsPill(ctx, ui, hud?.streams ?? 0);
-  // REV-50: over, the band is disabled with or without a wallet
+  // REV-50: over, the band is disabled with or without a wallet (REV-114: the STREAMS pill too)
   if (over) ctx.globalAlpha = 0.45;
+  if (ui.level.id > 1) drawStreamsPill(ctx, ui, hud?.streams ?? 0);
   if (over && hud?.wallet) {
     drawWallet(ctx, pal, HUD.wallet, hud.wallet.gold, hud.wallet.crystals);
   } else if (!hud?.bare) {
@@ -914,27 +914,23 @@ export function drawOverlays(ctx: CanvasRenderingContext2D, state: GameState, vi
   ctx.textBaseline = 'middle';
   const ov = overlays;
   if (!ov) warmHudOverlays();
-  // AUD-F4: during the result beat the world (the last capture) stays undimmed
-  if (ui.outcome !== 'playing' && (ui as HudPlayUi).resultBeat) {
-    ctx.restore();
-    return;
-  }
+  // AUD-F4: during the result beat the world (the last capture) stays undimmed. REV-108: the beat and the
+  // pause card draw the play screen's toast too (a `loadFailed` from NEXT / RETRY), above the dim and the card
   if (ui.outcome === 'playing') {
     dimWorld(ctx, view, false);
     if (ov) ov.pause(ctx, state, ui);
     else drawPlainPauseCard(ctx, state, ui);
-    ctx.restore();
-    return;
+  } else if (!(ui as HudPlayUi).resultBeat) {
+    dimWorld(ctx, view, ui.outcome === 'lost');
+    let shown = overlayShownAt.get(state);
+    if (shown === undefined) {
+      shown = nowMs;
+      overlayShownAt.set(state, nowMs);
+    }
+    const since = nowMs > 0 && motionAllowed() ? nowMs - shown : 10_000;
+    if (ov) ov.result(ctx, state, ui, since, bleed(view).bottom);
+    else drawPlainResultCard(ctx, state, ui);
   }
-  dimWorld(ctx, view, ui.outcome === 'lost');
-  let shown = overlayShownAt.get(state);
-  if (shown === undefined) {
-    shown = nowMs;
-    overlayShownAt.set(state, nowMs);
-  }
-  const since = nowMs > 0 && motionAllowed() ? nowMs - shown : 10_000;
-  if (ov) ov.result(ctx, state, ui, since, bleed(view).bottom);
-  else drawPlainResultCard(ctx, state, ui);
   const toast = extrasOf(ui)?.toast;
   if (toast) drawToast(ctx, ui.palette, toast);
   ctx.restore();
