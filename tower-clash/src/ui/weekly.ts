@@ -17,16 +17,17 @@ import type { WeeklyChallenge } from '../daily/challenge';
 import { WEEKLY_BEST_KEEP, WEEKLY_REWARD, WEEKLY_STREAK_MILESTONES, WEEKLY_UNLOCK_AFTER_LEVEL } from '../daily/core';
 import { earnCrystals, earnGold } from '../economy/wallet';
 import type { SaveData, WeeklyBest } from './save';
-import { pruneChallengeBest, starsFor, writeSave } from './save';
-import { STREAK_SHOWN_MAX } from './daily';
+import { starsFor, writeSave } from './save';
+import { STREAK_SHOWN_MAX, pruneBestKeeping } from './daily';
 
 const DAY_MS = 86_400_000;
 const WEEK_MS = 7 * DAY_MS;
 
-/** The Monday key one week before `weekKey`. */
+/** The Monday key one week before `weekKey`; a key that is not a date comes back as itself (REV-116, see `previousDayKey`). */
 export function previousWeekKey(weekKey: string): string {
   const [y, m, d] = weekKey.split('-').map(Number) as [number, number, number];
-  return new Date(Date.UTC(y, m - 1, d) - WEEK_MS).toISOString().slice(0, 10);
+  const ms = Date.UTC(y, m - 1, d) - WEEK_MS;
+  return Number.isNaN(ms) ? weekKey : new Date(ms).toISOString().slice(0, 10);
 }
 
 /** Milliseconds from `nowMs` (epoch) to the next Monday 00:00 UTC (1..WEEK_MS). The epoch was a Thursday. */
@@ -100,7 +101,7 @@ export function recordWeeklyResult(save: SaveData, challenge: WeeklyChallenge, l
     out.crystals = WEEKLY_REWARD.crystals;
   }
   w.best[weekKey] = best;
-  w.best = pruneChallengeBest(w.best, WEEKLY_BEST_KEEP);
+  w.best = pruneBestKeeping(w.best, weekKey, WEEKLY_BEST_KEEP); // REV-117: never evicts the week being booked
   out.best = w.best[weekKey] ?? best;
   if (w.lastWinWeek !== weekKey) {
     out.firstWin = true;

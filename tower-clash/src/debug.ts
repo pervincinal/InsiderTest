@@ -21,7 +21,7 @@ import { configureFakeStore } from './economy/providers/fakeStore';
 import { fakeAds, setFakeAds } from './economy/fakeAds';
 import { getStore } from './economy/store';
 import { grantProduct } from './economy/purchases';
-import { challengeFor, weekKeyOf, weeklyFor } from './daily/challenge';
+import { challengeFor, dayNumberOf, weekKeyOf, weeklyFor } from './daily/challenge';
 import { challengeDone, challengeUnlocked, previousDayKey, shownStreak, yesterdayOffered } from './ui/daily';
 import { shownWeekStreak, weeklyDone, weeklyTargetDone, weeklyUnlocked } from './ui/weekly';
 import { getTerrain } from './render/terrain';
@@ -178,6 +178,21 @@ function installFailingStorage(): void {
  * (Playwright calls `loadLevel(); autoplay()` back to back without awaiting). False when there is
  * neither. Lives here, not on the app (PERF-12): the debug surface is its only caller.
  */
+/**
+ * REV-116: a day / week override counts only when it round-trips as a UTC calendar day — the rule the save's
+ * `dayString` and `dayNumberOf` apply (`2026-02-30` rolls over, `garbage` is NaN). Anything else is ignored
+ * with a warning and never stored: a malformed key would make `previousDayKey` throw on the booking path.
+ */
+function validOverrideKey(what: string, key: string): boolean {
+  try {
+    dayNumberOf(key);
+    return true;
+  } catch {
+    console.warn(`[debug] ${what}: ignored ${JSON.stringify(key)} — a YYYY-MM-DD calendar day is expected`);
+    return false;
+  }
+}
+
 function withPlay(app: TowerClashApp, fn: (play: PlayScreen) => void): boolean {
   if (app.pendingStart) {
     void app.pendingStart.then((play) => play && fn(play));
@@ -383,7 +398,7 @@ export function installDebug(app: TowerClashApp): TowerClashDebug & QaDebugExtra
       return getStore().isAvailable();
     },
     setDayKey: (key) => {
-      app.dayKeyOverride = key;
+      if (key === null || validOverrideKey('setDayKey', key)) app.dayKeyOverride = key;
     },
     daily: {
       get: (dayKey = app.dayKey()) => {
@@ -403,7 +418,9 @@ export function installDebug(app: TowerClashApp): TowerClashDebug & QaDebugExtra
       },
     },
     setWeekKey: (key) => {
-      app.weekKeyOverride = key === null ? null : weekKeyOf(new Date(`${key}T12:00:00Z`));
+      // any valid day rounds to its Monday (e2e/weekly.spec.ts passes a Wednesday)
+      if (key === null) app.weekKeyOverride = null;
+      else if (validOverrideKey('setWeekKey', key)) app.weekKeyOverride = weekKeyOf(new Date(`${key}T12:00:00Z`));
     },
     weekly: {
       get: (weekKey = app.weekKey()) => {

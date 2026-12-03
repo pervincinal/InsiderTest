@@ -22,7 +22,10 @@ import type { ResultInfo } from './result';
  *   3. `navigator.share({ title, text })` — text only;
  *   4. web only: download the PNG through an `<a download>` click;
  *   5. otherwise 'unavailable'.
- * A dismissed sheet (AbortError) stops the chain as 'cancelled' — no download, no toast.
+ * A dismissed sheet (AbortError) stops the chain as 'cancelled' — no download, no toast. A refused call
+ * (NotAllowedError: the tap's activation was spent by the async render, or sharing is denied) stops it as
+ * 'unavailable' (REV-122): the text-only retry is refused the same way, and a download the player never
+ * asked for is no substitute. Only a payload the sheet cannot take (TypeError / DataError) moves on to 3.
  *
  * Privacy: nothing leaves the device unless the player picks a target in the system share sheet;
  * no upload, no network call of our own.
@@ -114,8 +117,10 @@ export function shareToastText(result: ShareResult): string | null {
   return null;
 }
 
-function isAbort(err: unknown): boolean {
-  return typeof err === 'object' && err !== null && (err as { name?: unknown }).name === 'AbortError';
+/** The DOMException name of a rejected `share` ('' when there is none). */
+function errorName(err: unknown): string {
+  const name = typeof err === 'object' && err !== null ? (err as { name?: unknown }).name : undefined;
+  return typeof name === 'string' ? name : '';
 }
 
 function canShareFiles(nav: ShareNavigator, file: File): boolean {
@@ -141,8 +146,12 @@ export async function sharePng(file: File, text: string, env: ShareEnv = browser
         await nav.share(data);
         return 'shared';
       } catch (err) {
-        if (isAbort(err)) return 'cancelled';
-        // NotAllowedError / TypeError / DataError: try the next, plainer payload
+        const name = errorName(err);
+        if (name === 'AbortError') return 'cancelled';
+        // REV-122: no activation left / sharing denied — a plainer payload is refused the same way, and the
+        // download fallback would toast "saved" for a card the player never asked to save
+        if (name === 'NotAllowedError') return 'unavailable';
+        // TypeError / DataError (payload unsupported): try the next, plainer payload
       }
     }
   }

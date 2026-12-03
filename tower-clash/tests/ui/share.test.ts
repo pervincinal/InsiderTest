@@ -220,11 +220,15 @@ describe('fallback chain (sharePng)', () => {
     }
   });
 
-  it('a file share that fails (not an abort) retries text-only; a canShare that throws counts as "no files"', async () => {
-    const share = vi.fn((d: ShareData) => (d.files ? Promise.reject(notAllowed()) : Promise.resolve()));
-    const { env: e } = env({ nav: { share, canShare: () => true } });
-    expect(await sharePng(png(), 'hello', e)).toBe('shared');
-    expect(share).toHaveBeenCalledTimes(2);
+  it('a file payload the sheet cannot take (TypeError / DataError) retries text-only; a canShare that throws counts as "no files"', async () => {
+    for (const err of [new TypeError('files unsupported'), Object.assign(new Error('bad data'), { name: 'DataError' })]) {
+      const share = vi.fn((d: ShareData) => (d.files ? Promise.reject(err) : Promise.resolve()));
+      const { env: e, downloads } = env({ nav: { share, canShare: () => true } });
+      expect(await sharePng(png(), 'hello', e)).toBe('shared');
+      expect(share).toHaveBeenCalledTimes(2);
+      expect(share.mock.calls[1]![0]).toEqual({ title: SHARE_TITLE, text: 'hello' });
+      expect(downloads).toEqual([]);
+    }
     const share2 = vi.fn((_d: ShareData) => Promise.resolve());
     const { env: e2 } = env({ nav: { share: share2, canShare: () => { throw new TypeError('bad'); } } });
     expect(await sharePng(png(), 'hello', e2)).toBe('shared');
@@ -248,12 +252,33 @@ describe('fallback chain (sharePng)', () => {
     }
   });
 
-  it('every share attempt failing falls through to the download', async () => {
-    const share = vi.fn(() => Promise.reject(notAllowed()));
+  it('every payload unsupported (TypeError twice) falls through to the download', async () => {
+    const share = vi.fn(() => Promise.reject(new TypeError('unsupported')));
     const { env: e, downloads } = env({ nav: { share, canShare: () => true } });
     expect(await sharePng(png(), 'hello', e)).toBe('saved');
     expect(share).toHaveBeenCalledTimes(2);
     expect(downloads).toHaveLength(1);
+  });
+
+  it('REV-122: a refused call (NotAllowedError: activation spent by the async render) is "unavailable" — no text retry, no download, no "saved" toast', async () => {
+    // web: the file share is refused → the chain stops; the player never asked for a download
+    const share = vi.fn(() => Promise.reject(notAllowed()));
+    const { env: e, downloads } = env({ nav: { share, canShare: () => true } });
+    expect(await sharePng(png(), 'hello', e)).toBe('unavailable');
+    expect(share).toHaveBeenCalledTimes(1);
+    expect(downloads).toEqual([]);
+    expect(shareToastText('unavailable')).toBe(t('share.unavailable'));
+    // the text-only payload refused the same way (no canShare): also terminal
+    const share2 = vi.fn(() => Promise.reject(notAllowed()));
+    const { env: e2, downloads: d2 } = env({ nav: { share: share2 } });
+    expect(await sharePng(png(), 'hello', e2)).toBe('unavailable');
+    expect(share2).toHaveBeenCalledTimes(1);
+    expect(d2).toEqual([]);
+    // native shell whose plugin answered 'unavailable': the WebView's refused share reads the same, one call
+    const share3 = vi.fn(() => Promise.reject(notAllowed()));
+    const { env: e3 } = env({ native: true, nav: { share: share3, canShare: () => true } });
+    expect(await sharePng(png(), 'hello', e3)).toBe('unavailable');
+    expect(share3).toHaveBeenCalledTimes(1);
   });
 
   it('4. a download that throws → unavailable', async () => {

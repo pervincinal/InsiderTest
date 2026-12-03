@@ -13,7 +13,7 @@ import { PlayScreen, RESULT_BEAT_MS } from '../../src/ui/play';
 import type { HudPlayUi } from '../../src/render/hud';
 import type { DailyChallenge } from '../../src/daily/challenge';
 import { REWARD, STREAK_MILESTONES, TWISTS, UNLOCK_AFTER_LEVEL, goldReward } from '../../src/daily/challenge';
-import { challengeDone, challengeUnlocked, msToUtcMidnight, previousDayKey, recordChallengeResult, shownStreak } from '../../src/ui/daily';
+import { challengeDone, challengeUnlocked, msToUtcMidnight, previousDayKey, recordChallengeResult, restartLevel, shownStreak } from '../../src/ui/daily';
 import { nextStreakMilestone } from '../../src/ui/levelSelect';
 import { t } from '../../src/ui/i18n';
 import { makeLevel } from '../helpers';
@@ -83,6 +83,18 @@ describe('day arithmetic (UTC)', () => {
     expect(previousDayKey('2026-03-01')).toBe('2026-02-28');
     expect(previousDayKey('2028-03-01')).toBe('2028-02-29');
     expect(previousDayKey('2026-01-01')).toBe('2025-12-31');
+  });
+
+  it('REV-116: a key that is not a date degrades to itself — the streak and the practice restart never throw', () => {
+    for (const bad of ['garbage', '', '2026-09', '99999999-01-01']) expect(previousDayKey(bad)).toBe(bad);
+    save.challenge = { lastWinDay: YESTERDAY, streak: 3, best: {}, milestones: [] };
+    expect(shownStreak(save, 'garbage')).toBe(0);
+    // yesterday's map restarted against a broken "today": the map opens with the notice instead of a RangeError
+    const { app, nav, starts } = fakeApp(save);
+    app.dayKey = () => 'garbage';
+    restartLevel(app, 999, challenge({ dayKey: YESTERDAY }), null, true);
+    expect(nav).toEqual([`levels:${t('daily.newReady')}`]);
+    expect(starts).toEqual([]);
   });
 
   it('msToUtcMidnight counts to the next UTC midnight', () => {
@@ -170,6 +182,24 @@ describe('recordChallengeResult (reward once per day, streak, best)', () => {
     expect(keys.length).toBe(30);
     expect(keys[0]).toBe('2026-08-03');
     expect(keys[keys.length - 1]).toBe(DAY);
+  });
+
+  it('REV-117: a win booked against a day older than the 30 kept keys keeps its entry (the oldest other key goes) and reports the kept best', () => {
+    for (let d = 1; d <= 30; d++) save.challenge.best[`2026-09-${String(d).padStart(2, '0')}`] = { stars: 1, timeMs: 1000 };
+    const OLD = '2026-08-15'; // the debug override, or a device clock set back
+    const first = recordChallengeResult(save, challenge({ dayKey: OLD }), level, 'won', 20_000);
+    expect(first).toMatchObject({ dayKey: OLD, firstWin: true, gold: goldReward(3), crystals: REWARD.crystals, best: { stars: 3, timeMs: 20_000 } });
+    expect(save.challenge.best[OLD]).toEqual({ stars: 3, timeMs: 20_000 });
+    const keys = Object.keys(save.challenge.best).sort();
+    expect(keys.length).toBe(30);
+    expect(keys[0]).toBe(OLD);
+    expect(keys[1]).toBe('2026-09-02'); // 2026-09-01, the oldest of the others, was pruned instead
+    expect(challengeDone(save, OLD)).toBe(true);
+    // a worse replay of that day: nothing paid, the 3★ entry stays and is what the result reports
+    const again = recordChallengeResult(save, challenge({ dayKey: OLD }), level, 'won', 70_000);
+    expect(again).toMatchObject({ stars: 1, firstWin: false, gold: 0, crystals: 0, best: { stars: 3, timeMs: 20_000 } });
+    expect(save.challenge.best[OLD]).toEqual({ stars: 3, timeMs: 20_000 });
+    expect(Object.keys(save.challenge.best).length).toBe(30);
   });
 });
 

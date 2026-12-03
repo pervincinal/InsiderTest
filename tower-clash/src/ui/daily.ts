@@ -15,7 +15,7 @@ import type { DailyChallenge, WeeklyChallenge } from '../daily/challenge';
 import { REWARD, STREAK_MILESTONES, UNLOCK_AFTER_LEVEL, goldReward } from '../daily/core';
 import { earnCrystals, earnGold } from '../economy/wallet';
 import type { ChallengeBest, SaveData } from './save';
-import { pruneChallengeBest, starsFor, writeSave } from './save';
+import { CHALLENGE_BEST_KEEP, pruneChallengeBest, starsFor, writeSave } from './save';
 import type { App } from './screens';
 import { t } from './i18n';
 
@@ -43,10 +43,30 @@ export const STREAK_SHOWN_MAX = 99;
 
 const DAY_MS = 86_400_000;
 
-/** The UTC day key one day before `dayKey` (`2026-03-01` → `2026-02-29`). */
+/**
+ * The UTC day key one day before `dayKey` (`2026-03-01` → `2026-02-29`). A key that is not a date comes
+ * back as itself (REV-116): `new Date(NaN).toISOString()` would throw on the booking path (`shownStreak`,
+ * `restartLevel`) and leave the player on the beat frame — degrade, never throw.
+ */
 export function previousDayKey(dayKey: string): string {
   const [y, m, d] = dayKey.split('-').map(Number) as [number, number, number];
-  return new Date(Date.UTC(y, m - 1, d) - DAY_MS).toISOString().slice(0, 10);
+  const ms = Date.UTC(y, m - 1, d) - DAY_MS;
+  return Number.isNaN(ms) ? dayKey : new Date(ms).toISOString().slice(0, 10);
+}
+
+/**
+ * Prune `best` to its newest `keep` keys without evicting `key`, the one being booked (REV-117). A win
+ * booked against a key older than every kept one (the debug override, a device clock set back 30+ days)
+ * was paid but lost its entry on the same call: the result then read this attempt as the day's best and
+ * the weekly's `target` flag was forgotten, so its crystals could be paid again. The other keys are
+ * pruned to `keep - 1`, so the save holds `keep` entries either way (`challengeBestMap`, src/ui/save.ts).
+ */
+export function pruneBestKeeping<T>(best: Record<string, T>, key: string, keep: number): Record<string, T> {
+  const booked = best[key];
+  if (booked === undefined || Object.keys(best).length <= keep) return pruneChallengeBest(best, keep);
+  const out = pruneChallengeBest(Object.fromEntries(Object.entries(best).filter(([k]) => k !== key)), keep - 1);
+  out[key] = booked;
+  return out;
 }
 
 /** Milliseconds from `nowMs` (epoch) to the next UTC midnight (1..DAY_MS). */
@@ -131,8 +151,8 @@ export function recordChallengeResult(save: SaveData, challenge: DailyChallenge,
   out.stars = stars;
   const result: ChallengeBest = { stars, timeMs };
   if (better(result, c.best[dayKey])) c.best[dayKey] = result;
-  c.best = pruneChallengeBest(c.best);
-  out.best = c.best[dayKey] ?? result;
+  c.best = pruneBestKeeping(c.best, dayKey, CHALLENGE_BEST_KEEP);
+  out.best = c.best[dayKey] ?? result; // the kept entry: this attempt only when it is the day's best
   if (c.lastWinDay !== dayKey) {
     out.firstWin = true;
     c.streak = c.lastWinDay === previousDayKey(dayKey) ? c.streak + 1 : 1;

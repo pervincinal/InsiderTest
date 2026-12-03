@@ -87,6 +87,12 @@ describe('week arithmetic (UTC)', () => {
     expect(previousWeekKey('2028-03-06')).toBe('2028-02-28'); // leap year
   });
 
+  it('REV-116: a key that is not a date degrades to itself — the week streak never throws', () => {
+    for (const bad of ['garbage', '', '2026-09', '99999999-01-05']) expect(previousWeekKey(bad)).toBe(bad);
+    save.weekly = { lastWinWeek: LAST_WEEK, streak: 2, best: {} };
+    expect(shownWeekStreak(save, 'garbage')).toBe(0);
+  });
+
   it('msToNextMonday counts to the next Monday 00:00 UTC', () => {
     expect(msToNextMonday(Date.UTC(2026, 8, 21, 0, 0, 0))).toBe(7 * 86_400_000); // Monday 00:00 → a full week
     expect(msToNextMonday(Date.UTC(2026, 8, 20, 12, 0, 0))).toBe(12 * 3_600_000); // Sunday noon
@@ -218,6 +224,27 @@ describe('recordWeeklyResult (gold once per week, crystals once at the target, s
     expect(keys.length).toBe(WEEKLY_BEST_KEEP);
     expect(keys[0]).toBe('2026-01-26');
     expect(keys[keys.length - 1]).toBe(WEEK);
+  });
+
+  it(`REV-117: a win booked against a week older than the ${WEEKLY_BEST_KEEP} kept keys keeps its entry and its target flag (the crystals are not paid twice)`, () => {
+    for (let w = 1; w <= WEEKLY_BEST_KEEP; w++) {
+      const key = new Date(Date.UTC(2026, 8, 21) + w * 7 * 86_400_000).toISOString().slice(0, 10); // Mondays after WEEK: 2026-09-28 …
+      save.weekly.best[key] = { stars: 1, timeMs: 1000, target: false };
+    }
+    const first = recordWeeklyResult(save, weekly(), level, 'won', 25_000);
+    expect(first).toMatchObject({ firstWin: true, gold: WEEKLY_REWARD.gold, targetHit: true, crystals: WEEKLY_REWARD.crystals, best: { stars: 3, timeMs: 25_000, target: true } });
+    expect(save.weekly.best[WEEK]).toEqual({ stars: 3, timeMs: 25_000, target: true });
+    const keys = Object.keys(save.weekly.best).sort();
+    expect(keys.length).toBe(WEEKLY_BEST_KEEP);
+    expect(keys[0]).toBe(WEEK);
+    expect(keys[1]).toBe('2026-10-05'); // 2026-09-28, the oldest of the others, was pruned instead
+    expect(weeklyTargetDone(save, WEEK)).toBe(true);
+    const crystals = save.crystals;
+    // a slower 3★ replay under the target: the kept entry already carries the flag, so no second payout
+    const again = recordWeeklyResult(save, weekly(), level, 'won', 28_000);
+    expect(again).toMatchObject({ firstWin: false, gold: 0, targetHit: false, crystals: 0, best: { stars: 3, timeMs: 25_000, target: true } });
+    expect(save.crystals).toBe(crystals);
+    expect(Object.keys(save.weekly.best).length).toBe(WEEKLY_BEST_KEEP);
   });
 });
 
