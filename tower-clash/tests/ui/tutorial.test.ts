@@ -12,6 +12,7 @@ import { TUTORIAL_STEP_TIMEOUT_MS, Tutorial, stepTowerId, tutorialFor } from '..
 import { streamMidpoint } from '../../src/render/tutorialBubble';
 // PERF-10: levels 2–4 are the lazy steps chunk (tests/setup.ts registers it, as the level start does in the game)
 import { supplyLineTarget } from '../../src/ui/tutorialSteps';
+import { makeLevel } from '../helpers';
 
 await loadAllLevels();
 const stateFor = (id: number) => createState(getLoadedLevel(id)!, 1);
@@ -329,6 +330,29 @@ describe('level 2 step 4: the supply line (GD-5a, rule 13)', () => {
     capture(fresh, 'side');
     applyCommand(fresh, link('home', 'foe'));
     expect(supplyLineTarget(fresh)).toBeNull();
+  });
+
+  it('REV-121: a full relaying tower with no feasible source does not end the search — a later one with a source is found', () => {
+    const state = createState(
+      makeLevel({
+        towers: [
+          { id: 'home', x: 360, y: 1100, owner: 'player', units: 10, level: 1 },
+          { id: 'a', x: 160, y: 700, owner: 'player', units: 5, level: 1 },
+          { id: 'b', x: 560, y: 700, owner: 'player', units: 5, level: 1 },
+          { id: 'x', x: 160, y: 300, owner: 'enemy1', units: 10, level: 1 },
+          { id: 'y', x: 560, y: 300, owner: 'enemy1', units: 10, level: 1 },
+        ],
+      }),
+      1,
+    );
+    applyCommand(state, link('a', 'x'));
+    applyCommand(state, link('b', 'y'));
+    for (const id of ['a', 'b']) state.towers[id]!.units = capacityOf(state.towers[id]!, state);
+    expect(state.roads['a-home']).toBeDefined();
+    delete state.roads['a-home']; // a: home has no lane to it, b's one link slot is taken → no feasible source
+    expect(supplyLineTarget(state)).toBe('b'); // b: home can stream into it
+    delete state.roads['b-home'];
+    expect(supplyLineTarget(state)).toBeNull();
   });
 
   it('on the mid-first line it pre-empts the steps before it and points at mid; a relay link into mid clears it', () => {

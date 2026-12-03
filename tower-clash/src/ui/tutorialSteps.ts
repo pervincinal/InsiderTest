@@ -36,8 +36,8 @@ const anyPlayerL2 = (state: GameState): boolean => Object.values(state.towers).s
 
 /**
  * GD-5a step 4: the first own tower in id order (not `home`) that is full, streams onward and relays
- * (the sim's `relaysOnward`), when some other own tower with a lane to it, a free link slot and ≥ 1
- * unit could start a supply line into it; null otherwise.
+ * (the sim's `relaysOnward`) and into which some other own tower with a lane to it, a free link slot and ≥ 1
+ * unit could start a supply line; null otherwise.
  */
 export function supplyLineTarget(state: GameState): string | null {
   for (const id of Object.keys(state.towers).sort()) {
@@ -49,7 +49,7 @@ export function supplyLineTarget(state: GameState): string | null {
       const out = linksFrom(state, sid);
       if (out.length < maxLinksOf(src) && !out.some((l) => l.to === id)) return id;
     }
-    return null;
+    // REV-121: no feasible source for this one — a later full relaying tower may still have one
   }
   return null;
 }

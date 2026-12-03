@@ -96,7 +96,7 @@ export function loadEnglishMenus(): Promise<void> {
 
 /** True when English (as loaded so far) has `key` — catalog labels fall back to the catalog's own text otherwise. */
 export function hasEnglish(key: string): key is TranslationKey {
-  return key in en;
+  return Object.hasOwn(en, key); // REV-119: not `in` — 'constructor', 'toString' … are no keys
 }
 
 /** Fetch a dictionary (no-op when present). Never rejects: a failed chunk leaves English in place. */
@@ -168,9 +168,12 @@ export const PLURAL_FORMS: Readonly<Record<Language, readonly string[]>> = {
   tr: ['other'],
 };
 
-/** A numeric parameter as a count: numbers as they are, strings stripped of separators ("1 000"). */
+/**
+ * A numeric parameter as a count: numbers as they are; in strings a `.` / `,` before exactly three digits
+ * groups thousands ("1.000", "1,000"), another `,` is the decimal comma ("1,5" — REV-118), other separators go ("1 000").
+ */
 function countOf(v: string | number): number {
-  return Math.abs(typeof v === 'number' ? v : Number(v.replace(/[^\d.-]/g, '')));
+  return Math.abs(typeof v === 'number' ? v : Number(v.replace(/[.,](?=\d{3}\b)/g, '').replace(',', '.').replace(/[^\d.-]/g, '')));
 }
 
 /** Pick `forms[rule(n)]` for `lang`; a missing form (or a non-numeric `n`) falls back to the last one. */

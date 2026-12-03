@@ -8,6 +8,7 @@ import {
   LANGUAGE_CODES,
   currentLanguage,
   detectLanguage,
+  hasEnglish,
   interpolate,
   isLanguageLoaded,
   levelLesson,
@@ -17,7 +18,7 @@ import {
   setLanguage,
   t,
 } from '../../src/ui/i18n';
-import { achievementName } from '../../src/ui/catalogText';
+import { achievementName, labelOf } from '../../src/ui/catalogText';
 import { skinName, skinShortName, upgradeName } from '../../src/ui/catalogTextShop';
 import { achievementToastText } from '../../src/ui/screens';
 import { defaultSave, normalizeSave } from '../../src/ui/save';
@@ -180,6 +181,16 @@ describe('level text (I18N-2)', () => {
 });
 
 describe('catalog labels (I18N-2)', () => {
+  it('REV-119: Object.prototype names are not English keys — labelOf falls back to the catalog text', async () => {
+    await setLanguage('en');
+    for (const key of ['constructor', 'toString', 'hasOwnProperty', 'valueOf', '__proto__']) {
+      expect(hasEnglish(key), key).toBe(false);
+      expect(labelOf(key, 'Catalog text'), key).toBe('Catalog text');
+    }
+    expect(hasEnglish('achievement.first_win')).toBe(true);
+    expect(labelOf('achievement.first_win', 'x')).toBe('First victory');
+  });
+
   it('every skin, achievement and upgrade track has its keys in the reference dictionary', () => {
     for (const s of SKINS) {
       expect(en, `skin.${s.id}`).toHaveProperty(`skin.${s.id}`, s.label);

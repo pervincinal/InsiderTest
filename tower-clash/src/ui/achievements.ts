@@ -15,6 +15,7 @@ import type { PointerPoint } from '../input/pointer';
 import { playSfx } from '../audio/index';
 import { ACHIEVEMENTS } from '../economy/catalog';
 import { achievementName } from './catalogText';
+import { currentLanguage, isLanguageLoaded } from './i18n';
 import { evaluateAchievements } from '../economy/achievements';
 import { achievementCrystalsEarned, achievementProgress } from '../economy/achievementProgress';
 import type { App, Screen } from './screens';
@@ -31,6 +32,9 @@ export class AchievementsScreen implements Screen {
   private dragging = false;
   private pressed: Rect | null = null;
   private nowMs = 0;
+  /** REV-123: the rows of this visit and the language (`?` = its dictionary not in yet) their labels were built in. */
+  private built: AchievementRow[] | null = null;
+  private builtFor = '';
   readonly toast = new Toast();
 
   constructor(
@@ -44,10 +48,21 @@ export class AchievementsScreen implements Screen {
       playSfx('achievement');
       this.toast.show(text, 'ok', performance.now(), 3500);
     }
+    this.built = null; // progress as of this visit
   }
 
+  /**
+   * REV-123: progress and one `t()` label per row, built once per visit (nothing on this screen changes
+   * the save) and again when the language switches or its dictionary arrives — not on every frame.
+   */
   rows(): AchievementRow[] {
-    return achievementProgress(this.app.save).map((p, i) => ({ ...p, label: achievementName(p), rect: achievementRowRect(i) }));
+    const lang = currentLanguage();
+    const stamp = isLanguageLoaded(lang) ? lang : `${lang}?`;
+    if (!this.built || this.builtFor !== stamp) {
+      this.built = achievementProgress(this.app.save).map((p, i) => ({ ...p, label: achievementName(p), rect: achievementRowRect(i) }));
+      this.builtFor = stamp;
+    }
+    return this.built;
   }
 
   /** The rows' viewport grows by the room a tall screen adds (FE-11), so the list scrolls less. */

@@ -78,6 +78,9 @@ export class HowToScreen implements Screen {
   }
 
   key(e: KeyboardEvent): void {
-    if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') this.back();
+    if (e.key !== 'Escape' && e.key !== 'Enter' && e.key !== ' ') return;
+    // REV-120: the same click as CLOSE / BACK (`up`); Enter on the focus ring never gets here (focus.ts `activate` taps through `up`)
+    playSfx('button');
+    this.back();
   }
 }

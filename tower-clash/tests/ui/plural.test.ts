@@ -56,6 +56,20 @@ describe('plural rules', () => {
     expect(pluralForm('en', 'lots', ['one', 'other'])).toBe('other');
     expect(pluralForm('az', 7, ['kristal', 'ignored'])).toBe('kristal');
   });
+
+  it('REV-118: a decimal comma is a fraction, a `.` / `,` before three digits groups thousands', () => {
+    const f = ['one', 'few', 'many'];
+    expect(pluralForm('ru', '1,5', f)).toBe('few'); // 1.5, not 15 ("many")
+    expect(pluralForm('ru', '1.5', f)).toBe('few');
+    expect(pluralForm('ru', '21,25', f)).toBe('few'); // not 2125
+    expect(pluralForm('ru', '1.000', f)).toBe('many'); // 1000, not 1 ("one")
+    expect(pluralForm('ru', '1,000', f)).toBe('many');
+    expect(pluralForm('ru', '2.001', f)).toBe('one'); // 2001
+    expect(pluralForm('ru', '1.234.562', f)).toBe('few'); // 1234562
+    expect(pluralForm('ru', '1 001', f)).toBe('one');
+    expect(pluralForm('en', '1,0', ['one', 'other'])).toBe('one');
+    expect(interpolate('{n} {n|кристалл|кристалла|кристаллов}', { n: '1,5' }, 'ru')).toBe('1,5 кристалла');
+  });
 });
 
 describe('interpolate with forms', () => {
