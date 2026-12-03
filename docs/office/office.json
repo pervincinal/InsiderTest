@@ -1,6 +1,6 @@
 {
   "board": {
-    "title": "Lövhə · 2 dekabr, gün 75",
+    "title": "Lövhə · 3 dekabr, gün 76",
     "stats": [
       {
         "b": "build 27",
@@ -11,7 +11,7 @@
         "s": "səviyyə bot ilə keçir"
       },
       {
-        "b": "2960",
+        "b": "2977",
         "s": "unit test, e2e 199 + 4 + 7 + WebKit + soak"
       },
       {
@@ -19,11 +19,11 @@
         "s": "ilk yükləmə (büdcə 82, boşluq 0,6 kB); hiss balı 13/14"
       },
       {
-        "b": "50 gün",
+        "b": "51 gün",
         "s": "rəyin gözlənilir"
       }
     ],
-    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 73–75). Statuslar 2 dekabr vəziyyətidir."
+    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 74–76). Statuslar 3 dekabr vəziyyətidir."
   },
   "team": [
     {
@@ -42,11 +42,11 @@
         "build nömrəsi, commit və push"
       ],
       "recent": [
+        "Gün 76: on yeddinci kod baxışı — gündəlik / həftəlik, dərs, paylaşma, dil və nailiyyət ekranları: 8 tapıntı (4 köhnədən qalan: səhv tarix açarı nəticə yazılışını çökdürürdü, köhnə günə yazılan qalibiyyət öz \"ən yaxşı\" qeydini itirirdi və həftəlik kristalı iki dəfə ödəyə bilərdi, 2-ci səviyyənin tədarük xətti dərsi gizli qala bilərdi, rədd edilən paylaşma istənməyən yükləmə edirdi), hamısı eyni gün bağlandı; artefakt v91.",
         "Gün 75: on altıncı kod baxışı — oyun ekranı və HUD-un ikinci baxışı: 7 tapıntı (2 vacib: yükləmə xətası bildirişi nəticə anında çəkilmirdi — oyunçu donmuş kadrda mesajsız qalırdı; DAVAM ET-in geri sarması nailiyyət faktlarını geri sarmırdı), hamısı eyni gün bağlandı; REV-115 playtest-dən sonraya; build 27 qeydləri 74-cü günlə; artefakt v90.",
-        "Gün 74: on beşinci kod baxışı — giriş və menyu ekranlarının ikinci baxışı: 9 tapıntı (2 vacib: iOS-un sürüşmə ortasında toxunuşu ləğv etməsi oyunçunun öz axınlarını kəsirdi; klaviatura halqası ekranın elementi dəyişəndə GERİ-yə sıçrayırdı), hamısı eyni gün bağlandı; build 27 mətnləri 72–73-cü günlərlə; artefakt v89.",
-        "Gün 73: on dördüncü kod baxışı — pul / yaddaş / servis işçisi kodunun ikinci baxışı: 9 tapıntı (4 vacib: ödənilmiş kristal paketi itirilirdi, gözləyən ödəniş heç vaxt çatdırılmırdı, yalnız-oxu yaddaşda alış, səhv reklam vahidi), hamısı eyni gün bağlandı; QA-51 iki e2e halı; artefakt v88."
+        "Gün 74: on beşinci kod baxışı — giriş və menyu ekranlarının ikinci baxışı: 9 tapıntı (2 vacib: iOS-un sürüşmə ortasında toxunuşu ləğv etməsi oyunçunun öz axınlarını kəsirdi; klaviatura halqası ekranın elementi dəyişəndə GERİ-yə sıçrayırdı), hamısı eyni gün bağlandı; build 27 mətnləri 72–73-cü günlərlə; artefakt v89."
       ],
-      "status": "Bu gün işlədi · sabah gün 76 (sakit rejim)"
+      "status": "Bu gün işlədi · sabah gün 77 (sakit rejim)"
     },
     {
       "id": "game-designer",
@@ -102,9 +102,9 @@
         "src/main.ts"
       ],
       "recent": [
+        "Gün 76: REV-116/117/122 (fable) — tarix açarı yoxlanır (çökmə yox), köhnə günə yazılan qalibiyyət öz qeydini saxlayır (həftəlik kristal iki dəfə ödənmir), rədd edilən paylaşma \"saxlandı\" demir; REV-118…121, 123 (opus) — cəm formaları onluq vergülü düz oxuyur, how-to klaviatura ilə bağlananda klik səsi, 2-ci səviyyənin tədarük xətti dərsi bütün qüllələri yoxlayır, nailiyyət ekranı sətirləri bir dəfə qurur; +16 test, eager +36 B.",
         "Gün 75: REV-109…113 (fable) — DAVAM ET geri sarması nailiyyət faktlarını da geri sarır (ləğv olunan 20 saniyədəki qala tutuşu artıq nailiyyət vermir), pulsuz yükləmə videosunun xətası matçı dondurmur, hava zərbəsi \"başqa yerə toxun\" ilə həqiqətən ləğv olur, arxa plan fasiləsi dayanma kartının altına girmir, işləyən buster PULSUZ nişanı göstərmir; REV-108/114 (opus) — nəticə anında və fasilə kartı üstündə bildiriş çəkilir, AXINLAR nişanı matç bitəndə sönür; +13 test, eager +4 B.",
-        "Gün 74: REV-99/104 (fable) — platformanın sürüşmə ortasında ləğv etdiyi toxunuş boş yerdə axın kəsmir (çatılmış qülləyə yenə bağlayır), canlı toxunuşsuz qaldırma toxunuş sayılmır; REV-100…107 (opus) — klaviatura halqası yerində qalır, keçid zamanı canlı toxunuş yeni ekrana sızmır, başlıq düymələri yalnız basılan düymədə buraxanda işləyir, gündəlik sandıq rədd edilən videodan sonra ilişmir, how-to kartında bildirişlər itmir; +15 test, eager +21 B.",
-        "Gün 73: REV-90…94, 97 (fable) — \"artıq alınıb\" cavablı kristal paketi tranzaksiya nömrəsi ilə bir dəfə çatdırılır (əvvəl 0 kristal), gözləyən ödəniş BƏRPA ET ilə gəlir, yaddaş yalnız-oxu / bloklu ikən alış başlamır, yazılmayan hədiyyə \"saxlanmadı\" bildirişi verir, gec yüklənən reklam vahidi səhv yerdə göstərilmir; REV-95/96/98 (opus) — servis işçisinin keş yazısı gözlənilir, quraşdırma bir 404-lə pozulmur, sıfırlamadan sonra geyinilmiş paket skini qalır; +31 test."
+        "Gün 74: REV-99/104 (fable) — platformanın sürüşmə ortasında ləğv etdiyi toxunuş boş yerdə axın kəsmir (çatılmış qülləyə yenə bağlayır), canlı toxunuşsuz qaldırma toxunuş sayılmır; REV-100…107 (opus) — klaviatura halqası yerində qalır, keçid zamanı canlı toxunuş yeni ekrana sızmır, başlıq düymələri yalnız basılan düymədə buraxanda işləyir, gündəlik sandıq rədd edilən videodan sonra ilişmir, how-to kartında bildirişlər itmir; +15 test, eager +21 B."
       ],
       "status": "Bu gün işlədi (fable + opus)"
     },
@@ -223,9 +223,9 @@
         "fastlane/"
       ],
       "recent": [
+        "Gün 76: PUB-50 (sonnet) — build 27 buraxılış qeydləri bloku \"Gün 72–75\" (oyun ekranı düzəlişləri, [sınaqçı]: yükləmə xətası mesajı, hava zərbəsi ləğvi), buraxılış siyahısı 3 dekabra (16 baxış, 116 / 109).",
         "Gün 75: PUB-49 (sonnet) — build 27 buraxılış qeydləri bloku \"Gün 72–74\" (giriş və menyu düzəlişləri, [sınaqçı]: kəsilən sürüşmə heç nə kəsmir), TestFlight mətninə kəsilən-sürüşmə addımı (EN 1 797 / AZ 1 790 simvol), buraxılış siyahısı 2 dekabra (15 baxış, 109 / 102).",
-        "Gün 74: PUB-48 (sonnet) — build 27 buraxılış qeydlərinə \"Gün 72–73\" bloku (EN + AZ; pul düzəlişləri [sınaqçı] ilə), TestFlight mətninə \"gözləyən / artıq alınıb → ALIŞLARI BƏRPA ET\" cümləsi (EN 1 704 / AZ 1 710 simvol), buraxılış siyahısı 1 dekabra; PLAN.md 1 dekabr vəziyyəti.",
-        "Gün 72: PUB-47 (sonnet) — build 27 buraxılış qeydləri (EN + AZ) və TestFlight mətni 68–71-ci günlərlə yeniləndi (+ \"Hərəkəti azalt\" addımı; EN 1 621 / AZ 1 640 simvol); PLAN.md 29 noyabr vəziyyəti."
+        "Gün 74: PUB-48 (sonnet) — build 27 buraxılış qeydlərinə \"Gün 72–73\" bloku (EN + AZ; pul düzəlişləri [sınaqçı] ilə), TestFlight mətninə \"gözləyən / artıq alınıb → ALIŞLARI BƏRPA ET\" cümləsi (EN 1 704 / AZ 1 710 simvol), buraxılış siyahısı 1 dekabra; PLAN.md 1 dekabr vəziyyəti."
       ],
       "status": "Bu gün işlədi (sonnet)"
     },
@@ -263,9 +263,9 @@
         "qərarlar (defaultlar hesabatda)"
       ],
       "recent": [
+        "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu — 5 dəqiqəlik iş) və AUD-Q1 / A2 (build 27 ilə cihaz yoxlaması + playtest vərəqi). Build 27: 17 kod baxışı (124 tapıntı, 117 düzəliş), mətnlər 2 dekabr koduna uyğun.",
         "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu — 5 dəqiqəlik iş) və AUD-Q1 / A2 (build 27 ilə cihaz yoxlaması + playtest vərəqi). Build 27: 16 kod baxışı (116 tapıntı, 109 düzəliş), mətnlər 1 dekabr koduna uyğun.",
-        "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu — 5 dəqiqəlik iş) və AUD-Q1 / A2 (build 27 ilə cihaz yoxlaması + playtest vərəqi). Build 27: 15 kod baxışı (109 tapıntı, 102 düzəliş), 570 e2e təkrarı təmiz, mətnlər 1 dekabr koduna uyğun.",
-        "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu — 5 dəqiqəlik iş) və AUD-Q1 / A2 (build 27 ilə cihaz yoxlaması + playtest vərəqi). Build 27: 14 kod baxışı (100 tapıntı, 93 düzəliş), 570 e2e təkrarı təmiz, mətnlər hazır."
+        "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu — 5 dəqiqəlik iş) və AUD-Q1 / A2 (build 27 ilə cihaz yoxlaması + playtest vərəqi). Build 27: 15 kod baxışı (109 tapıntı, 102 düzəliş), 570 e2e təkrarı təmiz, mətnlər 1 dekabr koduna uyğun."
       ],
       "status": "Səndə: Apple müqaviləsi + cihaz yoxlaması (P0) + playtest vərəqi"
     }
@@ -307,30 +307,30 @@
       ]
     },
     {
-      "title": "Gün 75 — bağlandı (2 dekabr)",
+      "title": "Gün 76 — bağlandı (3 dekabr)",
       "items": [
         {
-          "id": "REV-108…114",
-          "p": "p1",
+          "id": "REV-116…123",
+          "p": "p2",
           "own": [
             "frontend-engineer"
           ],
           "day": "bağlı",
-          "t": "Oyun ekranı və HUD-un ikinci baxışı: yükləmə xətası bildirişi görünür; DAVAM ET nailiyyət faktlarını geri sarır; hava zərbəsi ləğvi; buster nişanı."
+          "t": "Gündəlik / həftəlik açar və \"ən yaxşı\" qeydi, paylaşma rəddi, cəm formaları, 2-ci səviyyə dərsi, nailiyyət ekranı."
         },
         {
-          "id": "PUB-49",
+          "id": "PUB-50",
           "p": "p3",
           "own": [
             "publisher"
           ],
           "day": "bağlı",
-          "t": "Build 27 qeydləri 72–74-cü günlərlə, TestFlight mətni."
+          "t": "Build 27 qeydləri 72–75-ci günlərlə."
         }
       ]
     },
     {
-      "title": "Gün 76",
+      "title": "Gün 77",
       "items": [
         {
           "id": "CI",
@@ -338,7 +338,7 @@
           "own": [
             "producer"
           ],
-          "day": "gün 76",
+          "day": "gün 77",
           "t": "Sakit rejim: CI izləmə — MM-15 və playtest gözlənilir."
         },
         {
