@@ -17,6 +17,8 @@ const ctl = {
   storeAvailable: true,
   adsInitCalls: 0,
   storeInitCalls: 0,
+  /** REV-129: the mocked AdMob `init()` rejects after flipping its own availability (a half-initialised SDK). */
+  adsInitFails: false,
 };
 
 vi.mock('../../src/native/index', () => ({
@@ -43,6 +45,7 @@ async function freshModules({ failImport = false } = {}): Promise<{ ads: AdsModu
         async init() {
           ctl.adsInitCalls++;
           ready = ctl.adsAvailable;
+          if (ctl.adsInitFails) throw new Error('UMP consent form failed');
         },
         isAvailable: () => ready,
         showInterstitial: async () => ready,
@@ -84,6 +87,7 @@ beforeEach(() => {
   ctl.storeAvailable = true;
   ctl.adsInitCalls = 0;
   ctl.storeInitCalls = 0;
+  ctl.adsInitFails = false;
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
 
@@ -165,6 +169,45 @@ describe('native runtime: ads', () => {
     expect(await provider.privacyOptionsRequired()).toBe(false);
     await expect(provider.showPrivacyOptions()).resolves.toBeUndefined();
     expect(console.warn).toHaveBeenCalledWith('[ads] AdMob provider failed to load:', expect.any(Error));
+  });
+
+  // REV-129: `native` was assigned before `await adMobAds.init()`, so a rejected init left a half-initialised
+  // provider answering every call, and the cached `nativeInit` promise meant no later init() ever retried.
+  it('a rejected provider init: nothing is delegated to the half-initialised provider, and a later init() retries', async () => {
+    ctl.isNative = true;
+    ctl.adsInitFails = true;
+    const { ads } = await freshModules();
+    const provider = ads.getAds();
+    await expect(provider.init()).resolves.toBeUndefined();
+    expect(ctl.imports.admob).toBe(1);
+    expect(ctl.adsInitCalls).toBe(1);
+    expect(console.warn).toHaveBeenCalledWith('[ads] AdMob provider failed to load:', expect.any(Error));
+    // the mocked SDK flipped itself to "ready" before throwing — the wrapper must not trust it
+    expect(provider.isAvailable()).toBe(false);
+    expect(await provider.showInterstitial()).toBe(false);
+    expect(await provider.showRewarded('level_retry')).toEqual({ rewarded: false });
+    expect(await provider.privacyOptionsRequired()).toBe(false);
+
+    // the consent step works on the next attempt (e.g. the next title screen): init() retries and delegates
+    ctl.adsInitFails = false;
+    await provider.init();
+    expect(ctl.adsInitCalls).toBe(2);
+    expect(provider.isAvailable()).toBe(true);
+    expect(await provider.showInterstitial()).toBe(true);
+    // and from then on init() is idempotent again
+    await provider.init();
+    expect(ctl.adsInitCalls).toBe(2);
+  });
+
+  it('a failed import is retried by a later init() too', async () => {
+    ctl.isNative = true;
+    const { ads } = await freshModules({ failImport: true });
+    const provider = ads.getAds();
+    await provider.init();
+    expect(ctl.imports.admob).toBe(1);
+    await provider.init();
+    expect(ctl.imports.admob).toBe(2); // the module registry still fails, but the attempt is made
+    expect(provider.isAvailable()).toBe(false);
   });
 
   it('stays unavailable when the loaded provider itself reports unavailable (no consent / SDK error)', async () => {

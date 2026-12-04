@@ -95,9 +95,14 @@ export function canShowRewarded(session: AdSession, save: SaveData, placementId:
   return rewardedCooldownLeft(session, placementId, nowMs) === 0;
 }
 
+/** REV-130: placements with a video in progress — a second overlapping request for one resolves false. */
+const rewardedInFlight = new Set<string>();
+
 /**
  * Show a rewarded video. Resolves true iff the network fired its reward event; on success the
- * daily counter, cooldown and "rewarded on this result" flag are updated and persisted.
+ * daily counter, cooldown and "rewarded on this result" flag are updated and persisted. One video
+ * per placement at a time (REV-130): while one is showing, another call for the same placement
+ * resolves false without reaching the provider (two could otherwise pass the cap together).
  *
  * Clocks (REV-25): the gate (cap, cooldown) is checked at `nowMs`; the booking — day counter and
  * cooldown start — uses the time the video FINISHED, re-sampled from `clock` after the ad, so a
@@ -108,12 +113,15 @@ export function canShowRewarded(session: AdSession, save: SaveData, placementId:
 export async function showRewarded(session: AdSession, save: SaveData, placementId: string, nowMs?: number, ads: AdsProvider = currentAds(), clock?: () => number): Promise<boolean> {
   const sample: (() => number) | null = clock ?? (nowMs === undefined ? Date.now : null);
   const startMs = nowMs ?? (sample ?? Date.now)();
-  if (!canShowRewarded(session, save, placementId, startMs, ads)) return false;
+  if (rewardedInFlight.has(placementId) || !canShowRewarded(session, save, placementId, startMs, ads)) return false;
   let rewarded = false;
+  rewardedInFlight.add(placementId);
   try {
     rewarded = (await ads.showRewarded(placementId)).rewarded;
   } catch {
     rewarded = false;
+  } finally {
+    rewardedInFlight.delete(placementId);
   }
   if (!rewarded) return false;
   const doneMs = sample ? Math.max(startMs, sample()) : startMs;

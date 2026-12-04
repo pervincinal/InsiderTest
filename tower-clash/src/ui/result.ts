@@ -28,6 +28,7 @@ import type { PreparedShare, ShareRecord } from './share';
 import type { App, QueuedToast, Screen } from './screens';
 import { ACHIEVEMENT_TOAST_MS, Toast, achievementToastText, appVersion } from './screens';
 import { loadChunk } from '../lazyChunk';
+import type { ReviewHookResult } from '../native/review';
 import { maybeAskForReview } from '../native/review';
 import { logSkip } from './diagnostics';
 
@@ -181,6 +182,14 @@ export class ResultScreen implements Screen {
   /** AUD-F9: the card's sounds (star chords, gold ticks, the defeat chord) on the card's clock, from its first frame (`cueAt`). */
   private readonly cues: ResultCuePlayer;
   private cueAt = -1;
+  /**
+   * REV-125: the rating prompt's verdict for this result — null while its OS call is still running. The
+   * review ask has priority over the level-break interstitial: `leave` skips the ad when the sheet was
+   * requested (or may still be: null), so the two full-screen surfaces never overlap and the one ask is
+   * not wasted. The interstitial's counter / cooldown are left as they were (the next eligible result
+   * shows it); the rewarded buttons are the player's choice and are not touched.
+   */
+  private review: ReviewHookResult | null = null;
 
   constructor(
     private readonly app: App,
@@ -209,7 +218,20 @@ export class ResultScreen implements Screen {
     // AUD-F16: held until the card's sequence ends (`draw`); on a defeat in the neutral paper tone
     if (text) this.toast.hold({ text, kind: this.okKind, durationMs: ACHIEVEMENT_TOAST_MS });
     if (this.shareOffered()) void loadShareChunk().catch(() => undefined); // warm: the tap's activation must not wait on the network (normally in since the beat, FEEL-1-8)
-    void maybeAskForReview(this.info, this.app.save); // MM-9 rating prompt: off by default, never rejects
+    // MM-9 rating prompt: off by default, never rejects (the rejection branch is belt and braces: a verdict either way).
+    // `enter` runs again when the How-to card closes back onto this result: an ask already made stays recorded.
+    if (this.review !== 'requested') {
+      this.review = null;
+      void maybeAskForReview(this.info, this.app.save).then(
+        (r) => (this.review = r),
+        () => (this.review = 'unavailable'),
+      );
+    }
+  }
+
+  /** REV-125: true when the level-break interstitial must not fire on this result (see `review`). */
+  reviewBlocksInterstitial(): boolean {
+    return this.review === null || this.review === 'requested';
   }
 
   /** FEEL-1-8: the next `warm` step. */
@@ -425,11 +447,16 @@ export class ResultScreen implements Screen {
     this.pressed = null;
   }
 
-  /** Run the level-break interstitial policy, then navigate. Double taps are ignored. */
+  /**
+   * Run the level-break interstitial policy, then navigate. Double taps are ignored. REV-125: no ad when
+   * the rating sheet was asked for on this result. REV-126: no explicit `nowMs` — the policy samples the
+   * clock itself before and after the ad, so the cooldown runs from the ad's end.
+   */
   private leave(go: () => void): void {
     if (this.leaving) return;
     this.leaving = true;
-    void maybeShowInterstitial(this.app.ads, this.app.save, Date.now()).then(go, go);
+    const ad = this.reviewBlocksInterstitial() ? Promise.resolve(false) : maybeShowInterstitial(this.app.ads, this.app.save);
+    void ad.then(go, go);
   }
 
   private nextLevel(): void {

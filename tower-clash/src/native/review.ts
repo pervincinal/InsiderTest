@@ -1,6 +1,6 @@
 import { isNative } from './index';
 import type { SaveData } from '../ui/save';
-import { writeSave } from '../ui/save';
+import { isSaveFailing, isSaveReadOnly, saveLoadIssue, writeSave } from '../ui/save';
 
 /**
  * Rating prompt (MM-9, POST_LAUNCH.md §6 roadmap, docs/MOBILE.md §8.8).
@@ -94,12 +94,22 @@ export function qualifiesForReview(info: ReviewTrigger): boolean {
 let inFlight = false;
 
 /**
+ * REV-124: true while `writeSave` could not record the ask — the save is read-only (a newer build's
+ * save, AUD-Q3), storage is blocked (AUD-Q10) or the last write and its retry threw. Asking then would
+ * spend one of the OS's few review prompts (Apple: 3 per 365 days) and ask again on the next launch, so
+ * the ask waits for a healthy save (`'skipped'`; the result qualifies again later).
+ */
+export function saveCannotPersist(): boolean {
+  return isSaveReadOnly() || isSaveFailing() || saveLoadIssue()?.kind === 'blocked';
+}
+
+/**
  * Result-screen hook (called once from `ResultScreen.enter`). Flag off → `'disabled'` (save
  * untouched). Otherwise, the first qualifying result of the install asks the OS; when the call went
  * through (`'requested'`) `save.reviewAsked` is set and written, so it never asks again. A result
- * that does not qualify, or any result after the one that asked, → `'skipped'`. `'unavailable'`
- * (web, plugin missing) leaves the save as it was, so a later build/device can still ask once.
- * Never rejects.
+ * that does not qualify, any result after the one that asked, or one met while the save cannot
+ * persist (`saveCannotPersist`, REV-124) → `'skipped'`. `'unavailable'` (web, plugin missing) leaves
+ * the save as it was, so a later build/device can still ask once. Never rejects.
  */
 let lastHook: ReviewHookResult | null = null;
 
@@ -116,13 +126,15 @@ export async function maybeAskForReview(info: ReviewTrigger, save: SaveData): Pr
 
 async function maybeAskForReviewInner(info: ReviewTrigger, save: SaveData): Promise<ReviewHookResult> {
   if (!ratingPromptEnabled()) return 'disabled';
-  if (save.reviewAsked || inFlight || !qualifiesForReview(info)) return 'skipped';
+  if (save.reviewAsked || inFlight || !qualifiesForReview(info) || saveCannotPersist()) return 'skipped';
   inFlight = true;
   try {
     const result = await requestReview();
     if (result === 'requested') {
-      save.reviewAsked = true;
-      writeSave(save);
+      save.reviewAsked = true; // in memory regardless: this session must not ask twice
+      // REV-124: a refused write means the next launch may ask the OS again; nothing more can be done
+      // here (the storage retry is `save.ts`'s), but it must not pass silently.
+      if (!writeSave(save)) console.warn('[native] in-app review asked but the save could not be written (reviewAsked not persisted)');
     }
     return result;
   } finally {

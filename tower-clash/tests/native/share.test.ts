@@ -193,13 +193,15 @@ describe('shareImage — native (MM-8)', () => {
     expect(ctl.calls.filter(([name]) => name === 'share')).toHaveLength(1);
   });
 
-  it('ignores a second tap while the sheet is open, then works again', async () => {
+  it('a second tap while the sheet is open resolves "cancelled" (REV-127: not "unavailable", which would start the web chain), then works again', async () => {
     let open!: () => void;
     ctl.shareGate = new Promise<void>((resolve) => (open = resolve));
     const { shareImage } = await freshShare();
     const first = shareImage(pngFile(), TEXT);
     await vi.waitFor(() => expect(ctl.calls.some(([name]) => name === 'share')).toBe(true));
-    await expect(shareImage(pngFile(), TEXT)).resolves.toBe('unavailable');
+    await expect(shareImage(pngFile(), TEXT)).resolves.toBe('cancelled');
+    expect(ctl.calls.filter(([name]) => name === 'writeFile')).toHaveLength(1); // the file being shared was not overwritten
+    expect(console.warn).not.toHaveBeenCalled();
     open();
     await expect(first).resolves.toBe('shared');
     ctl.shareGate = null;

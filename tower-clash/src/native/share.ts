@@ -14,8 +14,9 @@ import { isNative } from './index';
 /**
  * `'shared'` — the sheet completed; `'unavailable'` — no native share here (the caller shows
  * "Sharing not available" or, on the web, runs its own Web Share / download chain);
- * `'cancelled'` — the player dismissed the sheet (optional for implementers: the caller shows no
- * toast; an implementation that only returns the first two values is valid).
+ * `'cancelled'` — the player dismissed the sheet, or a sheet is already open from an earlier tap
+ * (REV-127; optional for implementers: the caller shows no toast; an implementation that only
+ * returns the first two values is valid).
  */
 export type NativeShareResult = 'shared' | 'unavailable' | 'cancelled';
 
@@ -51,11 +52,13 @@ let nativeShareInFlight = false;
 /**
  * `Share.canShare()` → `Filesystem.writeFile(Directory.Cache)` → `Share.share({ files: [uri] })`;
  * if the file cannot be written, `Share.share({ title, text })` without the image. Resolves
- * `'shared'` when the plugin call resolves, `'cancelled'` when the player closes the sheet,
- * `'unavailable'` on `canShare` false, a second tap while the sheet is open, or any other error.
+ * `'shared'` when the plugin call resolves, `'cancelled'` when the player closes the sheet — and
+ * (REV-127) for a second tap while the sheet is still open: the first sheet is the share, so the
+ * caller must neither run its web fallback chain nor show a toast — `'unavailable'` on `canShare`
+ * false or any other error.
  */
 async function shareImageNative(file: File, text: string): Promise<NativeShareResult> {
-  if (nativeShareInFlight) return 'unavailable';
+  if (nativeShareInFlight) return 'cancelled';
   nativeShareInFlight = true;
   try {
     const { Share } = await import('@capacitor/share');

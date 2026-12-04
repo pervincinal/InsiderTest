@@ -301,6 +301,96 @@ describe('trigger rule (flag on, native)', () => {
   });
 });
 
+/*
+ * REV-124: `requestReview()` spends one of the OS's few prompts (Apple: 3 per 365 days). When the save
+ * cannot record the ask — read-only (a newer build's save), blocked storage, a failing write — the next
+ * launch would ask again, so the hook skips the request until the save is healthy; a write refused after a
+ * request is logged, never silent.
+ */
+describe('REV-124: the ask waits for a save that can persist', () => {
+  let review: ReviewModule;
+  let saveMod: SaveModule;
+
+  beforeEach(async () => {
+    ({ review, saveMod } = await fresh());
+    review.setRatingPromptForTests(true);
+  });
+
+  afterEach(() => {
+    review.setRatingPromptForTests(undefined);
+    saveMod.setSaveStorageForTests(null); // drops a pending AUD-Q10 retry armed against a throwing store
+  });
+
+  it('read-only save (written by a newer build): a qualifying win → skipped, the OS is not asked, nothing written', async () => {
+    store.setItem(saveMod.SAVE_KEY, JSON.stringify({ version: saveMod.SAVE_VERSION + 1, stars: {}, reviewAsked: false }));
+    store.writes.length = 0;
+    const save = saveMod.loadSaveFrom(store);
+    expect(saveMod.isSaveReadOnly()).toBe(true);
+    expect(review.saveCannotPersist()).toBe(true);
+    await expect(review.maybeAskForReview(campaign(10, 3), save)).resolves.toBe('skipped');
+    expect(ctl.imports).toBe(0);
+    expect(ctl.calls).toBe(0);
+    expect(save.reviewAsked).toBe(false);
+    expect(store.writes).toEqual([]);
+  });
+
+  it('blocked storage (the getter throws at boot): skipped, the OS is not asked', async () => {
+    const blocked = {
+      getItem: () => {
+        throw new Error('SecurityError: storage disabled');
+      },
+      setItem: () => {
+        throw new Error('SecurityError: storage disabled');
+      },
+      removeItem: () => undefined,
+    };
+    saveMod.setSaveStorageForTests(blocked);
+    const save = saveMod.loadSaveFrom(blocked);
+    expect(saveMod.saveLoadIssue()).toEqual({ kind: 'blocked' });
+    expect(review.saveCannotPersist()).toBe(true);
+    await expect(review.maybeAskForReview(campaign(10, 3), save)).resolves.toBe('skipped');
+    expect(ctl.calls).toBe(0);
+    expect(save.reviewAsked).toBe(false);
+  });
+
+  it('once the save is healthy again the same result asks (the ask was deferred, not lost)', async () => {
+    store.setItem(saveMod.SAVE_KEY, JSON.stringify({ version: saveMod.SAVE_VERSION + 1, stars: {} }));
+    let save = saveMod.loadSaveFrom(store);
+    await expect(review.maybeAskForReview(campaign(10, 3), save)).resolves.toBe('skipped');
+    // next launch: a healthy save of this build
+    store.setItem(saveMod.SAVE_KEY, JSON.stringify({ version: saveMod.SAVE_VERSION, stars: {}, reviewAsked: false }));
+    store.writes.length = 0;
+    save = saveMod.loadSaveFrom(store);
+    expect(review.saveCannotPersist()).toBe(false);
+    await expect(review.maybeAskForReview(campaign(10, 3), save)).resolves.toBe('requested');
+    expect(ctl.calls).toBe(1);
+    expect(store.writes).toEqual([saveMod.SAVE_KEY]);
+    expect((JSON.parse(store.dump()[saveMod.SAVE_KEY]!) as SaveData).reviewAsked).toBe(true);
+  });
+
+  it('a write refused after the request is logged; the in-memory flag still stops a second ask this session', async () => {
+    const save = saveMod.defaultSave();
+    // the save was healthy at the gate; storage starts refusing writes (quota) just before the booking
+    const flaky = { ...store, setItem: () => {
+      throw new Error('QuotaExceededError');
+    } };
+    saveMod.setSaveStorageForTests(flaky);
+    await expect(review.maybeAskForReview(campaign(10, 3), save)).resolves.toBe('requested');
+    expect(ctl.calls).toBe(1);
+    expect(save.reviewAsked).toBe(true);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringMatching(/review.*could not be written/i));
+    await expect(review.maybeAskForReview(campaign(11, 3), save)).resolves.toBe('skipped');
+    expect(ctl.calls).toBe(1);
+  });
+
+  it('a healthy write after the request logs nothing', async () => {
+    const save = saveMod.defaultSave();
+    await expect(review.maybeAskForReview(campaign(10, 3), save)).resolves.toBe('requested');
+    expect(console.warn).not.toHaveBeenCalled();
+    expect(store.writes).toEqual([saveMod.SAVE_KEY]);
+  });
+});
+
 describe('save.reviewAsked', () => {
   it('defaults to false, keeps only a strict true, and survives a progress reset', async () => {
     const { saveMod } = await fresh();

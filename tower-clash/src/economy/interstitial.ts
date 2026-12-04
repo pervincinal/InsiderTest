@@ -44,9 +44,17 @@ export function interstitialBlockedBy(session: AdSession, save: SaveData, nowMs:
 /**
  * Show the level-break interstitial when every rule allows it. Resolves true iff an ad was shown;
  * never rejects, never blocks the caller's navigation on failure.
+ *
+ * Clocks (REV-126, the `adsFlow.showRewarded` pattern of REV-25): the gate is checked at `nowMs`;
+ * `session.lastAdAtMs` — the start of the 120 s cooldown — is the time the ad was DISMISSED,
+ * re-sampled from `clock` after the await, so a 30 s video does not start its cooldown 30 s early.
+ * Production callers pass nothing (`Date.now` before and after); tests pass a fixed `nowMs` (booked
+ * as is) or a `clock` they advance inside the fake provider.
  */
-export async function maybeShowInterstitial(session: AdSession, save: SaveData, nowMs = Date.now(), ads: AdsProvider = currentAds()): Promise<boolean> {
-  if (interstitialBlockedBy(session, save, nowMs, ads.isAvailable())) return false;
+export async function maybeShowInterstitial(session: AdSession, save: SaveData, nowMs?: number, ads: AdsProvider = currentAds(), clock?: () => number): Promise<boolean> {
+  const sample: (() => number) | null = clock ?? (nowMs === undefined ? Date.now : null);
+  const startMs = nowMs ?? (sample ?? Date.now)();
+  if (interstitialBlockedBy(session, save, startMs, ads.isAvailable())) return false;
   let shown = false;
   try {
     shown = await ads.showInterstitial();
@@ -56,7 +64,7 @@ export async function maybeShowInterstitial(session: AdSession, save: SaveData, 
   if (shown) {
     session.interstitialsShown += 1;
     session.winsAtLastAd = save.adCounters.levelsCompleted;
-    session.lastAdAtMs = nowMs;
+    session.lastAdAtMs = sample ? Math.max(startMs, sample()) : startMs;
   }
   return shown;
 }

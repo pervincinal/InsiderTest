@@ -68,8 +68,9 @@ let native: AdsProvider | null = null;
 let nativeInit: Promise<void> | null = null;
 
 /**
- * Native-shell provider: loads `providers/admob` on demand inside `init()` and delegates to it.
- * Until the chunk is loaded (or when loading fails) it answers like `noAds`.
+ * Native-shell provider: loads `providers/admob` on demand inside `init()` and delegates to it once
+ * its own `init()` resolved. Until then (and after a failed load / init, until a later `init()`
+ * succeeds) it answers like `noAds`.
  */
 const lazyAdMob: AdsProvider = {
   init(): Promise<void> {
@@ -77,10 +78,12 @@ const lazyAdMob: AdsProvider = {
       nativeInit = (async () => {
         try {
           const { adMobAds } = await import('./providers/admob');
-          native = adMobAds;
           await adMobAds.init();
+          native = adMobAds; // REV-129: delegate only to a provider whose init() went through
         } catch (err) {
-          // Chunk missing / SDK evaluation failed: stay a no-op, the UI hides every ad button.
+          // Chunk missing / SDK evaluation failed: stay a no-op, the UI hides every ad button;
+          // the cached promise is dropped so a later init() (next title screen) retries the load.
+          nativeInit = null;
           console.warn('[ads] AdMob provider failed to load:', err);
         }
       })();

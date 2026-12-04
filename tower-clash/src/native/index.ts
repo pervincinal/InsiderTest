@@ -31,8 +31,9 @@ export function isNative(): boolean {
   const cap = (window as { Capacitor?: CapacitorGlobal }).Capacitor;
   if (!cap) return false;
   // The native bridge always injects `isNativePlatform`; a web-only `@capacitor/core` import
-  // would also define `window.Capacitor` but report false here.
-  return typeof cap.isNativePlatform === 'function' ? cap.isNativePlatform() : true;
+  // would also define `window.Capacitor` but report false here. REV-128: a `Capacitor` object
+  // without the method (a stray global, a partial stub) is NOT a shell — never default to true.
+  return cap.isNativePlatform?.() === true;
 }
 
 /**
