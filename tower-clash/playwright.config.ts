@@ -12,8 +12,9 @@ import { IPHONE_UA } from './e2e/tools/webkit';
  * 2026-11-13, 1243 since — the container image moves) while @playwright/test 1.47.2 expects build 1134,
  * so we find whatever build is there and point straight at its binary (the layout changed too:
  * `chrome-linux/headless_shell` up to 1194, `chrome-headless-shell-linux64/chrome-headless-shell` from 1243).
- * In CI the directory does not exist and `npx playwright install --with-deps chromium` provides the
- * matching browser instead.
+ * In CI the directory does not exist: the chromium shards and the soak run in the
+ * `mcr.microsoft.com/playwright:v1.47.2-jammy` container with the matching browser preinstalled (QA-53),
+ * the `verify` job still uses `npx playwright install --with-deps chromium`.
  */
 function localHeadlessShell(): string | undefined {
   const root = '/opt/pw-browsers';

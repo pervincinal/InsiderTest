@@ -743,8 +743,10 @@ describe('soak project and CI job (AUD-Q12)', () => {
     const RUN = 'PW_PORT=4195 PW_OUTPUT=test-results/soak npx playwright test --project=soak --workers=1';
     expect(at('npm ci')).toBeGreaterThanOrEqual(0);
     expect(at('npm run build')).toBeGreaterThan(at('npm ci'));
-    expect(at('npx playwright install --with-deps chromium')).toBeGreaterThan(at('npm run build'));
-    expect(at(RUN)).toBeGreaterThan(at('npx playwright install --with-deps chromium'));
+    // QA-53: Chromium comes with the job's Playwright container; the job installs no browser
+    expect(sk).toMatch(/\n {4}container:\n {6}image: mcr\.microsoft\.com\/playwright:v[\d.]+-jammy\n/);
+    expect(r.filter((x) => x.includes('playwright install'))).toEqual([]);
+    expect(at(RUN)).toBeGreaterThan(at('npm run build'));
     expect(stepText(sk, 'Browser e2e (soak, levels 1-50 at x10 + MM-4 canvases)')).not.toMatch(/continue-on-error/);
     expect(stepText(sk, 'Upload Playwright report, traces and screenshots')).toMatch(/\n {8}if: failure\(\)\n[\s\S]*name: playwright-report-e2e-soak\n/);
     // the soak project runs in this job only
@@ -1172,6 +1174,91 @@ describe('native store build: no source maps, no debug surface (AUD-Q17, AUD-Q18
 
 // QA-37 (2026-11-08): `npm run lint` covered src/ tests/ scripts/ only, so four dead `type R` aliases in
 // e2e/ specs (leftovers of QA-20's move of tapRect into e2e/helpers/tap.ts) were never seen by CI.
+/*
+ * QA-53 (2026-12-05): CI run 178 (47ccdc6) — shard 1/2 was cancelled at the job's 25-minute timeout inside
+ * `npx playwright install --with-deps chromium`: the apt half crawled on the ubuntu-latest runner (a 7.8 MB
+ * font package in ≈ 6 min, the whole list 24 min) and no test ran. Since then the chromium shards and the
+ * soak job run in the official Playwright image (browser + system packages preinstalled, no install step),
+ * and the jobs that still install a browser bound that step. Guards:
+ * - the image tag is the exact `@playwright/test` version of package.json (and of the lock file): Playwright
+ *   only launches its own browser build, so an image of another version fails every test with "Executable
+ *   doesn't exist" — bump the dependency and the image in one commit;
+ * - a container job never runs `playwright install`, and states `shell: bash` (a container job's default
+ *   shell is `sh`; the bare runner's is bash);
+ * - every `playwright install` left in the workflow sits in a step with its own `timeout-minutes` (≤ 12),
+ *   under the job's budget, so a crawling mirror fails fast in the step that crawled;
+ * - the job names ciStatus.mjs requires are unchanged (QA-26 block above).
+ */
+describe('.github/workflows/tower-clash-ci.yml browser provisioning (QA-53)', () => {
+  const CI = readWorkflow('tower-clash-ci.yml');
+  const PKG = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { devDependencies: Record<string, string> };
+  const LOCK = JSON.parse(readFileSync(new URL('../../package-lock.json', import.meta.url), 'utf8')) as {
+    packages: Record<string, { version?: string }>;
+  };
+  /** Job id → job text, comment lines dropped (the notes quote the commands they explain). */
+  const jobs = new Map(
+    [...CI.slice(CI.indexOf('\njobs:\n')).matchAll(/\n {2}([a-z][\w-]*):\n([\s\S]*?)(?=\n {2}[a-z][\w-]*:\n|$)/g)].map((m): [string, string] => [
+      m[1]!,
+      m[2]!
+        .split('\n')
+        .filter((l) => !/^\s*#/.test(l))
+        .join('\n'),
+    ]),
+  );
+  /** A job's steps: the text from each `      - ` item to the next. */
+  const steps = (job: string): string[] => job.slice(job.indexOf('\n    steps:\n')).split(/\n(?= {6}- )/).slice(1);
+  const image = (job: string): string | undefined => /\n {4}container:\n {6}image: (\S+)\n/.exec(job)?.[1];
+  const VERSION = PKG.devDependencies['@playwright/test'] ?? '';
+
+  it('the Playwright dependency is one exact version, the one the lock file installs', () => {
+    expect(VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(LOCK.packages['node_modules/@playwright/test']?.version).toBe(VERSION);
+    expect(LOCK.packages['node_modules/playwright-core']?.version).toBe(VERSION);
+  });
+
+  it('the chromium shards and the soak job run in the Playwright image of exactly that version; verify and webkit stay on the runner', () => {
+    expect([...jobs.keys()]).toEqual(['verify', 'e2e', 'e2e-webkit', 'e2e-soak']);
+    expect(image(jobs.get('e2e')!)).toBe(`mcr.microsoft.com/playwright:v${VERSION}-jammy`);
+    expect(image(jobs.get('e2e-soak')!)).toBe(`mcr.microsoft.com/playwright:v${VERSION}-jammy`);
+    expect(jobs.get('verify')).not.toMatch(/\n {4}container:/);
+    expect(jobs.get('e2e-webkit')).not.toMatch(/\n {4}container:/);
+    expect(jobs.get('e2e-webkit')).toContain('\n    runs-on: ubuntu-24.04\n');
+    // every Playwright image named anywhere in the file (comments included) carries the pinned version
+    for (const m of CI.matchAll(/mcr\.microsoft\.com\/playwright:(\S+)/g)) expect(m[1]!.replace(/[`,.;)]+$/, '')).toBe(`v${VERSION}-jammy`);
+  });
+
+  it('a container job installs no browser, runs its steps in bash, and keeps Node 22 with the npm cache', () => {
+    for (const id of ['e2e', 'e2e-soak']) {
+      const job = jobs.get(id)!;
+      expect(job, id).not.toContain('playwright install');
+      expect(job, id).toContain('\n    defaults:\n      run:\n        shell: bash\n        working-directory: tower-clash\n');
+      expect(job, id).toContain('      - uses: actions/setup-node@v4\n        with:\n          node-version: 22\n          cache: npm\n');
+      // no step overrides the image's browser directory or HOME, and nothing asks for a non-root user
+      expect(job, id).not.toMatch(/PLAYWRIGHT_BROWSERS_PATH|PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD|\n {6}options:/);
+    }
+  });
+
+  it('every `playwright install` left in the workflow is a step with its own timeout-minutes (≤ 12), under the job timeout', () => {
+    const installs: string[] = [];
+    for (const [id, job] of jobs) {
+      const jobTimeout = Number(/\n {4}timeout-minutes: (\d+)\n/.exec(job)?.[1]);
+      expect(jobTimeout, `${id}: job timeout`).toBeGreaterThan(0);
+      for (const step of steps(job)) {
+        if (!step.includes('playwright install')) continue;
+        installs.push(`${id}: ${/run: (.*)/.exec(step)?.[1]}`);
+        const stepTimeout = Number(/\n {8}timeout-minutes: (\d+)\n/.exec(`${step}\n`)?.[1]);
+        expect(stepTimeout, `${id}: the install step has no timeout-minutes\n${step}`).toBeGreaterThan(0);
+        expect(stepTimeout, id).toBeLessThanOrEqual(12);
+        expect(stepTimeout, id).toBeLessThan(jobTimeout);
+      }
+    }
+    expect(installs).toEqual(['verify: npx playwright install --with-deps chromium', 'e2e-webkit: npx playwright install --with-deps webkit']);
+    // and no `playwright install` hides outside a step the loop above saw (comment lines aside)
+    const code = CI.split('\n').filter((l) => !/^\s*#/.test(l) && l.includes('playwright install'));
+    expect(code).toHaveLength(installs.length);
+  });
+});
+
 describe('lint covers the e2e specs and runs in CI (QA-37)', () => {
   const PKG = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { scripts: Record<string, string> };
   const ESLINT_CONFIG = readFileSync(new URL('../../eslint.config.js', import.meta.url), 'utf8');
