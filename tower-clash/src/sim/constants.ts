@@ -74,3 +74,19 @@ export const C = Object.freeze({
   SNAPSHOT_INTERVAL_MS: 1_000,
   SNAPSHOT_CAPACITY_MS: 20_000,
 });
+
+/**
+ * REV-132: the range `createState` accepts for the player modifiers. Input limits, not rules — kept out of
+ * `C` on purpose, so `rulesId()` (a hash of `C`) and every recorded replay's `rules` field are unchanged.
+ * A multiplier outside MUL_MIN..MUL_MAX or a start-garrison bonus above GARRISON_BONUS_MAX is rejected
+ * like a NaN one: `productionMul = 1e12` from a replay record made the emit loop spawn ~10^11 units in one
+ * tick (a hang). Everything the game produces is far inside: commander upgrades 1.06 / 1.25 / 1.04 and
+ * +2 garrison at most, twists 0.9 / 0.8 / 1.25 and +5, the Reinforcements fallback +15 garrison. At
+ * MUL_MAX an L3 barracks stream emits one unit per tick (three under Overdrive); GARRISON_BONUS_MAX is
+ * the largest capacity MUL_MAX allows (L3 100 x 10), beyond which the bonus is capped away anyway.
+ */
+export const MODIFIER_LIMITS = Object.freeze({
+  MUL_MIN: 0.001,
+  MUL_MAX: 10,
+  GARRISON_BONUS_MAX: 1000,
+});

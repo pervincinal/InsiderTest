@@ -29,11 +29,13 @@ export function applyCommand(state: GameState, cmd: Command): void {
 }
 
 /**
- * Rules v3: start a persistent stream `from → to`. Valid when the owner holds `from`, a lane joins the
- * two towers, the link does not already exist and `from` is under its per-level link limit.
+ * Rules v3: start a persistent stream `from → to`. Valid when the owner holds `from`, `from` holds at
+ * least 1 unit (rule 6: a stream needs soldiers), a lane joins the two towers, the link does not already
+ * exist and `from` is under its per-level link limit.
  * The link is a relay (supply line, GDD §2.0b rule 13) when its target is the owner's, full and
  * relaying onward at this moment; otherwise it is a plain stream (attack or reinforcement).
- * A source holding < 1 unit may be linked; the next tick ends the link with `sourceEmpty`.
+ * A source holding < 1 unit cannot be linked (the command is ignored and the tower is left to grow); a
+ * linked source that later drops below 1 loses its links on the next prune with `sourceEmpty`.
  */
 function link(state: GameState, cmd: Extract<Command, { type: 'link' }>): void {
   const from = state.towers[cmd.from];
@@ -70,7 +72,14 @@ function upgrade(state: GameState, cmd: Extract<Command, { type: 'upgrade' }>): 
   // intentionally a no-op
 }
 
+/**
+ * REV-131: only a side of this match casts a booster — `player`, or an owner listed in `state.enemies`.
+ * Any other owner (an enemy the level does not have, a made-up string from a replay record) is ignored:
+ * `isFrozen` reads "a freeze cast by someone else", so a Freeze from an absent owner froze every side.
+ * An unknown booster kind matches no case and is ignored as well.
+ */
 function booster(state: GameState, cmd: Extract<Command, { type: 'booster' }>): void {
+  if (cmd.owner !== 'player' && !state.enemies.some((e) => e.owner === cmd.owner)) return;
   switch (cmd.booster) {
     case 'overdrive':
       state.boosters.push({ type: 'overdrive', owner: cmd.owner, untilMs: state.time + C.OVERDRIVE_MS });

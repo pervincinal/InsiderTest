@@ -1,0 +1,199 @@
+REV-133 (REV-0s, 2026-12-05) — a frozen owner relays nothing. HELD: not in the tree (REV-28 protocol, no sim
+behaviour change before the human playtest). Applies on the tree that has REV-131/132/134/135/136/137
+(git apply docs/reviews/patches/2026-12-05-rev0s-REV-133.patch, from the repository root).
+Measured in isolation (docs/reviews/2026-12-05-rev0s-sim-measurement.md §3.3): plain 300-run dump 0 hash
+diffs; player-Freeze probe (2 Freezes, and 17 Freezes) 0 hash diffs; enemy-Freeze probe (2 Freezes) 1 hash
+diff (level 47 seed 1 reference: same outcome and time 70.3 s, clash deaths 90 -> 92); all five gate tables
+identical. Rewrites the set-up of four existing tests in tests/sim/relay.test.ts that used a Freeze to
+isolate the relay (they fail with the src change alone).
+
+diff --git a/tower-clash/src/sim/step.ts b/tower-clash/src/sim/step.ts
+index 0a70799..988992f 100644
+--- a/tower-clash/src/sim/step.ts
++++ b/tower-clash/src/sim/step.ts
+@@ -480,7 +480,8 @@ export function laneStalemate(state: Pick<GameState, 'units'>, link: Pick<Link,
+  * that filled earlier in this arrivals pass, before the prune ends its link with `targetFull`) and takes
+  * the next one that does; the cursor moves past the link used.
+  * Returns false (nothing done, cursor untouched) when the tower has no such link or none of them takes
+- * the unit — it is then absorbed at the cap.
++ * the unit — it is then absorbed at the cap. Not called while the owner is frozen (REV-133: Freeze
++ * pauses the relay like every other stream).
+  */
+ function relay(state: GameState, tower: Tower, unit: Unit): boolean {
+   const links = relayLinks(state, tower.id, unit.owner);
+@@ -500,7 +501,9 @@ function relay(state: GameState, tower: Tower, unit: Unit): boolean {
+ function arrive(state: GameState, tower: Tower, unit: Unit): void {
+   state.events.push({ type: 'landed', towerId: tower.id, owner: unit.owner, weight: unit.weight, hostile: tower.owner !== unit.owner });
+   if (tower.owner === unit.owner) {
+-    if (isFullFor(state, tower, unit.owner) && relay(state, tower, unit)) return;
++    // REV-133: a frozen owner "neither generates nor streams" — its full tower passes nothing on
++    // either; the arrival is absorbed at the cap (lost), exactly as at a full tower without a link.
++    if (isFullFor(state, tower, unit.owner) && !isFrozen(state, unit.owner) && relay(state, tower, unit)) return;
+     tower.units = Math.min(capacityOf(tower, state), tower.units + unit.weight);
+     tryAutoUpgrade(state, tower); // reinforcements count toward the auto-upgrade too
+     return;
+diff --git a/tower-clash/tests/sim/relay.test.ts b/tower-clash/tests/sim/relay.test.ts
+index bc1b33b..365adb1 100644
+--- a/tower-clash/tests/sim/relay.test.ts
++++ b/tower-clash/tests/sim/relay.test.ts
+@@ -56,7 +56,6 @@ describe('RELAY-1: a full own tower with outgoing links relays arrivals', () =>
+     const state = relayMap({ level: 2, units: 50 }); // L2: capacity 50, two links
+     link(state, 'm', 'a');
+     link(state, 'm', 'b');
+-    freezePlayer(state); // isolate the relay from m's own streams
+     for (let i = 0; i < 5; i++) spawn(state, { owner: 'player', from: 's', to: 'm', progress: 0.999 });
+     step(state);
+     const m = state.towers['m']!;
+@@ -67,8 +66,9 @@ describe('RELAY-1: a full own tower with outgoing links relays arrivals', () =>
+     expect(out.map((u) => u.to)).toEqual(['a', 'b', 'a', 'b', 'a']);
+     for (const u of out) expect(u).toMatchObject({ owner: 'player', kind: 'infantry', weight: 1, progress: 0, speed: C.UNIT_SPEED });
+     expect(onLane(state, 's', 'm')).toEqual([]);
+-    expect(state.links.every((l) => l.emitAccMs === 0)).toBe(true); // frozen: m's own timers untouched
+-    // they walk on and land: 3 on a, 2 on b
++    expect(state.links.every((l) => l.emitAccMs === C.TICK_MS)).toBe(true); // m's own timers: the tick only, a relay does not touch them
++    // they walk on and land: 3 on a, 2 on b (REV-133: frozen only now — a frozen tower relays nothing — to keep m's own streams out of the count)
++    freezePlayer(state);
+     run(state, 80);
+     expect(state.towers['a']!.units).toBe(197);
+     expect(state.towers['b']!.units).toBe(198);
+@@ -170,7 +170,6 @@ describe('RELAY-1: a full own tower with outgoing links relays arrivals', () =>
+       1,
+     );
+     applyCommand(state, { type: 'link', owner: 'enemy1', from: 'y', to: 'p' });
+-    state.boosters.push({ type: 'freeze', owner: 'player', untilMs: 1e9 });
+     spawn(state, { owner: 'enemy1', from: 'x', to: 'y', progress: 0.999 });
+     step(state);
+     expect(state.towers['y']!.units).toBe(25);
+@@ -180,7 +179,6 @@ describe('RELAY-1: a full own tower with outgoing links relays arrivals', () =>
+   it('keeps kind and weight (a tank, a clash-worn tank) and uses the owner speed modifier', () => {
+     const state = relayMap({}, {}, { ...DEFAULT_MODIFIERS, unitSpeedMul: 1.2 });
+     link(state, 'm', 'a');
+-    freezePlayer(state);
+     spawn(state, { owner: 'player', from: 's', to: 'm', progress: 0.999, kind: 'tank', weight: C.TANK_WEIGHT });
+     spawn(state, { owner: 'player', from: 's', to: 'm', progress: 0.999, kind: 'tank', weight: 3 });
+     spawn(state, { owner: 'player', from: 's', to: 'm', progress: 0.999 });
+@@ -191,6 +189,7 @@ describe('RELAY-1: a full own tower with outgoing links relays arrivals', () =>
+       { kind: 'tank', weight: 3, speed: C.UNIT_SPEED * C.TANK_SPEED_MUL * 1.2, progress: 0 },
+       { kind: 'infantry', weight: 1, speed: C.UNIT_SPEED * 1.2, progress: 0 },
+     ]);
++    freezePlayer(state); // REV-133: after the relay (a frozen tower relays nothing); keeps m's own stream out of the count
+     run(state, 80); // 339 px at 100.8 px/s (tanks) = 3.4 s
+     expect(state.towers['a']!.units).toBe(200 - 9);
+   });
+@@ -312,7 +311,6 @@ describe('RELAY-1: a full own tower with outgoing links relays arrivals', () =>
+     const state = relayMap({ level: 2, units: 50 });
+     link(state, 'm', 'a');
+     link(state, 'm', 'b');
+-    freezePlayer(state);
+     spawn(state, { owner: 'player', from: 's', to: 'm', progress: 0.999 });
+     step(state);
+     expect(state.towers['m']!.relayCursor).toBe(1);
+diff --git a/tower-clash/tests/sim/rev133.test.ts b/tower-clash/tests/sim/rev133.test.ts
+new file mode 100644
+index 0000000..68d28b2
+--- /dev/null
++++ b/tower-clash/tests/sim/rev133.test.ts
+@@ -0,0 +1,103 @@
++import { describe, expect, it } from 'vitest';
++import { makeLevel, wall } from '../helpers';
++import type { GameState } from '../../src/sim/types';
++import { C } from '../../src/sim/constants';
++import { createState } from '../../src/sim/create';
++import { applyCommand } from '../../src/sim/commands';
++import { isFrozen, step } from '../../src/sim/step';
++import { run, spawn } from './util';
++
++/*
++ * REV-133: `isFrozen` = "owner neither generates nor streams". A relay (GDD §2.0b rule 13) is a stream:
++ * a frozen owner's full tower passes nothing onward — the arrival is absorbed at the cap, as at a full
++ * tower without a link — and relays again from the first tick after the Freeze.
++ *
++ * Map: enemy source `x` (360,1100) → enemy relay `y` (360,860, full L1 = 25) → player `p` (120,620).
++ */
++function enemyRelay(): GameState {
++  const state = createState(
++    makeLevel({
++      towers: [
++        { id: 'x', x: 360, y: 1100, owner: 'enemy1', units: 10 },
++        { id: 'y', x: 360, y: 860, owner: 'enemy1', units: 25 },
++        { id: 'p', x: 120, y: 620, owner: 'player', units: 20 },
++      ],
++    }),
++    1,
++  );
++  applyCommand(state, { type: 'link', owner: 'enemy1', from: 'y', to: 'p' });
++  return state;
++}
++const walking = (state: GameState) => state.units.map((u) => `${u.owner}:${u.from}>${u.to}`);
++
++describe('REV-133: a frozen owner relays nothing', () => {
++  it("the player's Freeze stops the enemy's relay: arrivals on its full tower are absorbed at the cap", () => {
++    const state = enemyRelay();
++    applyCommand(state, { type: 'booster', owner: 'player', booster: 'freeze' });
++    expect(isFrozen(state, 'enemy1')).toBe(true);
++    for (let i = 0; i < 3; i++) spawn(state, { owner: 'enemy1', from: 'x', to: 'y', progress: 0.999 });
++    step(state);
++    const y = state.towers['y']!;
++    expect(state.events.filter((e) => e.type === 'landed' && e.towerId === 'y')).toHaveLength(3);
++    expect(walking(state)).toEqual([]); // before the fix: three fresh enemy units on y → p
++    expect(y).toMatchObject({ units: 25, level: 1, relayCursor: 0 });
++    // nothing reaches the player for the whole Freeze (the y → p link emits nothing either)
++    run(state, C.FREEZE_MS / C.TICK_MS - 1);
++    expect(isFrozen(state, 'enemy1')).toBe(true);
++    expect(walking(state)).toEqual([]);
++    expect(state.towers['p']!.underFireUntilMs).toBe(0);
++    expect(state.links.map((l) => `${l.from}>${l.to}:${l.emitAccMs}`)).toEqual(['y>p:0']);
++  });
++
++  it('the relay resumes on the first tick after the Freeze', () => {
++    const state = enemyRelay();
++    applyCommand(state, { type: 'booster', owner: 'player', booster: 'freeze' });
++    run(state, C.FREEZE_MS / C.TICK_MS); // boosters live through `untilMs` inclusive: still frozen at 5000
++    expect(isFrozen(state, 'enemy1')).toBe(true);
++    spawn(state, { owner: 'enemy1', from: 'x', to: 'y', progress: 0.999 });
++    step(state);
++    expect(isFrozen(state, 'enemy1')).toBe(false);
++    expect(walking(state)).toEqual(['enemy1:y>p']);
++    expect(state.towers['y']).toMatchObject({ units: 25, relayCursor: 0 });
++  });
++
++  it("the caster's own relay is not paused, and a frozen player's relay is (the rule is owner-symmetric)", () => {
++    const map = (): GameState => {
++      const state = createState(
++        makeLevel({
++          towers: [
++            { id: 's', x: 360, y: 1100, owner: 'player', units: 10 },
++            { id: 'm', x: 360, y: 860, owner: 'player', units: 25 },
++            { id: 'a', x: 120, y: 620, owner: 'neutral', units: 200 },
++            { id: 'e', x: 100, y: 100, owner: 'enemy1', units: 10 },
++          ],
++          obstacles: [wall(0, 400, 720, 400)],
++        }),
++        1,
++      );
++      applyCommand(state, { type: 'link', owner: 'player', from: 'm', to: 'a' });
++      spawn(state, { owner: 'player', from: 's', to: 'm', progress: 0.999 });
++      return state;
++    };
++    const caster = map();
++    applyCommand(caster, { type: 'booster', owner: 'player', booster: 'freeze' });
++    step(caster);
++    expect(walking(caster)).toEqual(['player:m>a']);
++
++    const frozen = map();
++    applyCommand(frozen, { type: 'booster', owner: 'enemy1', booster: 'freeze' });
++    step(frozen);
++    expect(walking(frozen)).toEqual([]);
++    expect(frozen.towers['m']!.units).toBe(25);
++  });
++
++  it('a frozen tower below capacity still takes the reinforcement (Freeze never blocked landings)', () => {
++    const state = enemyRelay();
++    state.towers['y']!.units = 23;
++    applyCommand(state, { type: 'booster', owner: 'player', booster: 'freeze' });
++    for (let i = 0; i < 3; i++) spawn(state, { owner: 'enemy1', from: 'x', to: 'y', progress: 0.999 });
++    step(state);
++    expect(state.towers['y']!.units).toBe(25); // +2, the third is absorbed at the cap
++    expect(walking(state)).toEqual([]);
++  });
++});

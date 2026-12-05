@@ -1,6 +1,6 @@
 export type * from './types';
 export { DEFAULT_MODIFIERS } from './types';
-export { C } from './constants';
+export { C, MODIFIER_LIMITS } from './constants';
 export { Rng, nextRandom } from './rng';
 export { createState, roadIdFor } from './create';
 export {

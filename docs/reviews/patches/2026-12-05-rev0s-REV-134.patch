@@ -1,0 +1,144 @@
+diff --git a/tower-clash/src/sim/step.ts b/tower-clash/src/sim/step.ts
+index 78ef041..0a70799 100644
+--- a/tower-clash/src/sim/step.ts
++++ b/tower-clash/src/sim/step.ts
+@@ -476,13 +476,22 @@ export function laneStalemate(state: Pick<GameState, 'units'>, link: Pick<Link,
+  * reinforce link that just ended with `targetFull` are passed on rather than capped away) — is not absorbed — it leaves again at once on the next of those links
+  * (round-robin over `relayLinks`, cursor `tower.relayCursor`) as a fresh unit at the tower, same kind
+  * and weight, normal speed. The garrison, `genAccMs` and every link's `emitAccMs` are untouched.
+- * Returns false (nothing done) when the tower has no such link.
++ * REV-134: the round-robin skips a link whose target would not take the unit (`takesUnit`: an own tower
++ * that filled earlier in this arrivals pass, before the prune ends its link with `targetFull`) and takes
++ * the next one that does; the cursor moves past the link used.
++ * Returns false (nothing done, cursor untouched) when the tower has no such link or none of them takes
++ * the unit — it is then absorbed at the cap.
+  */
+ function relay(state: GameState, tower: Tower, unit: Unit): boolean {
+   const links = relayLinks(state, tower.id, unit.owner);
+-  if (links.length === 0) return false;
+-  const link = links[tower.relayCursor % links.length]!;
+-  tower.relayCursor = (tower.relayCursor + 1) % links.length;
++  let link: Link | undefined;
++  for (let i = 0; i < links.length && !link; i++) {
++    const at = (tower.relayCursor + i) % links.length;
++    if (!takesUnit(state, unit.owner, links[at]!.to, new Set([tower.id]))) continue;
++    link = links[at];
++    tower.relayCursor = (at + 1) % links.length;
++  }
++  if (!link) return false;
+   const relayed = spawnUnit(state, unit.owner, unit.kind, tower.id, link.to, link.roadId);
+   relayed.weight = unit.weight; // a tank worn down by a clash stays worn down
+   return true;
+diff --git a/tower-clash/tests/sim/rev134.test.ts b/tower-clash/tests/sim/rev134.test.ts
+new file mode 100644
+index 0000000..7088688
+--- /dev/null
++++ b/tower-clash/tests/sim/rev134.test.ts
+@@ -0,0 +1,107 @@
++import { describe, expect, it } from 'vitest';
++import { makeLevel, wall } from '../helpers';
++import type { GameState, TowerDef } from '../../src/sim/types';
++import { createState } from '../../src/sim/create';
++import { applyCommand } from '../../src/sim/commands';
++import { step } from '../../src/sim/step';
++import { run, spawn } from './util';
++
++/*
++ * REV-134: the relay's round-robin (GDD §2.0b rule 13) takes the next link whose target takes the unit.
++ * A plain link into an own tower lives until the prune after the arrivals pass, so when that tower
++ * fills *during* the pass, the units relayed later in the same pass were sent down a lane to a tower
++ * that could only cap them away.
++ *
++ * Map (tests/sim/relay.test.ts): source `s` (360,1100) → relay `m` (360,860, L2 full = 50) with lanes
++ * to the own `a` (120,620, L3 one short of its cap) and the neutral `b` (600,620).
++ */
++function map(m: Partial<TowerDef> = {}): GameState {
++  return createState(
++    makeLevel({
++      towers: [
++        { id: 's', x: 360, y: 1100, owner: 'player', units: 10 },
++        { id: 'm', x: 360, y: 860, owner: 'player', units: 50, level: 2, ...m },
++        { id: 'a', x: 120, y: 620, owner: 'player', units: 99, level: 3 },
++        { id: 'b', x: 600, y: 620, owner: 'neutral', units: 200 },
++        { id: 'e', x: 100, y: 100, owner: 'enemy1', units: 10 },
++      ],
++      obstacles: [wall(0, 400, 720, 400)],
++    }),
++    1,
++  );
++}
++const link = (state: GameState, from: string, to: string): void => applyCommand(state, { type: 'link', owner: 'player', from, to });
++const leaving = (state: GameState, from: string) => state.units.filter((u) => u.from === from).map((u) => u.to);
++
++describe('REV-134: the relay skips a link whose target no longer takes the unit', () => {
++  it('a target filled earlier in the same arrivals pass is skipped: every later relay goes to the link that takes it', () => {
++    const state = map();
++    link(state, 'm', 'a');
++    link(state, 'm', 'b');
++    spawn(state, { owner: 'player', from: 'm', to: 'a', progress: 0.999 }); // lands first: a 99 → 100, full
++    for (let i = 0; i < 3; i++) spawn(state, { owner: 'player', from: 's', to: 'm', progress: 0.999 });
++    step(state);
++    expect(state.towers['a']!.units).toBe(100);
++    expect(leaving(state, 'm')).toEqual(['b', 'b', 'b']); // before the fix: a, b, a — two units walking to a full tower
++    expect(state.towers['m']).toMatchObject({ units: 50, relayCursor: 0 }); // past b (index 1), wrapped
++    // the same tick's prune ends the reinforce link; nothing was lost on it
++    expect(state.links.map((l) => `${l.from}>${l.to}`)).toEqual(['m>b']);
++    expect(state.events.filter((e) => e.type === 'unlinked')).toEqual([{ type: 'unlinked', owner: 'player', from: 'm', to: 'a', reason: 'targetFull' }]);
++    state.boosters.push({ type: 'freeze', owner: 'enemy1', untilMs: 1e9 }); // m's own stream out of the count
++    run(state, 80);
++    expect(state.towers['b']!.units).toBe(197); // all three landed (before the fix: 199, two capped away at a)
++    expect(state.towers['a']!.units).toBe(100);
++  });
++
++  it('with no link that takes the unit it is absorbed at the cap: no unit on the lane, cursor untouched', () => {
++    const state = map();
++    link(state, 'm', 'a');
++    spawn(state, { owner: 'player', from: 'm', to: 'a', progress: 0.999 });
++    for (let i = 0; i < 2; i++) spawn(state, { owner: 'player', from: 's', to: 'm', progress: 0.999 });
++    step(state);
++    expect(state.units).toEqual([]); // before the fix: two units on m → a
++    expect(state.towers['m']).toMatchObject({ units: 50, relayCursor: 0 });
++    expect(state.towers['a']!.units).toBe(100);
++    expect(state.events.filter((e) => e.type === 'landed' && e.towerId === 'm')).toHaveLength(2);
++    expect(state.links).toEqual([]);
++  });
++
++  it('the cursor resumes after the link used: a, [b full → skipped] c, a, c', () => {
++    const state = createState(
++      makeLevel({
++        towers: [
++          { id: 's', x: 360, y: 1100, owner: 'player', units: 10 },
++          { id: 'm', x: 360, y: 860, owner: 'player', units: 100, level: 3 },
++          { id: 'a', x: 120, y: 620, owner: 'neutral', units: 200 },
++          { id: 'b', x: 360, y: 560, owner: 'player', units: 99, level: 3 },
++          { id: 'c', x: 600, y: 620, owner: 'neutral', units: 200 },
++          { id: 'e', x: 100, y: 100, owner: 'enemy1', units: 10 },
++        ],
++        obstacles: [wall(0, 400, 720, 400)],
++      }),
++      1,
++    );
++    link(state, 'm', 'a');
++    link(state, 'm', 'b');
++    link(state, 'm', 'c');
++    spawn(state, { owner: 'player', from: 's', to: 'm', progress: 0.999 }); // relayed to a while b still takes
++    spawn(state, { owner: 'player', from: 'm', to: 'b', progress: 0.999 }); // fills b
++    for (let i = 0; i < 3; i++) spawn(state, { owner: 'player', from: 's', to: 'm', progress: 0.999 });
++    step(state);
++    expect(leaving(state, 'm')).toEqual(['a', 'c', 'a', 'c']); // before the fix: a, b, c, a
++    expect(state.towers['m']!.relayCursor).toBe(0);
++  });
++
++  it('a full target that relays onward still takes the unit (supply line), and unchanged round-robin when every target takes', () => {
++    const state = map({ level: 3, units: 100 });
++    state.towers['a']!.units = 100;
++    link(state, 'a', 'b'); // a full and streaming onward
++    link(state, 'm', 'a'); // supply line
++    link(state, 'm', 'b');
++    expect(state.links.map((l) => `${l.from}>${l.to}:${l.relay}`)).toEqual(['a>b:false', 'm>a:true', 'm>b:false']);
++    for (let i = 0; i < 4; i++) spawn(state, { owner: 'player', from: 's', to: 'm', progress: 0.999 });
++    step(state);
++    expect(leaving(state, 'm')).toEqual(['a', 'b', 'a', 'b']);
++    expect(state.towers['m']!.relayCursor).toBe(0);
++  });
++});

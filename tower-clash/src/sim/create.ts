@@ -1,6 +1,6 @@
 import type { GameState, LevelDef, Mine, Obstacle, ObstacleKind, Owner, PlayerModifiers, Tower, TowerKind } from './types';
 import { DEFAULT_MODIFIERS } from './types';
-import { C } from './constants';
+import { C, MODIFIER_LIMITS } from './constants';
 import { capacityOf } from './step';
 import { buildLanes, obstacleFromDef, roadIdFor } from './geometry';
 
@@ -18,7 +18,10 @@ function fail(level: LevelDef, msg: string): never {
   throw new Error(`Invalid level ${level.id} (${level.name}): ${msg}`);
 }
 
-/** Copy and validate player modifiers; throws on NaN / non-positive multipliers / negative bonus. */
+/**
+ * Copy and validate player modifiers; throws on a NaN / non-positive multiplier or a negative / fractional
+ * bonus, and (REV-132) on any value outside `MODIFIER_LIMITS` — a replay record is untrusted input.
+ */
 function normaliseModifiers(m: Readonly<PlayerModifiers>): PlayerModifiers {
   const out: PlayerModifiers = {
     productionMul: m.productionMul,
@@ -27,10 +30,12 @@ function normaliseModifiers(m: Readonly<PlayerModifiers>): PlayerModifiers {
     unitSpeedMul: m.unitSpeedMul,
   };
   for (const key of ['productionMul', 'capacityMul', 'unitSpeedMul'] as const) {
-    if (!isFiniteNumber(out[key]) || out[key] <= 0) throw new Error(`Invalid modifiers: ${key} must be > 0`);
+    if (!isFiniteNumber(out[key]) || out[key] < MODIFIER_LIMITS.MUL_MIN || out[key] > MODIFIER_LIMITS.MUL_MAX) {
+      throw new Error(`Invalid modifiers: ${key} must be within ${MODIFIER_LIMITS.MUL_MIN}..${MODIFIER_LIMITS.MUL_MAX}`);
+    }
   }
-  if (!Number.isInteger(out.startGarrisonBonus) || out.startGarrisonBonus < 0) {
-    throw new Error('Invalid modifiers: startGarrisonBonus must be a non-negative integer');
+  if (!Number.isInteger(out.startGarrisonBonus) || out.startGarrisonBonus < 0 || out.startGarrisonBonus > MODIFIER_LIMITS.GARRISON_BONUS_MAX) {
+    throw new Error(`Invalid modifiers: startGarrisonBonus must be an integer within 0..${MODIFIER_LIMITS.GARRISON_BONUS_MAX}`);
   }
   return out;
 }
@@ -42,7 +47,7 @@ function normaliseModifiers(m: Readonly<PlayerModifiers>): PlayerModifiers {
  * `modifiers` are the player's permanent bonuses (Commander upgrades); they are copied into the
  * state so a replay reproduces the match, and every `player` tower starts with `startGarrisonBonus`
  * extra units, capped at `capacityOf` (AUD-B1: the base ladder below the kind's top level, the player's
- * modified capacity only at it).
+ * modified capacity only at it); the bonus never lowers a garrison (REV-135).
  */
 export function createState(level: LevelDef, seed: number, modifiers: Readonly<PlayerModifiers> = DEFAULT_MODIFIERS): GameState {
   const mods = normaliseModifiers(modifiers);
@@ -89,7 +94,10 @@ export function createState(level: LevelDef, seed: number, modifiers: Readonly<P
       relayCursor: 0,
     };
     if (tower.owner === 'player' && mods.startGarrisonBonus > 0) {
-      tower.units = Math.min(capacityOf(tower, { modifiers: mods }), tower.units + mods.startGarrisonBonus);
+      // REV-135: the bonus only adds. A tower authored above its capacity keeps its garrison here and
+      // meets the first tick's rule (clamp at the top level, upgrade below it) exactly as without a bonus;
+      // `Math.min(cap, units + bonus)` alone lowered it to the cap before the match began.
+      tower.units = Math.max(tower.units, Math.min(capacityOf(tower, { modifiers: mods }), tower.units + mods.startGarrisonBonus));
     }
     towers[def.id] = tower;
     list.push(tower);

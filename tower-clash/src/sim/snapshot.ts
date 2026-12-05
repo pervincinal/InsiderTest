@@ -37,14 +37,24 @@ function hasStaticObstacles(value: unknown): value is { obstacles: unknown[] } {
   return value !== null && typeof value === 'object' && Array.isArray((value as { obstacles?: unknown }).obstacles);
 }
 
+/** The `state` member of a ring record (`{ time, state, … }`, the play screen's snapshot), if it has one. */
+function nested(value: unknown): unknown {
+  return value !== null && typeof value === 'object' ? (value as { state?: unknown }).state : undefined;
+}
+
 /**
  * Deep, cheap copy of a sim state (or any plain-data record with a `time`). Mutable data never shares
  * references with the source; the static `obstacles` of a `GameState` are shared by reference (they
- * never change during a match, so copying them every second would be waste).
+ * never change during a match, so keeping a copy per snapshot would be waste) — of the state itself and
+ * (REV-137) of the state a ring record carries as its `state` member, which is how the game loop
+ * snapshots (`{ time, state, rng, match }`).
  */
 export function cloneState<T = GameState>(state: T): T {
   const copy = typeof structuredClone === 'function' ? structuredClone(state) : deepCopy(state);
   if (hasStaticObstacles(state) && hasStaticObstacles(copy)) copy.obstacles = state.obstacles;
+  const inner = nested(state);
+  const innerCopy = nested(copy);
+  if (hasStaticObstacles(inner) && hasStaticObstacles(innerCopy)) innerCopy.obstacles = inner.obstacles;
   return copy;
 }
 

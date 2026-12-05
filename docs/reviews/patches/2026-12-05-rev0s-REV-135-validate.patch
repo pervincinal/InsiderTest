@@ -1,0 +1,71 @@
+REV-135, validation variant (REV-0s, 2026-12-05) — createState throws for a tower authored above its
+capacity. HELD: not in the tree — outcome-neutral on the shipped levels (0 of 460 towers at or above
+capacity; 300-run dump 0 hash diffs, all five gate tables identical) but it breaks 53 tests whose fixtures
+author towers above capacity on purpose (47 existing in 18 files — 19 in tests/sim, 6 tests/ai, 3
+tests/render, 19 tests/ui — plus 6 of today's REV-134 / REV-135 tests). The tree carries the narrow fix
+instead (the start-garrison bonus never lowers a garrison). See
+docs/reviews/2026-12-05-rev0s-sim-measurement.md §3.5. Applies on the tree with REV-131/132/134/135/136/137.
+
+diff --git a/tower-clash/src/sim/create.ts b/tower-clash/src/sim/create.ts
+index eacf0a1..ad09891 100644
+--- a/tower-clash/src/sim/create.ts
++++ b/tower-clash/src/sim/create.ts
+@@ -97,6 +97,10 @@ export function createState(level: LevelDef, seed: number, modifiers: Readonly<P
+       underFireUntilMs: 0,
+       relayCursor: 0,
+     };
++    // REV-135 (validation): a garrison above the tower's capacity is a malformed level (the first tick
++    // would clamp or upgrade it away). The limit is the tower's own ladder, or the player's modified
++    // holding cap when that is higher (capacityMul > 1 at the top level).
++    if (units > Math.max(capacityOf(tower), capacityOf(tower, { modifiers: mods }))) fail(level, `tower "${def.id}" has ${units} units, above its capacity ${capacityOf(tower)}`);
+     if (tower.owner === 'player' && mods.startGarrisonBonus > 0) {
+       // REV-135: the bonus only adds. A tower authored above its capacity keeps its garrison here and
+       // meets the first tick's rule (clamp at the top level, upgrade below it) exactly as without a bonus;
+diff --git a/tower-clash/tests/sim/rev135validate.test.ts b/tower-clash/tests/sim/rev135validate.test.ts
+new file mode 100644
+index 0000000..f0eda78
+--- /dev/null
++++ b/tower-clash/tests/sim/rev135validate.test.ts
+@@ -0,0 +1,42 @@
++import { describe, expect, it } from 'vitest';
++import { makeLevel } from '../helpers';
++import type { LevelDef, TowerDef } from '../../src/sim/types';
++import { DEFAULT_MODIFIERS } from '../../src/sim/types';
++import { createState } from '../../src/sim/create';
++import { loadAllLevels } from '../../src/levels/index';
++import { TWISTS } from '../../src/daily/challenge';
++
++function withTower(t: Partial<TowerDef>): LevelDef {
++  return makeLevel({
++    towers: [
++      { id: 'p', x: 360, y: 1000, owner: 'player', units: 10 },
++      { id: 'e', x: 360, y: 400, owner: 'enemy1', units: 10 },
++      { id: 't', x: 100, y: 700, owner: 'neutral', units: 5, ...t },
++    ],
++  });
++}
++
++describe('REV-135 (validation variant): createState rejects a tower authored above its capacity', () => {
++  it('throws for any owner and kind, naming the tower and the capacity', () => {
++    expect(() => createState(withTower({ owner: 'player', units: 26 }), 1)).toThrow(/tower "t" has 26 units, above its capacity 25/);
++    expect(() => createState(withTower({ owner: 'enemy1', units: 51, level: 2 }), 1)).toThrow(/above its capacity 50/);
++    expect(() => createState(withTower({ owner: 'neutral', units: 101, level: 3 }), 1)).toThrow(/above its capacity 100/);
++    expect(() => createState(withTower({ owner: 'enemy1', units: 76, level: 2, kind: 'fortress' }), 1)).toThrow(/above its capacity 75/);
++  });
++
++  it('a tower at its capacity is accepted; the player limit is the modified holding cap when that is higher', () => {
++    expect(createState(withTower({ owner: 'player', units: 25 }), 1).towers['t']!.units).toBe(25);
++    expect(createState(withTower({ owner: 'neutral', units: 100, level: 3 }), 1).towers['t']!.units).toBe(100);
++    const wide = { ...DEFAULT_MODIFIERS, capacityMul: 1.25 };
++    expect(createState(withTower({ owner: 'player', units: 125, level: 3 }), 1, wide).towers['t']!.units).toBe(125);
++    expect(() => createState(withTower({ owner: 'player', units: 126, level: 3 }), 1, wide)).toThrow(/above its capacity/);
++    expect(() => createState(withTower({ owner: 'enemy1', units: 125, level: 3 }), 1, wide)).toThrow(/above its capacity/);
++    // a lower modified cap (thin walls, x0.8) never makes a valid level invalid
++    const thin = { ...DEFAULT_MODIFIERS, capacityMul: 0.8 };
++    expect(createState(withTower({ owner: 'player', units: 100, level: 3 }), 1, thin).towers['t']!.units).toBe(100);
++  });
++
++  it('every shipped level loads under every twist', async () => {
++    for (const level of await loadAllLevels()) for (const twist of TWISTS) expect(() => createState(level, 1, twist.modifiers)).not.toThrow();
++  });
++});
