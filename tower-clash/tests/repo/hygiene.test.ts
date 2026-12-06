@@ -1188,6 +1188,12 @@ describe('native store build: no source maps, no debug surface (AUD-Q17, AUD-Q18
  * - every `playwright install` left in the workflow sits in a step with its own `timeout-minutes` (≤ 12),
  *   under the job's budget, so a crawling mirror fails fast in the step that crawled;
  * - the job names ciStatus.mjs requires are unchanged (QA-26 block above).
+ * QA-53-1 (2026-12-06): after two green container runs (179, 180) `verify` moved into the same image and lost
+ * its `playwright install --with-deps chromium` step; `e2e-webkit` is the only job left on a bare runner and
+ * the only browser install. `verify` runs as root on a workspace owned by the runner's user, where git refuses
+ * to work ("dubious ownership"): its first step after checkout registers the workspace as a safe directory,
+ * before anything that can spawn git (`npm run check`: scripts/ciStatus.mjs and scripts/perfBaseline.mjs under
+ * test). `shell: bash` adds `pipefail` to this job's steps, so they stay free of pipes that rely on its absence.
  */
 describe('.github/workflows/tower-clash-ci.yml browser provisioning (QA-53)', () => {
   const CI = readWorkflow('tower-clash-ci.yml');
@@ -1209,6 +1215,8 @@ describe('.github/workflows/tower-clash-ci.yml browser provisioning (QA-53)', ()
   const steps = (job: string): string[] => job.slice(job.indexOf('\n    steps:\n')).split(/\n(?= {6}- )/).slice(1);
   const image = (job: string): string | undefined => /\n {4}container:\n {6}image: (\S+)\n/.exec(job)?.[1];
   const VERSION = PKG.devDependencies['@playwright/test'] ?? '';
+  /** The jobs that run inside the Playwright image (QA-53: e2e, e2e-soak; QA-53-1: verify), in file order. */
+  const CONTAINER_JOBS = ['verify', 'e2e', 'e2e-soak'];
 
   it('the Playwright dependency is one exact version, the one the lock file installs', () => {
     expect(VERSION).toMatch(/^\d+\.\d+\.\d+$/);
@@ -1216,11 +1224,11 @@ describe('.github/workflows/tower-clash-ci.yml browser provisioning (QA-53)', ()
     expect(LOCK.packages['node_modules/playwright-core']?.version).toBe(VERSION);
   });
 
-  it('the chromium shards and the soak job run in the Playwright image of exactly that version; verify and webkit stay on the runner', () => {
+  it('verify, the chromium shards and the soak job run in the Playwright image of exactly that version; webkit stays on the runner', () => {
     expect([...jobs.keys()]).toEqual(['verify', 'e2e', 'e2e-webkit', 'e2e-soak']);
-    expect(image(jobs.get('e2e')!)).toBe(`mcr.microsoft.com/playwright:v${VERSION}-jammy`);
-    expect(image(jobs.get('e2e-soak')!)).toBe(`mcr.microsoft.com/playwright:v${VERSION}-jammy`);
-    expect(jobs.get('verify')).not.toMatch(/\n {4}container:/);
+    for (const id of CONTAINER_JOBS) expect(image(jobs.get(id)!), id).toBe(`mcr.microsoft.com/playwright:v${VERSION}-jammy`);
+    expect([...jobs.keys()].filter((id) => /\n {4}container:/.test(jobs.get(id)!))).toEqual(CONTAINER_JOBS);
+    for (const id of jobs.keys()) expect(jobs.get(id), id).toMatch(id === 'e2e-webkit' ? /\n {4}runs-on: ubuntu-24\.04\n/ : /\n {4}runs-on: ubuntu-latest\n/);
     expect(jobs.get('e2e-webkit')).not.toMatch(/\n {4}container:/);
     expect(jobs.get('e2e-webkit')).toContain('\n    runs-on: ubuntu-24.04\n');
     // every Playwright image named anywhere in the file (comments included) carries the pinned version
@@ -1228,7 +1236,7 @@ describe('.github/workflows/tower-clash-ci.yml browser provisioning (QA-53)', ()
   });
 
   it('a container job installs no browser, runs its steps in bash, and keeps Node 22 with the npm cache', () => {
-    for (const id of ['e2e', 'e2e-soak']) {
+    for (const id of CONTAINER_JOBS) {
       const job = jobs.get(id)!;
       expect(job, id).not.toContain('playwright install');
       expect(job, id).toContain('\n    defaults:\n      run:\n        shell: bash\n        working-directory: tower-clash\n');
@@ -1252,10 +1260,54 @@ describe('.github/workflows/tower-clash-ci.yml browser provisioning (QA-53)', ()
         expect(stepTimeout, id).toBeLessThan(jobTimeout);
       }
     }
-    expect(installs).toEqual(['verify: npx playwright install --with-deps chromium', 'e2e-webkit: npx playwright install --with-deps webkit']);
+    expect(installs).toEqual(['e2e-webkit: npx playwright install --with-deps webkit']);
     // and no `playwright install` hides outside a step the loop above saw (comment lines aside)
     const code = CI.split('\n').filter((l) => !/^\s*#/.test(l) && l.includes('playwright install'));
     expect(code).toHaveLength(installs.length);
+  });
+
+  it('QA-53-1: verify marks the workspace as a safe git directory right after checkout, before Node or any npm script', () => {
+    const verify = jobs.get('verify')!;
+    const list = steps(verify);
+    expect(list[0]!.trimEnd()).toBe('      - uses: actions/checkout@v4');
+    // guarded: the step must not fail the job if a future image drops git (nothing in the job needs git to pass)
+    expect(list[1]).toContain(
+      [
+        '        run: |',
+        '          if command -v git > /dev/null; then',
+        '            git config --global --add safe.directory "$GITHUB_WORKSPACE"',
+        '          else',
+      ].join('\n'),
+    );
+    expect(list[2]).toMatch(/^ {6}- uses: actions\/setup-node@v4\n/);
+    // the only git command of the workflow, and no step disables checkout's own handling
+    const code = CI.split('\n').filter((l) => !/^\s*#/.test(l));
+    expect(code.filter((l) => /^\s*git\s/.test(l)).map((l) => l.trim())).toEqual(['git config --global --add safe.directory "$GITHUB_WORKSPACE"']);
+    expect(code.join('\n')).not.toMatch(/set-safe-directory/);
+  });
+
+  it('QA-53-1: verify keeps every gate, in order, and its steps hold no pipe (`shell: bash` adds pipefail)', () => {
+    const verify = jobs.get('verify')!;
+    const runs = runBlocks(verify).map((b) => b.run.trim());
+    const order = [
+      'npm ci',
+      'npm run check',
+      'npm run version:check',
+      'npm run playtest',
+      'npm run build',
+      'node scripts/checkBundle.mjs --no-build',
+      'npx playwright test --project=android-webview',
+      'npx playwright test --project=pwa',
+    ];
+    const at = order.map((cmd) => runs.indexOf(cmd));
+    expect(at.every((i) => i >= 0), JSON.stringify(at)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    // the weekly gate's GNU `date -d` stays as written (the image is Ubuntu: GNU coreutils)
+    expect(runs.filter((r) => r.includes('date -u -d'))).toHaveLength(1);
+    // `$(( … ))` and `$( … )` aside, no step pipes one command into another
+    for (const r of runs) expect(r.replace(/\|\|/g, ''), r).not.toContain('|');
+    expect(verify).not.toMatch(/continue-on-error/);
+    expect(verify).toContain('\n    timeout-minutes: 30\n');
   });
 });
 

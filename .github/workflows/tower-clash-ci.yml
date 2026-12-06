@@ -17,17 +17,50 @@ concurrency:
 # This workflow must never need repository secrets: it runs on forks / pull requests and the web
 # build needs no store keys (the fake store and the no-op ads provider are used on the web).
 jobs:
+  # QA-53-1 (2026-12-06): `verify` runs inside the Playwright image like the chromium shards and the soak (the
+  # note above job `e2e` has the image rules: the tag equals the pinned `@playwright/test` version, steps run as
+  # root, `shell: bash`, setup-node 22 first on PATH). Moved after two green container runs (179, 180: 9/9);
+  # its `npx playwright install --with-deps chromium` step is gone, so no job but `e2e-webkit` touches an apt
+  # mirror any more. What every step needs, checked against the image (Ubuntu 22.04 + curl / wget / gpg / git /
+  # openssh-client + Node 20 + the browsers and their packages — per its Dockerfile, not inspected from here):
+  # - check / version:check / playtest gates / build / bundle check: Node 22 (setup-node) and npm only. The unit
+  #   tests spawn `node` (tsx, the Playwright CLI with `--list`, the scripts) and `bash` (surfaceHelper: grep,
+  #   awk, tee, tail, tr, sed, cut, head — all in the base image); none needs zip, jq, python or a browser.
+  # - the weekly gate's `date -u -d "-N days"` is GNU date: the image is Ubuntu, coreutils as on the runner.
+  # - `shell: bash` is `bash --noprofile --norc -eo pipefail`; the runner's default was `bash -e`. No step of
+  #   this job has a pipe, so `pipefail` changes nothing today (a future `a | b` step now fails when `a` fails).
+  # - git: the workspace is mounted from the runner (uid 1001) and steps run as root, so git refuses it
+  #   ("dubious ownership") — actions/checkout registers `safe.directory` only in its own temporary git config.
+  #   Two scripts under unit test call git (scripts/ciStatus.mjs `rev-parse --verify`, scripts/perfBaseline.mjs
+  #   `rev-parse --short HEAD`); both fall back when git fails (whole unit suite with a git that exits 128: 3035/3035),
+  #   so the step below is not what keeps the job green — it keeps git behaving as on the runner for the next
+  #   test that calls it. It is a no-op with a notice if the image ever ships without git.
+  # - the two Playwright steps are the same Chromium build (1.47.2 → chromium-1134) the install step fetched;
+  #   neither project compares pixels. `android-webview` and `pwa` first ran in the image with this change.
+  # - upload-artifact is a JavaScript action (runs on the runner's own Node), as in the shards.
+  # Revert: `git revert` of this one commit restores the runner job and its 12-minute install step.
   verify:
     name: check + playtest + build + e2e
     runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.47.2-jammy
     timeout-minutes: 30
     env:
       CI: true
     defaults:
       run:
+        shell: bash
         working-directory: tower-clash
     steps:
       - uses: actions/checkout@v4
+
+      - name: Mark the workspace as a safe git directory (container job runs as root)
+        run: |
+          if command -v git > /dev/null; then
+            git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          else
+            echo "::notice title=verify container::no git in the image; nothing to configure"
+          fi
 
       - uses: actions/setup-node@v4
         with:
@@ -114,14 +147,9 @@ jobs:
       - name: Bundle check (no native plugins in the entry chunk, gzip budget)
         run: node scripts/checkBundle.mjs --no-build
 
-      # playwright.config.ts only pins the sandbox binary when /opt/pw-browsers exists,
-      # so CI uses the browser matching @playwright/test's own version.
-      # QA-53: this job stays on the runner (it needs the runner's toolchain for check / playtest and is
-      # not moved before the container below is proven); a crawling apt mirror now fails this step at 12 min
-      # (normal: under 1 min) instead of eating the job's 30.
-      - name: Install Chromium for Playwright
-        timeout-minutes: 12
-        run: npx playwright install --with-deps chromium
+      # playwright.config.ts only pins the sandbox binary when /opt/pw-browsers exists, so CI uses the browser
+      # matching @playwright/test's own version — since QA-53-1 the one preinstalled in this job's image
+      # (/ms-playwright); there is no browser install step here.
 
       # QA-26: the default `chromium` project (151 tests; 169 on 2026-10-21) runs in the `e2e` matrix job below, two
       # shards in parallel with this job; the two small projects stay here (they need the build
@@ -202,8 +230,9 @@ jobs:
   # - `shell: bash` is explicit: a container job's default shell is `sh`, the runner's is bash.
   # - setup-node stays at 22 (it is put first on PATH, ahead of the image's own Node), so `npm ci` and the
   #   build are the ones every other job runs.
-  # Never add `playwright install` to a container job; the jobs that still install a browser (`verify`,
-  # `e2e-webkit`) carry `timeout-minutes: 12` on that step so a crawl fails fast and names itself.
+  # Never add `playwright install` to a container job; the one job that still installs a browser
+  # (`e2e-webkit`) carries `timeout-minutes: 12` on that step so a crawl fails fast and names itself.
+  # QA-53-1 (2026-12-06): `verify` runs in the same image (its own note sits above that job).
   e2e:
     name: e2e (shard ${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
