@@ -37,12 +37,14 @@ if (!Number.isInteger(code) || code < 1) {
   process.exit(1);
 }
 
+// REV-145: every occurrence (defaultConfig and any productFlavor), in either Groovy spelling
+// (`versionCode 27` / `versionCode = 27`), so --check fails when any one of them differs
 const targets = [
   {
     file: 'android/app/build.gradle',
     edits: [
-      [/versionCode\s+\d+/, `versionCode ${code}`],
-      [/versionName\s+"[^"]*"/, `versionName "${version}"`],
+      [/\bversionCode(\s*=\s*|\s+)\d+/g, (_, gap) => `versionCode${gap}${code}`],
+      [/\bversionName(\s*=\s*|\s+)"[^"]*"/g, (_, gap) => `versionName${gap}"${version}"`],
     ],
   },
   {
@@ -60,7 +62,7 @@ for (const { file, edits } of targets) {
   const before = readFileSync(path, 'utf8');
   let after = before;
   for (const [re, replacement] of edits) {
-    if (!re.test(after)) {
+    if (after.search(re) < 0) {
       console.error(`syncVersion: pattern ${re} not found in ${file}`);
       process.exit(1);
     }

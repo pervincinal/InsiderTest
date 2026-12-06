@@ -13,28 +13,46 @@
  * Usage:  node scripts/buildNative.mjs [--outDir <dir>] [--maps <dir>]   (npm run build:native)
  *   --outDir  build here instead of dist/ (scratch builds)
  *   --maps    move the maps here instead of sourcemaps/
+ * Exit 2 before building (nothing deleted) on a flag without a value (REV-144) or when either
+ * folder is unsafe to empty (REV-141: unsafeBuildDir / unsafeMapsDir in stripSourcemaps.mjs).
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { stripSourcemaps } from './stripSourcemaps.mjs';
+import { flagValue, stripSourcemaps, unsafeBuildDir, unsafeMapsDir } from './stripSourcemaps.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
+const usage = (message) => {
+  console.error(`buildNative: ${message}\nUsage: node scripts/buildNative.mjs [--outDir <dir>] [--maps <dir>]`);
+  process.exit(2);
+};
 const arg = (name, fallback) => {
-  const i = args.indexOf(name);
-  return i >= 0 ? resolve(process.cwd(), String(args[i + 1])) : resolve(root, fallback);
+  try {
+    const value = flagValue(args, name);
+    return value === undefined ? resolve(root, fallback) : resolve(process.cwd(), value);
+  } catch (err) {
+    return usage(err instanceof Error ? err.message : String(err));
+  }
 };
 const outDir = arg('--outDir', 'dist');
 const maps = arg('--maps', 'sourcemaps');
+const unsafeOut = unsafeBuildDir(outDir);
+if (unsafeOut) usage(`refusing --outDir ${outDir} (vite empties it first): ${unsafeOut}`);
+const unsafeMaps = unsafeMapsDir(outDir, maps);
+if (unsafeMaps) usage(`refusing --maps ${maps} (it is emptied first): ${unsafeMaps}`);
 
-const vite = spawnSync('npx', ['vite', 'build', '--outDir', JSON.stringify(outDir), '--emptyOutDir'], {
+// REV-143: no shell — the paths reach vite byte for byte ($, backticks, ! and spaces are not
+// expanded), and the same call works on Windows (no npx / npx.cmd lookup: node runs vite's bin).
+const vitePkg = join(root, 'node_modules/vite/package.json');
+const viteBin = join(dirname(vitePkg), JSON.parse(readFileSync(vitePkg, 'utf8')).bin.vite);
+const vite = spawnSync(process.execPath, [viteBin, 'build', '--outDir', outDir, '--emptyOutDir'], {
   cwd: root,
   stdio: 'inherit',
-  shell: true,
   env: { ...process.env, VITE_DEBUG_SURFACE: '0' },
 });
+if (vite.error) console.error(`buildNative: could not start vite: ${vite.error.message}`);
 if (vite.status !== 0) process.exit(vite.status ?? 1);
 
 const { count, bytes, referencing } = stripSourcemaps(outDir, maps);

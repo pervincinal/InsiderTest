@@ -145,6 +145,12 @@ export function parseRequest(kind, text) {
   if (!TIMESTAMP.test(values.requested)) {
     throw new Error(`requested must be a UTC timestamp like 2026-10-09T15:30:00Z (got "${values.requested}")`);
   }
+  // REV-146: the pattern allows day 31 in every month; Date rolls 2026-02-31 over to 03-03, so a
+  // real date reads back unchanged and an impossible one does not
+  const at = new Date(values.requested);
+  if (Number.isNaN(at.getTime()) || at.toISOString().slice(0, 16) !== values.requested.slice(0, 16)) {
+    throw new Error(`requested is not a real date: "${values.requested}" (no such day in that month)`);
+  }
   return schema.finish(values);
 }
 
