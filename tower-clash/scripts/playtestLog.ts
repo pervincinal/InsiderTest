@@ -10,16 +10,19 @@
  * on this tree's `src/levels/*.json` — the number `npm run playtest -- --seeds 20` prints and `playtestDecide`
  * measures for unsampled levels, so it follows the levels instead of a table that goes stale when a level
  * changes. `--levels <json>` (decide's `{ "<id>": { s3, s2, bot } }` file) takes `bot` from that file instead;
- * hand decide the same file then.
+ * hand decide the same file then. The cell is the exact value to the millisecond (REV-139: `27.8`, `37.0`,
+ * `27.84`, `28.425` — one to three decimals), so decide's comparison with the same `--levels` file agrees.
  *
  * `--verify` also runs `scripts/replay.ts --from-log <log> --text T --row N` for every `#replay` line and fails when
  * one does not print MATCH (§D 3a). REV-2: a file with several pasted COPY LOG texts restarts the row numbers in
  * each text, so a record is addressed as (text T, row N) — each one is re-run exactly once and the output names
  * `text T row N`. Each re-run is killed (SIGKILL) after `--verify-timeout` seconds (default 120) and reported as
- * TIMEOUT, which fails the run like a mismatch.
+ * TIMEOUT, which fails the run like a mismatch. REV-147: so does a log without any `#replay` record — nothing was
+ * re-run, so §D 3a is not verified (the CSV is written all the same, as on a mismatch). REV-138: the log path may
+ * be relative to the directory the command is run from.
  *
- * Exit codes: 0 written; 1 the log was rejected (the message names the line), a level has no bot median, or a
- * `--verify` replay did not match or timed out; 2 usage.
+ * Exit codes: 0 written; 1 the log was rejected (the message names the line), a level has no bot median, a
+ * `--verify` replay did not match or timed out, or `--verify` found no record to re-run; 2 usage.
  */
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -28,7 +31,7 @@ import { referencePlayerCommands } from '../src/ai/referencePlayer';
 import { runHeadless } from '../src/ai/headless';
 import { SheetError, median, parseLevelsFile } from './lib/playtestDecideRule';
 import type { ParsedLog } from './lib/playtestLog';
-import { LogError, VERIFY_TIMEOUT_S, convertLog, parseLog, spawnVerify, verifyReplays } from './lib/playtestLog';
+import { LogError, VERIFY_TIMEOUT_S, convertLog, parseLog, spawnVerify, verifyArgs, verifyReplays } from './lib/playtestLog';
 import { DIAG_REPLAY_KEEP } from '../src/ui/diagnostics';
 
 const ROOT = join(import.meta.dirname, '..');
@@ -142,12 +145,13 @@ for (const w of warnings) console.error(`playtestLog: WARNING ${w}`);
 console.error('playtestLog: fill named / log (17, 33, 49), iv (50) and note by hand from the chat lines and recordings');
 
 if (flags.has('--verify')) {
-  if (log.replays.length === 0) console.error('playtestLog: --verify: the log has no #replay line');
   const tsx = join(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs');
   const replayTs = join(ROOT, 'scripts', 'replay.ts');
   const v = verifyReplays(
     log,
-    (r) => spawnVerify(process.execPath, [tsx, replayTs, '--from-log', logPath, '--text', String(r.text), '--row', String(r.row)], ROOT, verifyTimeoutS * 1000),
+    // REV-138: the re-run's cwd is ROOT (tsx, the level files), so the log goes as an absolute path — a path typed
+    // relative to the caller's directory would not be found there and every record would read NOT MATCHED
+    (r) => spawnVerify(process.execPath, verifyArgs(tsx, replayTs, logPath, r), ROOT, verifyTimeoutS * 1000),
     { timeoutS: verifyTimeoutS, keep: DIAG_REPLAY_KEEP },
   );
   for (const l of v.lines) console.error(`playtestLog: --verify ${l}`);

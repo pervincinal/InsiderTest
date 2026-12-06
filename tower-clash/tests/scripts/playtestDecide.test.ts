@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
+  BOT_TOLERANCE_MS,
   PINNED,
   REQUIRED_COLUMNS,
   SheetError,
@@ -167,6 +168,53 @@ describe('playtestDecide: band move and pins', () => {
     expect(run(sheet(win('A', 9, 40, 1, '00:20', 3)), band2).bandMoves).toEqual([]);
     expect(run(sheet(win('A', 9, 40, 1, '00:20', 3), win('A', 10, 40, 1, '01:00', 2)), band2).bandMoves).toEqual([]);
     expect(run(sheet(win('A', 9, 40, 1, '00:20', 3), win('A', 10, 40, 1, '00:40', 3)), band2).bandMoves).toEqual([]); // F + M
+  });
+
+  it('REV-142: a band with ≥ 2 levels in F and ≥ 2 in S gets no band move — flagged "conflicting — designer decides", its levels listed', () => {
+    // 9, 10 in F (r 0.5, 0.7), 11, 12 in S (r 1.5, 1.25); 13–16 unsampled. It was two band moves on 13–16 (F: 30 → 25,
+    // S: 30 → 40) and the HUMAN block silently kept the last (40).
+    const d = run(sheet(win('A', 9, 40, 1, '00:20', 3), win('A', 10, 40, 1, '00:28', 3), win('A', 11, 40, 1, '01:00', 2), win('A', 12, 40, 1, '00:50', 2)), band2);
+    expect(d.bandMoves).toEqual([]);
+    expect(d.bandConflicts).toEqual([{ band: 1, fast: [9, 10], slow: [11, 12], rFast: 0.6, rSlow: 1.375, unsampled: [13, 14, 15, 16], held: [] }]);
+    // the sampled levels still move by their own zone; no unsampled level is in the HUMAN block
+    expect(star3Of(d)).toEqual({ 9: 20, 10: 30, 11: 40, 12: 40 });
+    expect(Object.keys(humanTable(d, 'sheet 2026-12-06'))).toEqual(['9', '11', '12']);
+    const md = renderMarkdown(d, { sheetName: 'x.csv', clocksFrom: 'test', source: 'sheet 2026-12-06' });
+    expect(md).toContain('Band 9–16: **conflicting — designer decides**: 2 sampled levels in zone F (9, 10; median r 0.60) and 2 in zone S (11, 12; median r 1.38) → no band move, unsampled keep their clocks: 13, 14, 15, 16 · PROVISIONAL');
+    expect(md).not.toContain('Band moves: none');
+    expect(md).not.toContain('→ unsampled:');
+    // no bot median is asked for the unsampled levels of a conflicting band (nothing is computed for them)
+    const noBots = { ...band2, ...Object.fromEntries([13, 14, 15, 16].map((id) => [id, { s3: 30, s2: 80 }])) };
+    expect(run(sheet(win('A', 9, 40, 1, '00:20', 3), win('A', 10, 40, 1, '00:28', 3), win('A', 11, 40, 1, '01:00', 2), win('A', 12, 40, 1, '00:50', 2)), noBots).bandConflicts).toHaveLength(1);
+    // a held level of the band is named; 3 in F and 1 in S is no conflict: the F move stands
+    const held = run(sheet(win('A', 9, 40, 1, '00:20', 3), win('A', 10, 40, 1, '00:28', 3), win('A', 11, 40, 1, '01:00', 2), win('A', 12, 40, 1, '00:50', 2), loss('A', 13, 40, 1)), band2);
+    expect(held.bandConflicts[0]).toMatchObject({ unsampled: [14, 15, 16], held: [13] });
+    const three = run(sheet(win('A', 9, 40, 1, '00:20', 3), win('A', 10, 40, 1, '00:28', 3), win('A', 11, 40, 1, '00:24', 3), win('A', 12, 40, 1, '00:50', 2)), band2);
+    expect(three.bandConflicts).toEqual([]);
+    expect(three.bandMoves.map((m) => [m.zone, m.sampled, m.moves.map((x) => x.id)])).toEqual([['F', [9, 10, 11], [13, 14, 15, 16]]]);
+    // one conflicting band does not stop another band's move
+    const both = { ...band2, ...Object.fromEntries([17, 18, 19, 20, 21, 22, 23, 24].map((id) => [id, { s3: 30, s2: 80, bot: 40 }])) };
+    const mixed = run(sheet(win('A', 9, 40, 1, '00:20', 3), win('A', 10, 40, 1, '00:28', 3), win('A', 11, 40, 1, '01:00', 2), win('A', 12, 40, 1, '00:50', 2), win('A', 17, 40, 1, '01:00', 2), win('A', 18, 40, 1, '00:50', 2)), both);
+    expect(mixed.bandConflicts.map((x) => x.band)).toEqual([1]);
+    expect(mixed.bandMoves.map((m) => [m.band, m.zone])).toEqual([[2, 'S']]);
+  });
+
+  it('REV-139: a CSV bot within 50 ms of the --levels bot is the same median (a sheet an older playtest:log rounded to 0.1 s); the file\'s value is used', () => {
+    const spec = (botMs: number) => (): Clock => ({ star3: 30_000, star2: 80_000, botMs });
+    const one = (bot: number, botMs: number): Decision => decide({ sheet: parseSheet(sheet(win('A', 9, bot, 1, '00:20', 3))), clockOf: spec(botMs) });
+    expect(BOT_TOLERANCE_MS).toBe(50);
+    expect(one(27.8, 27_840).levels[0]!.botMs).toBe(27_840); // it threw "CSV bot 27.8 s disagrees with the --levels file (27.84 s)"
+    expect(one(27.8, 27_850).levels[0]!.botMs).toBe(27_850); // exactly the margin
+    expect(one(27.9, 27_850).levels[0]!.botMs).toBe(27_850);
+    expect(one(27.8, 27_800).levels[0]!.botMs).toBe(27_800);
+    expect(() => one(27.8, 27_851)).toThrow(new SheetError('level 9: CSV bot 27.8 s disagrees with the --levels file (27.851 s) by more than 50 ms'));
+    expect(() => one(27.7, 27_840)).toThrow(/level 9: CSV bot 27\.7 s disagrees with the --levels file \(27\.84 s\)/);
+    // inside one sheet: an older build's rounded cell beside the exact one of the same level → the exact one, either order
+    const two = (a: number, b: number): number | undefined => parseSheet(sheet(win('A', 9, a, 1, '00:20', 3), win('B', 9, b, 1, '00:21', 3))).botMs.get(9);
+    expect([two(27.8, 27.84), two(27.84, 27.8), two(27.8, 27.8), two(27.84, 27.84)]).toEqual([27_840, 27_840, 27_800, 27_840]);
+    expect(() => two(27.84, 27.85)).toThrow(/line 3: bot 27\.85 s for level 9 disagrees with an earlier row \(27\.84 s\)/); // two exact values
+    expect(() => two(27.8, 27.9)).toThrow(/disagrees with an earlier row/);
+    expect(() => two(27.8, 27.86)).toThrow(/disagrees with an earlier row/); // past the margin
   });
 
   it('levels 1 and 33 never move, do not count toward a band move and are not moved by one', () => {

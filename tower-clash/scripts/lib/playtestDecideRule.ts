@@ -16,7 +16,8 @@
  *   S when r > 1.10 → max(S3, round5(B)); then new `star3` < S2 (else S2 − 5 s); levels 1 and 33 never move
  *   (`reclock.ts` KEEP). Band move: ≥ 2 non-pinned sampled levels of a band in the same zone F or S move every
  *   other non-pinned level of the band with the band's median r (F: min(S3, round5(1.1 × r_band × B)); S:
- *   max(S3, round5(B))), same guard. H3: 3★ on ≤ 10 % of valid first wins.
+ *   max(S3, round5(B))), same guard. A band with ≥ 2 in F and ≥ 2 in S (REV-142, Producer's default) gets neither
+ *   move: `bandConflicts`, printed as "conflicting — designer decides". H3: 3★ on ≤ 10 % of valid first wins.
  * - C.2 (AUD-B5) human half: refuted = N ≥ 3 and ≥ 2 testers win their first try of ≥ 4 of the 5 floored sample
  *   levels (17, 23, 32, 38, 49) at ≥ 2★. A first-win 2★ share < 30 % on the GD-12 floored levels is the trigger
  *   firing. The economy half (ECONOMY §6 re-run, ±10 % day-15 / day-30 gold) is an input from Monetization.
@@ -36,6 +37,12 @@ export const FAST_BELOW = 0.85;
 export const SLOW_ABOVE = 1.1;
 /** Zone F's new clock is this multiple of H (3★ = within 10 % of a strong human's pace). */
 export const FAST_FACTOR = 1.1;
+/**
+ * REV-139: a CSV `bot` cell may differ from the `--levels` file's `bot` by at most this (ms) — half of 0.1 s, the
+ * rounding `playtest:log` wrote before it wrote the exact value, so a sheet from an older build is still read. The
+ * same margin joins a rounded cell and an exact one of the same level inside one sheet (`parseSheet`).
+ */
+export const BOT_TOLERANCE_MS = 50;
 /** Tester count at which a rule is a `DECISION` (C.0). */
 export const DECISION_MIN_TESTERS = 3;
 /** Pinned clocks: `scripts/reclock.ts`'s `KEEP` (levels 1 and 33 never move). */
@@ -213,8 +220,12 @@ export function parseSheet(text: string, isLevel: (id: number) => boolean = (id)
       if (!Number.isFinite(b) || b <= 0) throw new SheetError(`${where}: bot "${botCell}" must be the bot median in seconds (e.g. 37.0)`);
       const ms = Math.round(b * 1000);
       const had = botMs.get(level);
-      if (had !== undefined && had !== ms) throw new SheetError(`${where}: bot ${b} s for level ${level} disagrees with an earlier row (${had / 1000} s)`);
-      botMs.set(level, ms);
+      // REV-139: rows of an older build (bot rounded to 0.1 s) beside rows with the exact value are one level's
+      // same median — the exact one is kept. Two different exact values, or more than the margin, still disagree.
+      const rounded = (x: number): boolean => x % 100 === 0;
+      const same = had === undefined || had === ms || ((rounded(had) || rounded(ms)) && Math.abs(had - ms) <= BOT_TOLERANCE_MS);
+      if (!same) throw new SheetError(`${where}: bot ${b} s for level ${level} disagrees with an earlier row (${had! / 1000} s)`);
+      botMs.set(level, had !== undefined && rounded(ms) ? had : ms);
     }
     rows.push({
       tester, level, attempt, result, timeMs, stars, firstEver,
@@ -354,6 +365,26 @@ export interface BandMove {
   held: number[];
 }
 
+/**
+ * REV-142: a band with ≥ 2 non-pinned sampled levels in zone F **and** ≥ 2 in zone S. The two band moves would
+ * re-clock the same unsampled levels in opposite directions, so neither is made: `unsampled` keep their clocks, no
+ * HUMAN entry, and the report flags the band "conflicting — designer decides". The sampled levels still move by
+ * their own zone.
+ */
+export interface BandConflict {
+  band: number;
+  /** The band's non-pinned sampled levels in zone F / zone S, ascending. */
+  fast: number[];
+  slow: number[];
+  /** Median r of each side. */
+  rFast: number;
+  rSlow: number;
+  /** The band's non-pinned unsampled levels, ascending: not moved. */
+  unsampled: number[];
+  /** The band's sampled, non-pinned, unzoned levels (held), ascending. */
+  held: number[];
+}
+
 /** C.1 difficulty list (QA-42-3): a tester who never won a level, or won it only with boosters / REINFORCEMENTS. */
 export interface DifficultyEntry {
   id: number;
@@ -389,6 +420,8 @@ export interface Decision {
   /** C.0's dropped wins (`invalidTries`), listed under the C.1 table. */
   invalid: InvalidTry[];
   bandMoves: BandMove[];
+  /** REV-142: bands with both an F and an S band move — neither made, flagged for the designer. */
+  bandConflicts: BandConflict[];
   /** Level Designer findings, by level then tester (sheet order); clocks stay. */
   difficulty: DifficultyEntry[];
   h3: { threeStar: number; validFirstWins: number; holds: boolean };
@@ -432,11 +465,14 @@ export function decide({ sheet, clockOf, botOf }: DecideInput): Decision {
   const levels: LevelRow[] = ids.map((id) => {
     const clock = clockOf(id);
     if (!clock) throw new SheetError(`level ${id}: no star3 / star2 (not in the level files or the --levels file)`);
-    const botMs = sheet.botMs.get(id) ?? clock.botMs;
-    if (botMs === undefined) throw new SheetError(`level ${id}: no bot median — fill the CSV "bot" column from §B.1 (or give it in --levels)`);
-    if (clock.botMs !== undefined && sheet.botMs.has(id) && clock.botMs !== botMs) {
-      throw new SheetError(`level ${id}: CSV bot ${botMs / 1000} s disagrees with the --levels file (${clock.botMs / 1000} s)`);
+    const cell = sheet.botMs.get(id);
+    // REV-139: within BOT_TOLERANCE_MS the two are the same median (a sheet written to 0.1 s by an older
+    // `playtest:log`): the levels file's exact value is used. Past the margin the sheet is rejected as before.
+    if (clock.botMs !== undefined && cell !== undefined && Math.abs(clock.botMs - cell) > BOT_TOLERANCE_MS) {
+      throw new SheetError(`level ${id}: CSV bot ${cell / 1000} s disagrees with the --levels file (${clock.botMs / 1000} s) by more than ${BOT_TOLERANCE_MS} ms`);
     }
+    const botMs = cell !== undefined && clock.botMs !== undefined ? clock.botMs : (cell ?? clock.botMs);
+    if (botMs === undefined) throw new SheetError(`level ${id}: no bot median — fill the CSV "bot" column from §B.1 (or give it in --levels)`);
     const bests = testers
       .map((t) => Math.min(...of(t, id).filter(isValid).map((r) => r.timeMs!)))
       .filter(Number.isFinite);
@@ -456,8 +492,28 @@ export function decide({ sheet, clockOf, botOf }: DecideInput): Decision {
 
   const zoned = new Map(levels.filter((l) => l.zone).map((l) => [l.id, l]));
   const bandMoves: BandMove[] = [];
+  const bandConflicts: BandConflict[] = [];
   for (let b = 0; b < BANDS.length; b++) {
     const inBand = [...zoned.values()].filter((l) => l.band === b && !l.pinned);
+    // REV-142: ≥ 2 levels in F and ≥ 2 in S would move the same unsampled levels down and up at once (and the
+    // HUMAN block kept whichever came last) — the band says two things, so nothing moves and the designer decides
+    const fast = inBand.filter((l) => l.zone === 'F');
+    const slow = inBand.filter((l) => l.zone === 'S');
+    if (fast.length >= 2 && slow.length >= 2) {
+      const [a, c] = BANDS[b]!;
+      const unsampled: number[] = [];
+      const held: number[] = [];
+      for (let id = a; id <= c; id++) {
+        if (isPinned(id)) continue;
+        if (!sampled.has(id)) unsampled.push(id);
+        else if (!zoned.has(id)) held.push(id);
+      }
+      bandConflicts.push({
+        band: b, fast: fast.map((l) => l.id), slow: slow.map((l) => l.id),
+        rFast: median(fast.map((l) => l.r!)), rSlow: median(slow.map((l) => l.r!)), unsampled, held,
+      });
+      continue;
+    }
     for (const z of ['F', 'S'] as const) {
       const hit = inBand.filter((l) => l.zone === z);
       if (hit.length < 2) continue;
@@ -546,7 +602,7 @@ export function decide({ sheet, clockOf, botOf }: DecideInput): Decision {
     : verdict === 'RE-OPEN' ? '(a) C.3 re-opens bands 5–6' : h2Fails >= need ? `(b) H2 fails for ${h2Fails} of ${n}` : `neither (a) nor (b) (H2 fails for ${h2Fails} of ${n}, need ${need})`;
 
   return {
-    testers, n, tag, need, rows: rows.length, levels, invalid: invalidTries(rows), bandMoves, difficulty, h3,
+    testers, n, tag, need, rows: rows.length, levels, invalid: invalidTries(rows), bandMoves, bandConflicts, difficulty, h3,
     b5: { perTester, refuters, refuted: decisive && refuters >= 2, share: { twoStar: floored2, firstWins: floored.length, triggerFires: floored.length > 0 && floored2 / floored.length < GD12_TRIGGER_SHARE } },
     past16: { twoStar: past2, firstWins: past.length, rungCandidate: past.length > 0 && past2 / past.length >= RUNG_CANDIDATE_SHARE },
     c3: { perTester: c3, reopen, h1Refuted, verdict, lever32: c3.filter((x) => x.lever32).length, lever41: c3.filter((x) => x.lever41).length },
@@ -609,7 +665,11 @@ export function renderMarkdown(d: Decision, opts: { sheetName: string; clocksFro
   L.push('');
   if (d.invalid.length === 0) L.push('Not valid (C.0): none', '');
   else L.push('Not valid (C.0):', ...d.invalid.map((x) => `- ${x.text}`), '');
-  if (d.bandMoves.length === 0) L.push('Band moves: none (no band has ≥ 2 non-pinned sampled levels in the same zone F or S).');
+  if (d.bandMoves.length === 0 && d.bandConflicts.length === 0) L.push('Band moves: none (no band has ≥ 2 non-pinned sampled levels in the same zone F or S).');
+  for (const x of d.bandConflicts) {
+    const [a, b] = BANDS[x.band]!;
+    L.push(`Band ${a}–${b}: **conflicting — designer decides**: ${x.fast.length} sampled levels in zone F (${x.fast.join(', ')}; median r ${x.rFast.toFixed(2)}) and ${x.slow.length} in zone S (${x.slow.join(', ')}; median r ${x.rSlow.toFixed(2)}) → no band move, unsampled keep their clocks: ${x.unsampled.join(', ') || 'none'}${x.held.length ? ` · held (sampled, no valid win): ${x.held.join(', ')}` : ''} · ${d.tag}`);
+  }
   for (const m of d.bandMoves) {
     const [a, b] = BANDS[m.band]!;
     L.push(`Band ${a}–${b}: ${m.sampled.length} sampled levels in zone ${m.zone} (${m.sampled.join(', ')}; median r ${m.rBand.toFixed(2)}) → unsampled: ${m.moves.map((x) => `${x.id} ${s(x.from)} → ${s(x.to)}`).join(', ') || 'no change'}${m.held.length ? ` · held (sampled, no valid win): ${m.held.join(', ')}` : ''} · ${d.tag}`);

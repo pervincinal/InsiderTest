@@ -5,7 +5,8 @@
  * the final-state hash and whether it matches the recorded one. A closed record re-runs to its recorded
  * `outcome.timeMs`; `--max-ms N` caps it only when given (an open record, without an outcome, runs to N, default
  * 180000 ms — also the recording budget of `--record*`). Exit 1 on a mismatch (or a continued / open
- * record, which cannot be verified), 2 on a bad file or an unknown level.
+ * record, which cannot be verified), 2 on a bad file, an unknown level or a bad `--max-ms` (REV-140: N must be a
+ * finite number > 0; a missing, non-numeric, zero or negative value prints the usage line and nothing runs).
  *
  * `npx tsx scripts/replay.ts --record <level> <seed> [--out file.json] [--max-ms N]` — record the reference player
  * vs the level's enemies headlessly (scripts/lib/recordReplay.ts, the `runHeadless` loop) and write the record
@@ -46,7 +47,17 @@ const opt = (name: string, def: string): string => {
   const i = args.indexOf(name);
   return i >= 0 && args[i + 1] !== undefined ? args[i + 1]! : def;
 };
-const maxMs = Number(opt('--max-ms', '180000'));
+const USAGE = 'usage: npx tsx scripts/replay.ts <file.json> [--max-ms N] | --from-log <log.txt> [--text T] [--row N] [--out file.json] | --record <level> <seed> [--out file.json] | --record-daily <day> | --record-weekly <Monday> [--out file.json]';
+// REV-140: `--max-ms` is checked before anything runs. NaN never ended the re-run of an open or never-ending record
+// (`state.time >= NaN` is false: a hang) and recorded a 0 ms match in `--record*`; the flag without a value fell
+// back to the 180 s default silently while still counting as "given" for a closed record.
+const maxMsAt = args.indexOf('--max-ms');
+const maxMs = maxMsAt >= 0 ? Number(args[maxMsAt + 1] ?? NaN) : 180_000;
+if (maxMsAt >= 0 && (args[maxMsAt + 1]?.trim() === '' || !Number.isFinite(maxMs) || maxMs <= 0)) {
+  console.error(`replay: --max-ms needs a number of milliseconds > 0, got ${args[maxMsAt + 1] === undefined ? 'no value' : `"${args[maxMsAt + 1]}"`}`);
+  console.error(USAGE);
+  process.exit(2);
+}
 const recordAt = args.indexOf('--record');
 const fromLog = args.includes('--from-log');
 
@@ -120,7 +131,7 @@ if (recordChallengeAt >= 0) {
 }
 
 if (!file) {
-  console.error('usage: npx tsx scripts/replay.ts <file.json> [--max-ms N] | --from-log <log.txt> [--text T] [--row N] [--out file.json] | --record <level> <seed> [--out file.json] | --record-daily <day> | --record-weekly <Monday> [--out file.json]');
+  console.error(USAGE);
   process.exit(2);
 }
 

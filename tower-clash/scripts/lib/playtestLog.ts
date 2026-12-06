@@ -20,12 +20,15 @@
  *   card's ×2, a debug ×20, a slowed ×0.5) → 2, i.e. "not ×1" (decide only knows 1 / 2), with a warning for a
  *   value other than 1 / 2; a continued result keeps the larger of its try's two. Empty with a warning in a log
  *   from before the column (decide reads empty as ×1).
- * - `bot` = the caller's bot median (s, one decimal like §B.1 and the `npm run playtest` table).
+ * - `bot` = the caller's bot median in seconds, exact to the millisecond (`botCell`, REV-139: at least the one
+ *   decimal of §B.1 and the `npm run playtest` table, up to three — decide compares the cell with the `--levels`
+ *   file's `bot` in ms, so a cell rounded to 0.1 s made it reject the sheet this script had just written).
  * - `named`, `log`, `iv`, `note` are left empty for the Producer (the chat lines, the recordings).
  * Excluded with a note: daily / weekly rows (the sheet's sample is campaign only), `skip` rows (SKIP LEVEL is
  * against §A rule 7; the try stays as its lost row), rows before `since`.
  */
 import { spawnSync } from 'node:child_process';
+import { resolve } from 'node:path';
 import { DIAG_COLUMNS, DIAG_COLUMNS_V1_0, DIAG_COLUMNS_V1_1 } from '../../src/ui/diagnostics';
 import { REQUIRED_COLUMNS, SheetError, parseSheet } from './playtestDecideRule';
 
@@ -253,6 +256,16 @@ export function formatClock(ms: number): string {
   return `${String(m).padStart(2, '0')}:${s.toFixed(3).padStart(6, '0')}`;
 }
 
+/**
+ * REV-139: the CSV `bot` cell of a bot median in ms — seconds, exact to the millisecond, with at least one decimal
+ * and no further trailing zeros (27 800 → `27.8`, 37 000 → `37.0`, 27 840 → `27.84`, 28 425 → `28.425`; a median
+ * of an even count that ends on half a millisecond is rounded like `parseSheet` / `parseLevelsFile` round).
+ * `parseSheet` reads it back to the same whole millisecond.
+ */
+export function botCell(ms: number): string {
+  return (Math.round(ms) / 1000).toFixed(3).replace(/0{1,2}$/, '');
+}
+
 /** One sheet row before it is written. */
 export interface SheetRow {
   tester: string;
@@ -353,7 +366,7 @@ export function convertLog(log: ParsedLog, o: ConvertOptions): Converted {
   for (const id of [...new Set(out.map((r) => r.level))]) {
     const ms = o.botMs(id);
     if (ms === undefined) throw new LogError(`level ${id}: no bot median (the reference player won no seed)`);
-    const s = (ms / 1000).toFixed(1);
+    const s = botCell(ms);
     for (const row of out) if (row.level === id) row.bot = s;
   }
   const lines = [SHEET_COLUMNS.join(',')];
@@ -399,6 +412,16 @@ export function spawnVerify(cmd: string, args: readonly string[], cwd: string, t
   return { status: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '', timedOut: code === 'ETIMEDOUT' };
 }
 
+/**
+ * REV-138: the arguments of one record's re-run (`node <tsx> <replay.ts> --from-log <log> --text T --row N`). The
+ * re-run's cwd is the project root, not the caller's, so the log path is made absolute here (against `cwd`, the
+ * directory `playtest:log` was started in) — as typed, a relative path was read against the root, not found, and
+ * every record came back NOT MATCHED.
+ */
+export function verifyArgs(tsx: string, replayTs: string, logPath: string, r: Pick<LogReplay, 'text' | 'row'>, cwd: string = process.cwd()): string[] {
+  return [tsx, replayTs, '--from-log', resolve(cwd, logPath), '--text', String(r.text), '--row', String(r.row)];
+}
+
 export interface VerifySummary {
   /** One line per record (`text T row N: MATCH — …`; `row N` alone when the file holds one text). */
   lines: string[];
@@ -407,12 +430,16 @@ export interface VerifySummary {
   timedOut: number;
   /** The closing line (counts, unverified rows). */
   summary: string;
+  /** Every record matched — and there was at least one (REV-147: nothing re-run is not a verified log). */
   ok: boolean;
 }
 
 /**
  * Re-run every record of `log` exactly once, addressed as (text, row) — `run` is `scripts/replay.ts --from-log
  * <log> --text T --row N` in the CLI, a stub in the tests. A record killed at the limit is TIMEOUT, not MATCH.
+ * REV-147: a log without a record is not ok (`--verify` was asked and nothing was re-run: §D 3a needs a MATCH), and
+ * the closing count is the log rows no `#replay` line addresses (by text and row), never a difference that a
+ * stray or repeated `#replay` line could push below zero.
  */
 export function verifyReplays(log: ParsedLog, run: (r: LogReplay) => VerifyRun, o: { timeoutS: number; keep: number }): VerifySummary {
   const lines: string[] = [];
@@ -437,6 +464,9 @@ export function verifyReplays(log: ParsedLog, run: (r: LogReplay) => VerifyRun, 
   const k = log.replays.length;
   const fails = [notMatched ? `${notMatched} NOT MATCHED` : '', timedOut ? `${timedOut} TIMEOUT (limit ${o.timeoutS} s per record)` : ''].filter(Boolean);
   const texts = log.texts > 1 ? ` across ${log.texts} pasted texts` : '';
-  const summary = `${match}/${k} MATCH${fails.length ? `, ${fails.join(', ')}` : ''}${texts}; ${log.rows.length - k} log row(s) carry no record (only the newest ${o.keep} per text do)`;
-  return { lines, match, notMatched, timedOut, summary, ok: notMatched === 0 && timedOut === 0 };
+  const recorded = new Set(log.replays.map((r) => `${r.text}.${r.row}`));
+  const bare = log.rows.filter((r) => !recorded.has(`${r.text}.${r.row}`)).length;
+  const none = k === 0 ? ' — NOTHING RE-RUN: the log has no #replay record, so §D 3a is not verified (was the log copied with COPY LOG, records included? drop --verify to convert without them)' : '';
+  const summary = `${match}/${k} MATCH${fails.length ? `, ${fails.join(', ')}` : ''}${texts}${none}; ${bare} log row(s) carry no record (only the newest ${o.keep} per text do)`;
+  return { lines, match, notMatched, timedOut, summary, ok: k > 0 && notMatched === 0 && timedOut === 0 };
 }

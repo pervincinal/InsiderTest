@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { DiagRow } from '../../src/ui/diagnostics';
@@ -13,7 +13,8 @@ import { recordHeadless } from '../../scripts/lib/recordReplay';
 import { REQUIRED_COLUMNS, decide, parseSheet } from '../../scripts/lib/playtestDecideRule';
 import type { VerifyRun } from '../../scripts/lib/playtestLog';
 import {
-  LogError, MIN_BUILD, SHEET_COLUMNS, buildNumber, convertLog, formatClock, logReplays, parseLog, pickReplay, spawnVerify, verifyReplays,
+  LogError, MIN_BUILD, SHEET_COLUMNS, botCell, buildNumber, convertLog, formatClock, logReplays, parseLog, pickReplay, spawnVerify, verifyArgs,
+  verifyReplays,
 } from '../../scripts/lib/playtestLog';
 
 /*
@@ -129,7 +130,7 @@ describe('playtestLog: COPY LOG → decide sheet', () => {
     expect(mixed.warnings.join('\n')).toContain('first_ever left empty on level(s) 32:');
   });
 
-  it('free-text columns and speed stay empty; the bot median is printed to 0.1 s like §B.1', () => {
+  it('free-text columns and speed stay empty; a bot median on a whole 0.1 s is printed with one decimal like §B.1', () => {
     const p = parseSheet(c.csv);
     expect(p.rows.every((r) => r.named === undefined && r.log === undefined && !r.iv && r.note === '')).toBe(true);
     expect(c.csv.split('\n')[1]).toBe('stakeholder,3,27.8,1,W,00:24.450,3,0,,0,0,,,,,24450');
@@ -291,6 +292,45 @@ describe('playtestLog: COPY LOG → decide sheet', () => {
     expect(ok).toMatchObject({ status: 0, stdout: 'replay: MATCH\n', timedOut: false });
   });
 
+  it('REV-139: the bot cell is the exact median to the ms (it was rounded to 0.1 s, and decide then refused the same --levels file)', () => {
+    expect([27_800, 37_000, 27_840, 28_425, 30_050, 120_000, 28_425.5].map(botCell)).toEqual(['27.8', '37.0', '27.84', '28.425', '30.05', '120.0', '28.426']);
+    const exact: Record<number, number> = { 3: 27_840, 17: 28_425, 23: 37_040 };
+    const k = convertLog(parseLog(logText(SESSION)), { tester: 'S', botMs: (id) => exact[id] });
+    expect(k.csv.split('\n')[1]).toBe('S,3,27.84,1,W,00:24.450,3,0,,0,0,,,,,24450');
+    expect(k.csv).toContain('\nS,23,37.04,3,W,00:52.950,2,1,,0,0,,,,,52950\n');
+    const sheet = parseSheet(k.csv);
+    expect(Object.fromEntries(sheet.botMs)).toEqual(exact); // read back to the same millisecond
+    // the pair the Producer runs: decide with the same levels file (clock.botMs) — it threw "CSV bot 27.8 s disagrees"
+    const d = decide({ sheet, clockOf: (id) => ({ star3: 25_000, star2: 60_000, botMs: exact[id]! }) });
+    expect(d.levels.map((l) => [l.id, l.botMs])).toEqual([[3, 27_840], [17, 28_425], [23, 37_040]]);
+  });
+
+  it('REV-138: the re-run gets the log as an absolute path (its cwd is the project root, not the caller\'s directory)', () => {
+    const a = verifyArgs('/x/tsx.mjs', '/x/replay.ts', 'logs/day.txt', { text: 2, row: 7 }, '/home/producer');
+    expect(a).toEqual(['/x/tsx.mjs', '/x/replay.ts', '--from-log', '/home/producer/logs/day.txt', '--text', '2', '--row', '7']);
+    expect(verifyArgs('t', 'r', '/abs/day.txt', { text: 1, row: 1 }, '/elsewhere')[3]).toBe('/abs/day.txt');
+    expect(isAbsolute(verifyArgs('t', 'r', 'day.txt', { text: 1, row: 1 })[3]!)).toBe(true); // default: process.cwd()
+  });
+
+  it('REV-147: --verify with no record to re-run is not ok; the "no record" count is rows without a #replay line, never negative', () => {
+    const never = (): VerifyRun => { throw new Error('nothing to run'); };
+    const none = verifyReplays(parseLog(logText(SESSION)), never, { timeoutS: 120, keep: 20 });
+    expect(none).toMatchObject({ ok: false, match: 0, notMatched: 0, timedOut: 0, lines: [] });
+    expect(none.summary).toMatch(/^0\/0 MATCH — NOTHING RE-RUN: the log has no #replay record, so §D 3a is not verified .*; 8 log row\(s\) carry no record \(only the newest 20 per text do\)$/);
+    // a size marker is not a record either
+    const marker = verifyReplays(parseLog(logText([won(3, 1, 24_450, 3, false, { replay: { dropped: 'size', bytes: 40_000 } })])), never, { timeoutS: 120, keep: 20 });
+    expect(marker.ok).toBe(false);
+    // one row, its record pasted twice and a stray `#replay 5`: 1 − 3 used to print "-2 log row(s)"
+    const rep = parseReplay(readFileSync(join(ROOT, 'tests/fixtures/replay-l15-s1.json'), 'utf8'));
+    const one = logText([won(15, 1, rep.outcome!.timeMs, 2, true, { replay: rep }), lost(3, 1, 30_000)]);
+    const line = one.split('\n').find((l) => l.startsWith('#replay 1 '))!;
+    const log = parseLog(`${one}\n${line}\n${line.replace('#replay 1 ', '#replay 5 ')}`);
+    expect([log.rows.length, log.replays.length]).toEqual([2, 3]);
+    const v = verifyReplays(log, () => ({ status: 0, stdout: 'replay: level 15 "x"\nreplay: MATCH\n', stderr: '', timedOut: false }), { timeoutS: 120, keep: 20 });
+    expect(v).toMatchObject({ ok: true, match: 3 });
+    expect(v.summary).toBe('3/3 MATCH; 1 log row(s) carry no record (only the newest 20 per text do)'); // row 2 (the loss)
+  });
+
   it('the parser reads the game\'s own column line (src/ui/diagnostics.ts DIAG_COLUMNS) and helpers', () => {
     expect(logText(SESSION).split('\n')[1]).toBe(DIAG_COLUMNS.join(','));
     expect(buildNumber('1.0.0 (build 27)')).toBe(27);
@@ -330,7 +370,7 @@ describe('playtestLog CLI', () => {
     const r = cli(file('one.txt', logText([won(1, 1, 20_000, 3)])), '--tester', 'S', '--seeds', '2');
     expect(r.status, r.stderr).toBe(0);
     expect(r.stderr).toContain('bot = reference player median, seeds 1..2, src/levels');
-    expect(r.stdout.split('\n')[1]).toMatch(/^S,1,\d+\.\d,1,W,00:20\.000,3,1,,0,0,,,,,20000$/);
+    expect(r.stdout.split('\n')[1]).toMatch(/^S,1,\d+\.\d{1,3},1,W,00:20\.000,3,1,,0,0,,,,,20000$/); // REV-139: exact to the ms
   });
 
   it('--verify runs scripts/replay.ts on every #replay line: MATCH exit 0, a tampered record exit 1', () => {
@@ -410,6 +450,73 @@ describe('playtestLog CLI', () => {
     expect(capped.stdout).toContain('replay: re-run playing at 2.00 s');
     expect(capped.stdout).toContain('replay: MISMATCH — ended at 2000 ms, recorded 200000 ms');
   }, 30_000);
+
+  it('REV-138: --verify with a log path relative to another directory than the project root still finds the log (MATCH, exit 0)', () => {
+    const a = parseReplay(readFileSync(join(ROOT, 'tests/fixtures/replay-l15-s1.json'), 'utf8'));
+    file('rel.txt', logText([won(15, 1, a.outcome!.timeMs, 2, true, { replay: a })]));
+    file('levels-rel.json', JSON.stringify({ 15: { s3: 30, s2: 60, bot: 30 } }));
+    // run from the temp directory, every path as the Producer would type it there (it was: NOT MATCHED (exit 2) —
+    // cannot read rel.txt: ENOENT, exit 1)
+    const r = spawnSync(process.execPath, [tsx, join(ROOT, 'scripts/playtestLog.ts'), 'rel.txt', '--tester', 'S', '--levels', 'levels-rel.json', '--verify'], { cwd: dir, encoding: 'utf8' });
+    expect(r.stderr).toContain('--verify row 1: MATCH — level 15');
+    expect(r.stderr).toContain('--verify: 1/1 MATCH; 0 log row(s) carry no record');
+    expect(r.status, r.stderr).toBe(0);
+  }, 30_000);
+
+  it('REV-139: --levels with bots finer than 0.1 s — the sheet carries them exactly and playtest:decide accepts it with the same file', () => {
+    const lv = file('levels-exact.json', JSON.stringify({ 3: { s3: 25, s2: 60, bot: 27.84 }, 17: { s3: 25, s2: 50, bot: 28.425 }, 23: { s3: 30, s2: 75, bot: 37.04 }, 26: { s3: 30, s2: 60, bot: 30 }, 40: { s3: 30, s2: 60, bot: 30 } }));
+    const out = join(dir, '2026-11-12-exact.csv');
+    const r = cli(file('log-exact.txt', logText(SESSION)), '--tester', 'stakeholder', '--levels', lv, '--out', out);
+    expect(r.status, r.stderr).toBe(0);
+    const csv = readFileSync(out, 'utf8').split('\n');
+    expect(csv[1]).toBe('stakeholder,3,27.84,1,W,00:24.450,3,0,,0,0,,,,,24450');
+    expect(csv[5]).toBe('stakeholder,17,28.425,1,W,00:41.234,2,1,,0,0,,,,,41234');
+    const d = spawnSync(process.execPath, [tsx, 'scripts/playtestDecide.ts', out, '--levels', lv], { cwd: ROOT, encoding: 'utf8' });
+    expect(d.stderr).not.toContain('disagrees'); // it was: level 3: CSV bot 27.8 s disagrees with the --levels file (27.84 s), exit 1
+    expect(d.status, d.stderr).toBe(0);
+    expect(d.stdout).toContain('Testers N = 1 (stakeholder) · 6 tries');
+  });
+
+  it('REV-147: --verify on a log without any #replay record exits 1 and says nothing was re-run (the CSV is still written; without --verify exit 0)', () => {
+    const log = file('norecord.txt', logText(SESSION));
+    const out = join(dir, 'norecord.csv');
+    const r = cli(log, '--tester', 'S', '--levels', levels, '--verify', '--out', out);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('--verify: 0/0 MATCH — NOTHING RE-RUN: the log has no #replay record, so §D 3a is not verified');
+    expect(r.stderr).toContain('; 8 log row(s) carry no record');
+    expect(readFileSync(out, 'utf8').split('\n')).toHaveLength(8);
+    expect(cli(log, '--tester', 'S', '--levels', levels).status).toBe(0);
+  });
+
+  it('REV-140: scripts/replay.ts rejects a --max-ms that is not a finite number > 0 (exit 2, usage) before anything runs', () => {
+    // the never-ending record of the REV-1 test: with `--max-ms abc` the re-run looped for ever (time >= NaN is false)
+    const r = JSON.parse(readFileSync(join(ROOT, 'tests/fixtures/replay-l15-s1.json'), 'utf8')) as { commands: unknown[]; outcome: { timeMs: number } };
+    r.commands = [];
+    r.outcome.timeMs = 200_000;
+    const long = file('long-maxms.json', JSON.stringify(r));
+    const fx = join(ROOT, 'tests/fixtures/replay-l15-s1.json');
+    const rp = (...x: string[]) => spawnSync(process.execPath, [tsx, 'scripts/replay.ts', ...x], { cwd: ROOT, encoding: 'utf8', timeout: 20_000, killSignal: 'SIGKILL' });
+    const nan = rp(long, '--max-ms', 'abc');
+    expect(nan.status, 'null = killed at 20 s: the hang').toBe(2);
+    expect(nan.stderr).toContain('replay: --max-ms needs a number of milliseconds > 0, got "abc"');
+    expect(nan.stderr).toContain('usage: npx tsx scripts/replay.ts <file.json> [--max-ms N]');
+    expect(nan.stdout).toBe('');
+    // the flag without a value silently meant 180000 (and still counted as "given": a cap on a closed record)
+    const bare = rp(fx, '--max-ms');
+    expect(bare.status).toBe(2);
+    expect(bare.stderr).toContain('--max-ms needs a number of milliseconds > 0, got no value');
+    for (const v of ['0', '-5', 'Infinity', '', '--out']) expect(rp(fx, '--max-ms', v).status, `--max-ms ${v}`).toBe(2);
+    // record mode wrote a 0 ms "playing" record and exited 0
+    for (const mode of [['--record', '15', '1'], ['--record-daily', '2026-11-11']]) {
+      const rec = rp(...mode, '--max-ms', 'abc');
+      expect(rec.status, mode.join(' ')).toBe(2);
+      expect(rec.stdout).toBe('');
+    }
+    // a valid value still works
+    const ok = rp(long, '--max-ms', '2000');
+    expect(ok.status).toBe(1);
+    expect(ok.stdout).toContain('replay: MISMATCH — ended at 2000 ms, recorded 200000 ms');
+  }, 120_000);
 
   it('a malformed log exits 1 naming the line; a bad command line exits 2', () => {
     const text = logText(SESSION).replace(',campaign,1,won,24450,', ',campaign,x,won,24450,');

@@ -26,7 +26,10 @@
  *   the AZ words accepted). `iv` 1 on the level-50 row when C.3 (iv) holds. `note` free text.
  *
  * Clocks (`star3` / `star2`) come from `src/levels/*.json`, or from `--levels <json>` (a pre-computed
- * `{ "<id>": { "s3": 25, "s2": 60, "bot": 27.8 } }` in seconds; `bot` there fills an empty CSV `bot` cell). A band
+ * `{ "<id>": { "s3": 25, "s2": 60, "bot": 27.8 } }` in seconds; `bot` there fills an empty CSV `bot` cell, and a
+ * filled cell must agree with it within 50 ms — REV-139: `playtest:log` writes the exact value, an older build's
+ * sheet has it rounded to 0.1 s; the file's value is used). A band with ≥ 2 sampled levels in zone F and ≥ 2 in
+ * zone S gets no band move and is printed as "conflicting — designer decides" (REV-142). A band
  * move needs the bot median of the band's unsampled levels: taken from `--levels` when given, else measured here
  * with the reference player over seeds 1..K (`--seeds`, default 20, the median `npm run playtest` prints).
  * `--date` = the play date for the HUMAN entries' `source` (`sheet <date>`); default: a YYYY-MM-DD in the sheet's file
