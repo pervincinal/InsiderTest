@@ -1,6 +1,6 @@
 {
   "board": {
-    "title": "Lövhə · 5 dekabr, gün 78",
+    "title": "Lövhə · 6 dekabr, gün 79",
     "stats": [
       {
         "b": "build 27",
@@ -11,7 +11,7 @@
         "s": "səviyyə bot ilə keçir"
       },
       {
-        "b": "3033",
+        "b": "3080",
         "s": "unit test, e2e 199 + 4 + 7 + WebKit + soak"
       },
       {
@@ -19,11 +19,11 @@
         "s": "ilk yükləmə (büdcə 82, boşluq 0,4 kB); hiss balı 13/14"
       },
       {
-        "b": "53 gün",
+        "b": "54 gün",
         "s": "rəyin gözlənilir"
       }
     ],
-    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 76–78). Statuslar 5 dekabr vəziyyətidir."
+    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 77–79). Statuslar 6 dekabr vəziyyətidir."
   },
   "team": [
     {
@@ -42,11 +42,11 @@
         "build nömrəsi, commit və push"
       ],
       "recent": [
+        "Gün 79: iyirminci (son) kod baxışı — playtest günü və build 27 sorğusunun alətləri: 10 tapıntı (playtest jurnalının yoxlanması başqa qovluqdan uğursuz olurdu, qərar aləti hər vərəqi 0,1 s yuvarlaqlaşdırmaya görə rədd edirdi, mənbə xəritəsi təmizləyicisi səhv qovluqda bütün layihəni silə bilərdi), hamısı eyni gün bağlandı; baxış dövrünün yekunu yazıldı (20 baxış, 148 tapıntı); artefakt v94.",
         "Gün 78: CI e2e işləri Playwright konteynerinə keçdi — dünənki kimi paket güzgüsü ilişməsi artıq testləri dayandıra bilməz (ilk run yaşıl); on doqquzuncu kod baxışı — sim-in ikinci baxışı: 7 tapıntı, beşi nəticəyə toxunmadan daxil, üçü yamaq kimi playtest-dən sonraya; artefakt v93.",
-        "Gün 77: on səkkizinci kod baxışı — native körpü və reklam axını: 7 tapıntı (2 vacib: rəy sorğusu yaddaş yazıla bilməyəndə qeyd olunmurdu və OS kvotası təkrar xərclənirdi; rəy pəncərəsi ilə səviyyəarası reklam üst-üstə gələ bilərdi), hamısı eyni gün bağlandı; build 27 qeydləri 76-cı günlə; artefakt v92.",
-        "Gün 76: on yeddinci kod baxışı — gündəlik / həftəlik, dərs, paylaşma, dil və nailiyyət ekranları: 8 tapıntı (4 köhnədən qalan: səhv tarix açarı nəticə yazılışını çökdürürdü, köhnə günə yazılan qalibiyyət öz \"ən yaxşı\" qeydini itirirdi və həftəlik kristalı iki dəfə ödəyə bilərdi, 2-ci səviyyənin tədarük xətti dərsi gizli qala bilərdi, rədd edilən paylaşma istənməyən yükləmə edirdi), hamısı eyni gün bağlandı; artefakt v91."
+        "Gün 77: on səkkizinci kod baxışı — native körpü və reklam axını: 7 tapıntı (2 vacib: rəy sorğusu yaddaş yazıla bilməyəndə qeyd olunmurdu və OS kvotası təkrar xərclənirdi; rəy pəncərəsi ilə səviyyəarası reklam üst-üstə gələ bilərdi), hamısı eyni gün bağlandı; build 27 qeydləri 76-cı günlə; artefakt v92."
       ],
-      "status": "Bu gün işlədi · sabah gün 79 (sakit rejim)"
+      "status": "Bu gün işlədi · sabah gün 80 (sakit rejim)"
     },
     {
       "id": "game-designer",
@@ -161,9 +161,9 @@
         "Bugs bölməsi"
       ],
       "recent": [
+        "Gün 79: QA-53-1 — verify işi də konteynerdə, brauzer yalnız WebKit işində quraşdırılır; REV-138…140, 142, 147 (fable) — playtest:log --verify istənilən qovluqdan, bot hüceyrəsi ms dəqiqliyi + 50 ms tolerantlıq, --max-ms yoxlanır, ziddiyyətli zolaq \"Dizayner qərar verir\", qeydsiz --verify uğursuz; quru məşqdə nəticələr eyni; +11 test.",
         "Gün 78: QA-53 (fable) — chromium e2e shard-ları və soak Playwright konteynerində (apt yox, quraşdırma yox), qalan quraşdırma addımlarına 12 dəq limit, +4 gigiyena testi; ilk run 179 — 9/9 yaşıl, müddət eyni.",
-        "Gün 73: QA-51 — iki e2e halı: səviyyə hissəsi testi yoxlama sorğusundan asılı deyil və sorğunun ikinci uğursuzluqdan sonra (birincidən sonra yox) getdiyini yoxlayır; PWA testi işçinin yoxlama sorğusunu şəbəkəyə ötürdüyünü və `?r=` təkrarlarını bir açarla saxladığını yoxlayır — köhnə işçidə uğursuz.",
-        "Gün 72: QA-50 — son 10 günün e2e səthinin CI-şəkilli təkrarı: 570 test, 0 uğursuz, 0 qeyri-sabit, dayanma dökümü yox; smoke testi yük 17–19-da büdcənin 87 %-inə çatır — yalnız izləmə."
+        "Gün 73: QA-51 — iki e2e halı: səviyyə hissəsi testi yoxlama sorğusundan asılı deyil və sorğunun ikinci uğursuzluqdan sonra (birincidən sonra yox) getdiyini yoxlayır; PWA testi işçinin yoxlama sorğusunu şəbəkəyə ötürdüyünü və `?r=` təkrarlarını bir açarla saxladığını yoxlayır — köhnə işçidə uğursuz."
       ],
       "status": "Bu gün işlədi (fable)"
     },
@@ -203,9 +203,9 @@
         "docs/MOBILE.md"
       ],
       "recent": [
+        "Gün 79: REV-141, 143…146 (opus) — buraxılış skriptləri: mənbə xəritəsi qovluğu yoxlanır (layihəni / build-i silə bilməz), build:native shell-siz, dəyərsiz bayraq xətadır, Android versiyasının hər yeri sinxronlaşır, mümkün olmayan tarix rədd edilir; version:check və sorğu faylları əvvəlki kimi; +36 test.",
         "Gün 77: REV-124…130 (fable) — rəy sorğusu yaddaş sağlam olanda verilir (OS kvotası bir dəfə), rəy sorğusu olan nəticədə səviyyəarası reklam keçilir, reklam fasiləsi reklamın bitdiyi andan sayılır, açıq paylaşma vərəqində ikinci toxunuş \"ləğv\", isNative yalnız əsl körpüdə, AdMob yalnız başlanğıc uğurlu olanda qoşulur (uğursuzluqda təkrar), eyni yer üçün üst-üstə düşən iki video ikinci dəfə göstərilmir; +22 test, eager +20 B.",
-        "Gün 65: REV-21/22/24/26 (fable) — AdMob hansı reklam vahidinin yükləndiyini izləyir (DAVAM ET öz vahidini göstərir), iki reklam üst-üstə açılmır, gözləyən ödəniş \"uğursuz\" deyil, yaddaş güzgüsünün uğursuz yazısı arxa planda təkrar göndərilir; +17 test; MM-21 qeydə alındı.",
-        "Gün 60: MM-19 — build 27 sorğusunun quru məşqi kopiyada: version:check qapısı işləyir, workflow faylı gözlənildiyi kimi oxuyur, native build \"build 27\" göstərir; sürpriz yoxdur."
+        "Gün 65: REV-21/22/24/26 (fable) — AdMob hansı reklam vahidinin yükləndiyini izləyir (DAVAM ET öz vahidini göstərir), iki reklam üst-üstə açılmır, gözləyən ödəniş \"uğursuz\" deyil, yaddaş güzgüsünün uğursuz yazısı arxa planda təkrar göndərilir; +17 test; MM-21 qeydə alındı."
       ],
       "status": "Gözləyir · build 27 müqavilədən sonra"
     },
@@ -223,9 +223,9 @@
         "fastlane/"
       ],
       "recent": [
+        "Gün 79: PUB-53 (sonnet) — build 27 buraxılış qeydləri bloku \"Gün 72–78\" (sim-in ikinci baxışı, CI konteyneri), buraxılış siyahısı 6 dekabra (19 baxış, 138 / 129).",
         "Gün 78: PUB-52 (sonnet) — build 27 buraxılış qeydləri bloku \"Gün 72–77\" (native və reklam düzəlişləri), buraxılış siyahısı 5 dekabra (18 baxış, 131 / 124).",
-        "Gün 77: PUB-51 (sonnet) — build 27 buraxılış qeydləri bloku \"Gün 72–76\" (çağırış, paylaşma və menyu düzəlişləri, [sınaqçı]: rədd edilən paylaşma \"mövcud deyil\"), buraxılış siyahısı 4 dekabra (17 baxış, 124 / 117).",
-        "Gün 76: PUB-50 (sonnet) — build 27 buraxılış qeydləri bloku \"Gün 72–75\" (oyun ekranı düzəlişləri, [sınaqçı]: yükləmə xətası mesajı, hava zərbəsi ləğvi), buraxılış siyahısı 3 dekabra (16 baxış, 116 / 109)."
+        "Gün 77: PUB-51 (sonnet) — build 27 buraxılış qeydləri bloku \"Gün 72–76\" (çağırış, paylaşma və menyu düzəlişləri, [sınaqçı]: rədd edilən paylaşma \"mövcud deyil\"), buraxılış siyahısı 4 dekabra (17 baxış, 124 / 117)."
       ],
       "status": "Bu gün işlədi (sonnet)"
     },
@@ -263,9 +263,9 @@
         "qərarlar (defaultlar hesabatda)"
       ],
       "recent": [
+        "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu) və AUD-Q1 / A2 (cihaz yoxlaması + playtest vərəqi). Kod baxışı dövrü bağlandı: 20 baxış, 148 tapıntı; playtest günü alətləri təmizləndi.",
         "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu) və AUD-Q1 / A2 (cihaz yoxlaması + playtest vərəqi). Build 27: 19 kod baxışı (138 tapıntı, 129 düzəliş), CI konteynerdə.",
-        "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu — 5 dəqiqəlik iş) və AUD-Q1 / A2 (build 27 ilə cihaz yoxlaması + playtest vərəqi). Build 27: 18 kod baxışı (131 tapıntı, 124 düzəliş), mətnlər 3 dekabr koduna uyğun.",
-        "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu — 5 dəqiqəlik iş) və AUD-Q1 / A2 (build 27 ilə cihaz yoxlaması + playtest vərəqi). Build 27: 17 kod baxışı (124 tapıntı, 117 düzəliş), mətnlər 2 dekabr koduna uyğun."
+        "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu — 5 dəqiqəlik iş) və AUD-Q1 / A2 (build 27 ilə cihaz yoxlaması + playtest vərəqi). Build 27: 18 kod baxışı (131 tapıntı, 124 düzəliş), mətnlər 3 dekabr koduna uyğun."
       ],
       "status": "Səndə: Apple müqaviləsi + cihaz yoxlaması (P0) + playtest vərəqi"
     }
@@ -307,39 +307,32 @@
       ]
     },
     {
-      "title": "Gün 78 — bağlandı (5 dekabr)",
+      "title": "Gün 79 — bağlandı (6 dekabr)",
       "items": [
         {
-          "id": "QA-53",
-          "p": "p2",
+          "id": "REV-138…147",
+          "p": "p1",
           "own": [
-            "qa-engineer"
+            "qa-engineer",
+            "mobile-engineer"
           ],
           "day": "bağlı",
-          "t": "CI e2e Playwright konteynerində — paket güzgüsü ilişməsi artıq testləri dayandırmır."
+          "t": "Playtest günü alətləri (jurnal yoxlaması, qərar, replay) və buraxılış skriptləri (xəritə təmizləyicisi, build:native, versiya, sorğu)."
         },
         {
-          "id": "REV-131…137",
+          "id": "QA-53-1 · PUB-53",
           "p": "p3",
           "own": [
-            "gameplay-engineer"
-          ],
-          "day": "bağlı",
-          "t": "Sim-in ikinci baxışı: 5 neytral düzəliş daxil, 3 yamaq playtest-dən sonraya."
-        },
-        {
-          "id": "PUB-52",
-          "p": "p3",
-          "own": [
+            "qa-engineer",
             "publisher"
           ],
           "day": "bağlı",
-          "t": "Build 27 qeydləri 72–77-ci günlərlə."
+          "t": "Verify işi konteynerdə; build 27 qeydləri 72–78-ci günlərlə."
         }
       ]
     },
     {
-      "title": "Gün 79",
+      "title": "Gün 80",
       "items": [
         {
           "id": "CI",
@@ -347,7 +340,7 @@
           "own": [
             "producer"
           ],
-          "day": "gün 79",
+          "day": "gün 80",
           "t": "Sakit rejim: CI izləmə — MM-15 və playtest gözlənilir."
         },
         {
