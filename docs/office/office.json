@@ -42,7 +42,7 @@
         "build nömrəsi, commit və push"
       ],
       "recent": [
-        "Gün 79: iyirminci (son) kod baxışı — playtest günü və build 27 sorğusunun alətləri: 10 tapıntı (playtest jurnalının yoxlanması başqa qovluqdan uğursuz olurdu, qərar aləti hər vərəqi 0,1 s yuvarlaqlaşdırmaya görə rədd edirdi, mənbə xəritəsi təmizləyicisi səhv qovluqda bütün layihəni silə bilərdi), hamısı eyni gün bağlandı; baxış dövrünün yekunu yazıldı (20 baxış, 148 tapıntı); artefakt v94.",
+        "Gün 79: iyirminci (son) kod baxışı — playtest günü və build 27 sorğusunun alətləri: 10 tapıntı (playtest jurnalının yoxlanması başqa qovluqdan uğursuz olurdu, qərar aləti hər vərəqi 0,1 s yuvarlaqlaşdırmaya görə rədd edirdi, mənbə xəritəsi təmizləyicisi səhv qovluqda bütün layihəni silə bilərdi), hamısı eyni gün bağlandı; baxış dövrünün yekunu yazıldı (20 baxış, 148 tapıntı); oyun kodu dəyişməyib (artefakt v93).",
         "Gün 78: CI e2e işləri Playwright konteynerinə keçdi — dünənki kimi paket güzgüsü ilişməsi artıq testləri dayandıra bilməz (ilk run yaşıl); on doqquzuncu kod baxışı — sim-in ikinci baxışı: 7 tapıntı, beşi nəticəyə toxunmadan daxil, üçü yamaq kimi playtest-dən sonraya; artefakt v93.",
         "Gün 77: on səkkizinci kod baxışı — native körpü və reklam axını: 7 tapıntı (2 vacib: rəy sorğusu yaddaş yazıla bilməyəndə qeyd olunmurdu və OS kvotası təkrar xərclənirdi; rəy pəncərəsi ilə səviyyəarası reklam üst-üstə gələ bilərdi), hamısı eyni gün bağlandı; build 27 qeydləri 76-cı günlə; artefakt v92."
       ],
