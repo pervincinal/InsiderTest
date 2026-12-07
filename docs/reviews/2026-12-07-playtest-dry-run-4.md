@@ -90,3 +90,8 @@ The pipeline holds end to end on `a0ff839`: real-UI session → COPY LOG → `pl
 - REV-142's conflicting-band line was not reachable with this session (no band with two sampled F and two sampled S levels); it has its own unit test.
 - `--verify-timeout` and a multi-text log were not exercised.
 - No change to `src/`, `scripts/` or `tests/`; nothing filed in BACKLOG.md and nothing committed.
+
+
+## Addendum (same day, after the fixes)
+
+QA-54-1…3 were fixed the same day (scripts only). Correction to QA-54-2: on the old code `playtest:decide` failed immediately, before measuring any bot. Re-run on this dry run's inputs: `playtest:log` with the 15-level §B file and no workaround exits 0, 19/19 MATCH, CSV byte-identical; `playtest:decide` with the 15-level file exits 0 and proposes the same band 41–50 move and HUMAN block as with the 50-level file; `--verify` names row 16 "dropped for size: 39579 B, over the 32 kB cap". Every other output byte-identical.

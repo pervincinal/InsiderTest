@@ -10,7 +10,8 @@
  * on this tree's `src/levels/*.json` — the number `npm run playtest -- --seeds 20` prints and `playtestDecide`
  * measures for unsampled levels, so it follows the levels instead of a table that goes stale when a level
  * changes. `--levels <json>` (decide's `{ "<id>": { s3, s2, bot } }` file) takes `bot` from that file instead;
- * hand decide the same file then. The cell is the exact value to the millisecond (REV-139: `27.8`, `37.0`,
+ * hand decide the same file then (QA-54-1: the file must list the levels of the rows that are written, not of a
+ * row `--since` drops or of a daily / weekly row — the 15 sample levels of §B are enough). The cell is the exact value to the millisecond (REV-139: `27.8`, `37.0`,
  * `27.84`, `28.425` — one to three decimals), so decide's comparison with the same `--levels` file agrees.
  *
  * `--verify` also runs `scripts/replay.ts --from-log <log> --text T --row N` for every `#replay` line and fails when
@@ -19,7 +20,9 @@
  * `text T row N`. Each re-run is killed (SIGKILL) after `--verify-timeout` seconds (default 120) and reported as
  * TIMEOUT, which fails the run like a mismatch. REV-147: so does a log without any `#replay` record — nothing was
  * re-run, so §D 3a is not verified (the CSV is written all the same, as on a mismatch). REV-138: the log path may
- * be relative to the directory the command is run from.
+ * be relative to the directory the command is run from. QA-54-3: a row whose record the game dropped for its size
+ * (`#replay N {"dropped":"size","bytes":…}`, over `DIAG_REPLAY_MAX`) is listed as `row N: NO RECORD — dropped for
+ * size: … B, over the 32 kB cap` and named in the closing line; the age-cap wording is for rows without a line.
  *
  * Exit codes: 0 written; 1 the log was rejected (the message names the line), a level has no bot median, a
  * `--verify` replay did not match or timed out, or `--verify` found no record to re-run; 2 usage.
@@ -32,7 +35,7 @@ import { runHeadless } from '../src/ai/headless';
 import { SheetError, median, parseLevelsFile } from './lib/playtestDecideRule';
 import type { ParsedLog } from './lib/playtestLog';
 import { LogError, VERIFY_TIMEOUT_S, convertLog, parseLog, spawnVerify, verifyArgs, verifyReplays } from './lib/playtestLog';
-import { DIAG_REPLAY_KEEP } from '../src/ui/diagnostics';
+import { DIAG_REPLAY_KEEP, DIAG_REPLAY_MAX } from '../src/ui/diagnostics';
 
 const ROOT = join(import.meta.dirname, '..');
 const DIR = join(ROOT, 'src', 'levels');
@@ -122,8 +125,11 @@ let converted: ReturnType<typeof convertLog>;
 let log: ParsedLog;
 try {
   text = read(logPath, 'log');
-  log = parseLog(text, (id) => (fromFile ? fromFile.has(id) : levelDefs.has(id)));
-  converted = convertLog(log, { tester: values['--tester'], botMs, ...(since !== undefined ? { since } : {}) });
+  // QA-54-1: every row must be on a level of the tree; the --levels file is asked only about the rows that are
+  // written (a warm-up row before --since or the weekly's level need not be in a 15-row §B file)
+  const file = fromFile;
+  log = parseLog(text, (id) => levelDefs.has(id) || (file?.has(id) ?? false));
+  converted = convertLog(log, { tester: values['--tester'], botMs, ...(since !== undefined ? { since } : {}), ...(file ? { isLevel: (id: number) => file.has(id) } : {}) });
 } catch (e) {
   if (e instanceof LogError) fail(`${logPath}: ${e.message}`);
   throw e;
@@ -152,7 +158,7 @@ if (flags.has('--verify')) {
     // REV-138: the re-run's cwd is ROOT (tsx, the level files), so the log goes as an absolute path — a path typed
     // relative to the caller's directory would not be found there and every record would read NOT MATCHED
     (r) => spawnVerify(process.execPath, verifyArgs(tsx, replayTs, logPath, r), ROOT, verifyTimeoutS * 1000),
-    { timeoutS: verifyTimeoutS, keep: DIAG_REPLAY_KEEP },
+    { timeoutS: verifyTimeoutS, keep: DIAG_REPLAY_KEEP, maxBytes: DIAG_REPLAY_MAX },
   );
   for (const l of v.lines) console.error(`playtestLog: --verify ${l}`);
   console.error(`playtestLog: --verify: ${v.summary}`);

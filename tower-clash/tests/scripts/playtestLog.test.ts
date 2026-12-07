@@ -331,6 +331,51 @@ describe('playtestLog: COPY LOG → decide sheet', () => {
     expect(v.summary).toBe('3/3 MATCH; 1 log row(s) carry no record (only the newest 20 per text do)'); // row 2 (the loss)
   });
 
+  it('QA-54-1: isLevel (the --levels file) is asked only about the rows that are written — not a row before --since, a daily or a weekly', () => {
+    // dry run 4: a warm-up on level 1 before the session, the daily on 26, the weekly on 40; the file lists 3, 17, 23
+    const text = logText([won(1, 1, 9_100, 3, false, { t: '2026-11-12T16:00Z' }), ...SESSION]);
+    const listed = new Set([3, 17, 23]);
+    const asked: number[] = [];
+    const isLevel = (id: number): boolean => { asked.push(id); return listed.has(id); };
+    const c = convertLog(parseLog(text), { tester: 'S', botMs, since: '2026-11-12T16:10Z', isLevel });
+    expect(c.csv).toBe(convertLog(parseLog(logText(SESSION)), { tester: 'S', botMs }).csv); // the CSV of the session alone, unchanged
+    expect(c.excluded).toHaveLength(3);
+    expect([...new Set(asked)].sort((a, b) => a - b)).toEqual([3, 17, 23]);
+    // a written row on a level the file lacks still fails, with parseLog's message and the log line
+    expect(() => convertLog(parseLog(text), { tester: 'S', botMs, isLevel })).toThrow(new LogError('line 3: lvl "1" is not a level id'));
+    listed.delete(17);
+    expect(() => convertLog(parseLog(text), { tester: 'S', botMs, since: '2026-11-12T16:10Z', isLevel })).toThrow(/^line 8: lvl "17" is not a level id$/);
+  });
+
+  it('QA-54-3: a record dropped for size is named as that (bytes, the 32 kB cap), not as the age cap; the age wording stays for rows without a line', () => {
+    const rep = parseReplay(readFileSync(join(ROOT, 'tests/fixtures/replay-l15-s1.json'), 'utf8'));
+    const match = (): VerifyRun => ({ status: 0, stdout: 'replay: level 15 "x"\nreplay: MATCH\n', stderr: '', timedOut: false });
+    // row 1 lost its record to age (no line), row 2 has one, row 3 (a long defeat) was over the size cap
+    const text = logText([won(3, 1, 24_450, 3), won(15, 1, rep.outcome!.timeMs, 2, true, { replay: rep }), lost(45, 2, 69_800, { replay: { dropped: 'size', bytes: 39_579 } })]);
+    expect(text).toContain('#replay 3 {"dropped":"size","bytes":39579}');
+    const log = parseLog(text);
+    expect(log.dropped.map((r) => [r.text, r.row, r.bytes])).toEqual([[1, 3, 39_579]]);
+    const ran: number[] = [];
+    const v = verifyReplays(log, (r) => { ran.push(r.row); return match(); }, { timeoutS: 120, keep: 20, maxBytes: 32 * 1024 });
+    expect(ran).toEqual([2]); // the marker is not re-run
+    expect(v).toMatchObject({ ok: true, match: 1, notMatched: 0, timedOut: 0 });
+    expect(v.lines).toEqual(['row 2: MATCH — level 15 "x"', `row 3: NO RECORD — dropped for size: 39579 B, over the 32 kB cap (log line ${text.split('\n').length}; not re-run)`]);
+    expect(v.summary).toBe('1/1 MATCH; 2 log row(s) carry no record — row 3 dropped for size: 39579 B, over the 32 kB cap; 1 without a #replay line (only the newest 20 per text do)');
+    // only size-dropped rows: no age wording at all
+    const sized = verifyReplays(parseLog(logText([won(15, 1, rep.outcome!.timeMs, 2, true, { replay: rep }), lost(45, 1, 69_800, { replay: { dropped: 'size', bytes: 40_000 } })])), match, { timeoutS: 120, keep: 20 });
+    expect(sized.summary).toBe('1/1 MATCH; 1 log row(s) carry no record — row 2 dropped for size: 40000 B, over the 32 kB cap');
+    // only age-dropped rows: the wording of before, byte for byte
+    const aged = verifyReplays(parseLog(logText([won(3, 1, 24_450, 3), won(15, 1, rep.outcome!.timeMs, 2, true, { replay: rep })])), match, { timeoutS: 120, keep: 20 });
+    expect(aged.lines).toEqual(['row 2: MATCH — level 15 "x"']);
+    expect(aged.summary).toBe('1/1 MATCH; 1 log row(s) carry no record (only the newest 20 per text do)');
+    // COPY LOG's own size cut (its "# replays omitted n (size)" line) is a third reason, said beside the age cap
+    const cut = verifyReplays(parseLog(`${logText([won(3, 1, 24_450, 3), won(15, 1, rep.outcome!.timeMs, 2, true, { replay: rep })])}\n# replays omitted 1 (size)`), match, { timeoutS: 120, keep: 20 });
+    expect(cut.summary).toBe("1/1 MATCH; 1 log row(s) carry no record (only the newest 20 per text do; COPY LOG left 1 more out for the text's size)");
+    // two pasted texts: the row is named with its text
+    const two = verifyReplays(parseLog(`${text}\n${text}`), match, { timeoutS: 120, keep: 20 });
+    expect(two.summary).toBe('2/2 MATCH across 2 pasted texts; 4 log row(s) carry no record — text 1 row 3 dropped for size: 39579 B, over the 32 kB cap; text 2 row 3 dropped for size: 39579 B, over the 32 kB cap; 2 without a #replay line (only the newest 20 per text do)');
+  });
+
   it('the parser reads the game\'s own column line (src/ui/diagnostics.ts DIAG_COLUMNS) and helpers', () => {
     expect(logText(SESSION).split('\n')[1]).toBe(DIAG_COLUMNS.join(','));
     expect(buildNumber('1.0.0 (build 27)')).toBe(27);
@@ -364,6 +409,27 @@ describe('playtestLog CLI', () => {
     const d = spawnSync(process.execPath, [tsx, 'scripts/playtestDecide.ts', out, '--levels', levels], { cwd: ROOT, encoding: 'utf8' });
     expect(d.status, d.stderr).toBe(0);
     expect(d.stdout).toContain('Testers N = 1 (stakeholder) · 6 tries');
+  });
+
+  it('QA-54-1: --levels with only the sampled levels — a warm-up row before --since and the daily / weekly on unlisted levels do not fail it; a written row on one does', () => {
+    const sampled = file('levels-sampled.json', JSON.stringify({ 3: { s3: 25, s2: 60, bot: 27.8 }, 17: { s3: 25, s2: 50, bot: 28.4 }, 23: { s3: 30, s2: 75, bot: 37 } }));
+    const log = file('warmup.txt', logText([won(1, 1, 9_100, 3, false, { t: '2026-11-12T16:00Z' }), ...SESSION]));
+    const out = join(dir, 'warmup.csv');
+    const r = cli(log, '--tester', 'S', '--since', '2026-11-12T16:10Z', '--levels', sampled, '--out', out);
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stderr).toContain('6 attempt row(s) on 3 level(s) for tester S (bot from --levels');
+    expect(r.stderr).toContain('excluded line 3: 2026-11-12T16:00Z is before --since 2026-11-12T16:10Z');
+    expect(r.stderr).toContain('excluded line 9: daily challenge on level 26');
+    expect(r.stderr).toContain('excluded line 10: weekly challenge on level 40');
+    // the same CSV as with a file that lists every level of the log (the workaround until now)
+    const wide = cli(log, '--tester', 'S', '--since', '2026-11-12T16:10Z', '--levels', file('levels-wide.json', JSON.stringify({ 1: { s3: 10, s2: 30, bot: 9.1 }, 3: { s3: 25, s2: 60, bot: 27.8 }, 17: { s3: 25, s2: 50, bot: 28.4 }, 23: { s3: 30, s2: 75, bot: 37 }, 26: { s3: 30, s2: 60, bot: 30 }, 40: { s3: 30, s2: 60, bot: 30 } })));
+    expect(wide.status, wide.stderr).toBe(0);
+    expect(readFileSync(out, 'utf8')).toBe(wide.stdout);
+    // without --since the warm-up row is written, and level 1 is not in the file: the old message, exit 1, nothing written
+    const kept = cli(log, '--tester', 'S', '--levels', sampled);
+    expect(kept.status).toBe(1);
+    expect(kept.stderr).toMatch(/^playtestLog: .*warmup\.txt: line 3: lvl "1" is not a level id$/m);
+    expect(kept.stdout).toBe('');
   });
 
   it('without --levels the bot is the reference player median on src/levels (seeds 1..K), as decide measures it', () => {

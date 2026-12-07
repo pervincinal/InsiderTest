@@ -258,6 +258,27 @@ export function parseLevelsFile(text: string): Map<number, Clock> {
   return out;
 }
 
+/**
+ * QA-54-2: the clocks of a run with a `--levels` file that lists only part of the campaign (§B's 15 sample
+ * levels). A listed level reads the file; a level the file does not list — an unsampled level a band move reaches —
+ * reads `fallback` (the level JSON's `star3` / `star2`, no bot: the caller measures it) and is remembered, so the
+ * report can say which clocks did not come from the file. Without the fallback such a band move ended the run
+ * with "level 42 has no clocks".
+ */
+export function clocksWithFallback(fromFile: ReadonlyMap<number, Clock>, fallback: (id: number) => Clock | undefined): { clockOf: (id: number) => Clock | undefined; fellBack: () => number[] } {
+  const used = new Set<number>();
+  return {
+    clockOf: (id) => {
+      const listed = fromFile.get(id);
+      if (listed) return listed;
+      const c = fallback(id);
+      if (c) used.add(id);
+      return c;
+    },
+    fellBack: () => [...used].sort((a, b) => a - b),
+  };
+}
+
 export const median = (xs: readonly number[]): number => {
   const s = [...xs].sort((a, b) => a - b);
   const n = s.length;

@@ -10,6 +10,7 @@ import {
   REQUIRED_COLUMNS,
   SheetError,
   bandStar3,
+  clocksWithFallback,
   decide,
   humanTable,
   invalidTries,
@@ -242,6 +243,35 @@ describe('playtestDecide: band move and pins', () => {
  * no valid win): clocks stay, no HUMAN entry, no part in a band's ≥ 2 or median r; never-won / help-only testers go to
  * the difficulty list.
  */
+describe('playtestDecide: a --levels file with only the sampled levels (QA-54-2)', () => {
+  // dry run 4: §B's 15-row file + a band move on 41–50 ended with "level 42 has no clocks"
+  const file = new Map<number, Clock>([9, 10].map((id) => [id, { star3: 30_000, star2: 80_000, botMs: 40_000 }]));
+  const json = clockMap(Object.fromEntries([9, 10, 11, 12, 13, 14, 15, 16].map((id) => [id, { s3: 35, s2: 80 }])));
+  const csv = sheet(win('A', 9, 40, 1, '00:20', 3), win('A', 10, 40, 1, '00:28', 3)); // both F, r 0.5 / 0.7
+
+  it('an unsampled level of a moving band the file lacks: clocks from the level JSON, bot from botOf, and the levels are named', () => {
+    const c = clocksWithFallback(file, json);
+    const asked: number[] = [];
+    const d = decide({ sheet: parseSheet(csv), clockOf: c.clockOf, botOf: (id) => { asked.push(id); return 40_000; } });
+    expect(d.levels.map((l) => [l.id, l.clock.star3])).toEqual([[9, 30_000], [10, 30_000]]); // listed: the file, not the JSON's 35
+    expect(d.bandMoves).toHaveLength(1);
+    expect(d.bandMoves[0]!.moves).toEqual([11, 12, 13, 14, 15, 16].map((id) => ({ id, from: 35_000, to: 25_000, botMs: 40_000 }))); // 1.1 × 0.6 × 40 = 26.4
+    expect(asked).toEqual([11, 12, 13, 14, 15, 16]);
+    expect(c.fellBack()).toEqual([11, 12, 13, 14, 15, 16]);
+    expect(Object.keys(humanTable(d, 'sheet 2026-12-07'))).toEqual(['9', '11', '12', '13', '14', '15', '16']); // 10: 1.1 × 28 rounds to its own 30
+  });
+
+  it('a file that lists the whole band names no level; a level in neither place is still "has no clocks"', () => {
+    const all = new Map<number, Clock>([9, 10, 11, 12, 13, 14, 15, 16].map((id) => [id, { star3: 30_000, star2: 80_000, botMs: 40_000 }]));
+    const c = clocksWithFallback(all, json);
+    expect(decide({ sheet: parseSheet(csv), clockOf: c.clockOf }).bandMoves[0]!.moves).toHaveLength(6);
+    expect(c.fellBack()).toEqual([]);
+    const none = clocksWithFallback(file, () => undefined);
+    expect(() => decide({ sheet: parseSheet(csv), clockOf: none.clockOf })).toThrow('band 9–16 moves: level 11 has no clocks');
+    expect(none.fellBack()).toEqual([]);
+  });
+});
+
 const QA42_CSV = `tester,level,bot,attempt,result,time,stars,first_ever,speed,boosters,help,named,log,iv,note,time_ms
 dryrun,3,27.8,1,W,00:24.450,3,1,1,0,0,,,,,24450
 dryrun,5,37.4,1,W,00:31.750,2,1,1,0,0,,,,,31750
@@ -516,6 +546,28 @@ describe('playtestDecide CLI', () => {
     expect(r.stderr).toContain('no play date');
     const dated = cli(join(dir, 'one.csv'), '--date', '2026-11-07');
     expect(dated.stderr).not.toContain('no play date');
+  });
+
+  it('QA-54-2: --levels with only the sampled levels + a band move on unlisted levels → exit 0 with the move (it was exit 1 "level 2 has no clocks")', () => {
+    const star3 = (id: number): number => {
+      const f = readdirSync(join(ROOT, 'src/levels')).find((x) => x.startsWith(`${String(id).padStart(3, '0')}-`))!;
+      return (JSON.parse(readFileSync(join(ROOT, 'src/levels', f), 'utf8')) as { star3: number }).star3 / 1000;
+    };
+    // 3 and 5 far under the bot (zone F, r ≈ 0.18 / 0.13): the band move tightens 2, 4, 6, 7, 8 (1 is pinned) below any shipped star3
+    const lv = file('levels-sampled.json', JSON.stringify({ 3: { s3: 25, s2: 60, bot: 27.8 }, 5: { s3: 30, s2: 110, bot: 37.4 } }));
+    const r = cli(file('2026-12-07-band.csv', sheet(win('S', 3, 27.8, 1, '00:05', 3), win('S', 5, 37.4, 1, '00:05', 3))), '--levels', lv, '--seeds', '2');
+    expect(r.status, r.stderr).toBe(0);
+    for (const id of [2, 4, 6, 7, 8]) expect(r.stderr).toContain(`measured level ${id} bot median`);
+    const band = r.stdout.split('\n').find((l) => l.startsWith('Band 1–8:'))!;
+    expect(band).toContain('2 sampled levels in zone F (3, 5; median r 0.16)');
+    const moves = /→ unsampled: (.*?) · PROVISIONAL$/.exec(band)![1]!.split(', ');
+    expect(moves.map((m) => m.replace(/ → \d+$/, ''))).toEqual([2, 4, 6, 7, 8].map((id) => `${id} ${star3(id)}`)); // from = the level JSON's star3
+    expect(r.stdout).toContain('clocks: --levels levels-sampled.json (not in the file, an unsampled level of a moving band: 2, 4, 6, 7, 8 — `star3` / `star2` from `src/levels/*.json`, bot measured here, K = 2) ·');
+    for (const id of [2, 4, 6, 7, 8]) expect(r.stdout).toMatch(new RegExp(`^  "${id}": \\{$`, 'm')); // and in the HUMAN block
+    // a sheet row on a level the file lacks is still rejected: the fallback is for unsampled levels only
+    const bad = cli(file('2026-12-07-row.csv', sheet(win('S', 3, 27.8, 1, '00:27', 2), win('S', 9, 30.7, 1, '00:31', 2))), '--levels', lv);
+    expect(bad.status).toBe(1);
+    expect(bad.stderr).not.toContain('measured');
   });
 
   it('a malformed sheet exits 1 with the line; a bad command line exits 2', () => {

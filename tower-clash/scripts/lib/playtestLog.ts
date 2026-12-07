@@ -26,10 +26,12 @@
  * - `named`, `log`, `iv`, `note` are left empty for the Producer (the chat lines, the recordings).
  * Excluded with a note: daily / weekly rows (the sheet's sample is campaign only), `skip` rows (SKIP LEVEL is
  * against §A rule 7; the try stays as its lost row), rows before `since`.
+ * QA-54-1: `ConvertOptions.isLevel` (the CLI's `--levels` file) is asked only about the rows that are written — a
+ * warm-up row before `since` or a daily / weekly row may be on a level the 15-row §B file does not list.
  */
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import { DIAG_COLUMNS, DIAG_COLUMNS_V1_0, DIAG_COLUMNS_V1_1 } from '../../src/ui/diagnostics';
+import { DIAG_COLUMNS, DIAG_COLUMNS_V1_0, DIAG_COLUMNS_V1_1, DIAG_REPLAY_MAX } from '../../src/ui/diagnostics';
 import { REQUIRED_COLUMNS, SheetError, parseSheet } from './playtestDecideRule';
 
 /** §A step 1: times from builds below this are not comparable with the bot's (the lesson card ran the clock). */
@@ -78,6 +80,8 @@ export interface LogReplay {
   json: string;
   /** The size marker: the game did not keep the record. */
   dropped: boolean;
+  /** QA-54-3: the marker's `bytes` (the record's size, over `DIAG_REPLAY_MAX`); undefined on a record. */
+  bytes?: number;
 }
 
 export interface ParsedLog {
@@ -88,11 +92,26 @@ export interface ParsedLog {
   replays: LogReplay[];
   /** REV-2: how many COPY LOG texts were pasted into the file (column lines). */
   texts: number;
+  /** QA-54-3: the `#replay N {"dropped":"size","bytes":…}` markers — the game dropped that row's record for its size. */
+  dropped: LogReplay[];
+  /** QA-54-3: records COPY LOG left out for the text's size (the sum of its `# replays omitted <n> (size)` lines). */
+  omitted: number;
 }
 
 /** QA-39-1 / QA-39-4: every column line the game has written (logs from before `speed` / `had` are read too). */
 const HEADERS = new Map<string, readonly string[]>([DIAG_COLUMNS, DIAG_COLUMNS_V1_1, DIAG_COLUMNS_V1_0].map((h) => [h.join(','), h]));
 const REPLAY_LINE = /^#replay (\d+) (\{.*)$/;
+/** src/ui/diagnostics.ts `diagShare`: older records that did not fit in the COPY LOG text. */
+const OMITTED_LINE = /^# replays omitted (\d+) \(size\)$/;
+/** QA-54-3: `bytes` of a `{"dropped":"size","bytes":N}` marker, when it says. */
+function markerBytes(json: string): number | undefined {
+  try {
+    const o = JSON.parse(json) as { bytes?: unknown } | null;
+    return o && typeof o.bytes === 'number' && Number.isFinite(o.bytes) ? o.bytes : undefined;
+  } catch {
+    return undefined;
+  }
+}
 /** The first line of every COPY LOG text (src/ui/diagnostics.ts `diagShare`). */
 const HINT_START = '# Tower Clash diagnostics v1';
 /**
@@ -107,16 +126,23 @@ function gluedError(l: string, n: number): LogError | undefined {
  * REV-2: the `#replay` lines of a log file, each with its pasted text (a `#replay` line before any column line
  * counts as text 1) — the one rule `parseLog` and `scripts/replay.ts --from-log` share.
  */
-export function logReplays(text: string): { texts: number; replays: LogReplay[] } {
+export function logReplays(text: string): { texts: number; replays: LogReplay[]; omitted: number } {
   let texts = 0;
+  let omitted = 0;
   const replays: LogReplay[] = [];
   text.replace(/^\uFEFF/, '').split(/\r?\n/).forEach((raw, i) => {
     const l = raw.trim();
     if (HEADERS.has(l)) texts++;
     const m = REPLAY_LINE.exec(l);
-    if (m) replays.push({ text: Math.max(1, texts), row: Number(m[1]), line: i + 1, json: m[2]!, dropped: m[2]!.includes('"dropped"') });
+    if (m) {
+      const dropped = m[2]!.includes('"dropped"');
+      const bytes = dropped ? markerBytes(m[2]!) : undefined;
+      replays.push({ text: Math.max(1, texts), row: Number(m[1]), line: i + 1, json: m[2]!, dropped, ...(bytes !== undefined ? { bytes } : {}) });
+    }
+    const om = OMITTED_LINE.exec(l);
+    if (om) omitted += Number(om[1]);
   });
-  return { texts, replays };
+  return { texts, replays, omitted };
 }
 
 /**
@@ -237,9 +263,9 @@ export function parseLog(text: string, isLevel: (id: number) => boolean = (id) =
   });
   if (!seenHeader) throw new LogError('no Diagnostics column line: is this a COPY LOG text?');
   if (rows.length === 0) throw new LogError('the log has no rows (was Diagnostics on during the session?)');
-  const { replays: all } = logReplays(text);
+  const { replays: all, omitted } = logReplays(text);
   const replays = all.filter((r) => !r.dropped);
-  return { rows, replayRows: replays.map((r) => r.row), replays, texts: textNo };
+  return { rows, replayRows: replays.map((r) => r.row), replays, texts: textNo, dropped: all.filter((r) => r.dropped), omitted };
 }
 
 /** The `(build N)` number of a log `build` string (`1.0.0 (build 26)`), or undefined. */
@@ -298,6 +324,12 @@ export interface ConvertOptions {
   botMs: (id: number) => number | undefined;
   /** Drop rows with `t` before this (`YYYY-MM-DDTHH:MMZ`, compared as text). */
   since?: string;
+  /**
+   * QA-54-1: the levels the sheet may name (the CLI's `--levels` file) — asked only about the rows that are
+   * written to the CSV, after the `since` / daily / weekly / skip exclusions; a written row on another level is
+   * the `line N: lvl "X" is not a level id` error `parseLog` gives. Default: every level `parseLog` accepted.
+   */
+  isLevel?: (id: number) => boolean;
 }
 
 export const SHEET_COLUMNS: readonly string[] = [...REQUIRED_COLUMNS, 'time_ms'];
@@ -322,6 +354,7 @@ export function convertLog(log: ParsedLog, o: ConvertOptions): Converted {
     if (o.since !== undefined && r.t < o.since) { excluded.push(`line ${r.line}: ${r.t} is before --since ${o.since}`); continue; }
     if (r.mode !== 'campaign') { excluded.push(`line ${r.line}: ${r.mode} challenge on level ${r.lvl} (the sheet's sample is campaign only)`); continue; }
     if (r.outcome === 'skip') { excluded.push(`line ${r.line}: SKIP LEVEL on level ${r.lvl} (against §A rule 7; the try stays as its lost row)`); continue; }
+    if (o.isLevel && !o.isLevel(r.lvl)) throw new LogError(`line ${r.line}: lvl "${r.lvl}" is not a level id`);
     builds.add(r.build);
     const prev = last.get(r.lvl);
     if (r.continued && prev && prev.logAttempt === r.attempt) {
@@ -440,15 +473,27 @@ export interface VerifySummary {
  * REV-147: a log without a record is not ok (`--verify` was asked and nothing was re-run: §D 3a needs a MATCH), and
  * the closing count is the log rows no `#replay` line addresses (by text and row), never a difference that a
  * stray or repeated `#replay` line could push below zero.
+ * QA-54-3: the count names why. A row whose `#replay` line is the size marker was dropped by the game for its size
+ * (`maxBytes` = `DIAG_REPLAY_MAX`; a long defeat) — it gets its own `NO RECORD` line and is named in the closing
+ * line; only the rows without any `#replay` line keep the age-cap wording (the newest `keep` rows that carry a
+ * record or a marker), with COPY LOG's own `# replays omitted <n> (size)` count beside it when the text has one.
+ * A log without a marker or an omitted line closes exactly as before.
  */
-export function verifyReplays(log: ParsedLog, run: (r: LogReplay) => VerifyRun, o: { timeoutS: number; keep: number }): VerifySummary {
+export function verifyReplays(log: ParsedLog, run: (r: LogReplay) => VerifyRun, o: { timeoutS: number; keep: number; maxBytes?: number }): VerifySummary {
   const lines: string[] = [];
   let match = 0;
   let notMatched = 0;
   let timedOut = 0;
-  for (const rep of log.replays) {
+  const labelOf = (x: Pick<LogReplay, 'text' | 'row'>): string => (log.texts > 1 ? `text ${x.text} row ${x.row}` : `row ${x.row}`);
+  const capKb = Math.round(((o.maxBytes ?? DIAG_REPLAY_MAX) / 1024) * 10) / 10;
+  const sizeText = (x: LogReplay): string => `dropped for size: ${x.bytes !== undefined ? `${x.bytes} B, ` : ''}over the ${capKb} kB cap`;
+  for (const rep of [...log.replays, ...log.dropped].sort((a, b) => a.line - b.line)) {
+    const label = labelOf(rep);
+    if (rep.dropped) {
+      lines.push(`${label}: NO RECORD — ${sizeText(rep)} (log line ${rep.line}; not re-run)`);
+      continue;
+    }
     const r = run(rep);
-    const label = log.texts > 1 ? `text ${rep.text} row ${rep.row}` : `row ${rep.row}`;
     const head = (/^replay: level .*$/m.exec(r.stdout)?.[0] ?? r.stderr.trim().split('\n').at(-1) ?? '').replace(/^replay: /, '');
     if (r.timedOut) {
       timedOut++;
@@ -465,8 +510,16 @@ export function verifyReplays(log: ParsedLog, run: (r: LogReplay) => VerifyRun, 
   const fails = [notMatched ? `${notMatched} NOT MATCHED` : '', timedOut ? `${timedOut} TIMEOUT (limit ${o.timeoutS} s per record)` : ''].filter(Boolean);
   const texts = log.texts > 1 ? ` across ${log.texts} pasted texts` : '';
   const recorded = new Set(log.replays.map((r) => `${r.text}.${r.row}`));
-  const bare = log.rows.filter((r) => !recorded.has(`${r.text}.${r.row}`)).length;
+  const bareRows = log.rows.filter((r) => !recorded.has(`${r.text}.${r.row}`));
+  const bare = bareRows.length;
+  const marker = new Map(log.dropped.map((r) => [`${r.text}.${r.row}`, r]));
+  const sized = bareRows.map((r) => marker.get(`${r.text}.${r.row}`)).filter((r): r is LogReplay => r !== undefined);
+  const unmarked = bare - sized.length;
+  const age = `only the newest ${o.keep} per text do${log.omitted > 0 ? `; COPY LOG left ${log.omitted} more out for the text's size` : ''}`;
+  const why = sized.length === 0
+    ? ` (${age})`
+    : ` — ${sized.map((r) => `${labelOf(r)} ${sizeText(r)}`).join('; ')}${unmarked > 0 ? `; ${unmarked} without a #replay line (${age})` : ''}`;
   const none = k === 0 ? ' — NOTHING RE-RUN: the log has no #replay record, so §D 3a is not verified (was the log copied with COPY LOG, records included? drop --verify to convert without them)' : '';
-  const summary = `${match}/${k} MATCH${fails.length ? `, ${fails.join(', ')}` : ''}${texts}${none}; ${bare} log row(s) carry no record (only the newest ${o.keep} per text do)`;
+  const summary = `${match}/${k} MATCH${fails.length ? `, ${fails.join(', ')}` : ''}${texts}${none}; ${bare} log row(s) carry no record${why}`;
   return { lines, match, notMatched, timedOut, summary, ok: k > 0 && notMatched === 0 && timedOut === 0 };
 }

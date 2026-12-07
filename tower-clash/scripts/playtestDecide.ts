@@ -32,6 +32,9 @@
  * zone S gets no band move and is printed as "conflicting — designer decides" (REV-142). A band
  * move needs the bot median of the band's unsampled levels: taken from `--levels` when given, else measured here
  * with the reference player over seeds 1..K (`--seeds`, default 20, the median `npm run playtest` prints).
+ * QA-54-2: the `--levels` file must list every level the sheet names, not more — an unsampled level of a moving
+ * band that the file lacks (a file with §B's 15 sample levels) takes `star3` / `star2` from `src/levels/*.json` and
+ * its bot from that measurement, and the report's "clocks:" line names those levels.
  * `--date` = the play date for the HUMAN entries' `source` (`sheet <date>`); default: a YYYY-MM-DD in the sheet's file
  * name (e.g. `2026-11-07-playtest.csv`), else the placeholder `sheet YYYY-MM-DD` with a warning.
  *
@@ -42,7 +45,7 @@ import { basename, join } from 'node:path';
 import type { LevelDef } from '../src/sim/types';
 import { referencePlayerCommands } from '../src/ai/referencePlayer';
 import { runHeadless } from '../src/ai/headless';
-import { SheetError, decide, median, parseLevelsFile, parseSheet, renderMarkdown } from './lib/playtestDecideRule';
+import { SheetError, clocksWithFallback, decide, median, parseLevelsFile, parseSheet, renderMarkdown } from './lib/playtestDecideRule';
 import type { Clock } from './lib/playtestDecideRule';
 
 const DIR = join(import.meta.dirname, '..', 'src', 'levels');
@@ -105,11 +108,13 @@ const fromFile = values['--levels'] !== undefined ? (() => {
     throw e;
   }
 })() : undefined;
-const clockOf = (id: number): Clock | undefined => {
-  if (fromFile) return fromFile.get(id);
+const jsonClock = (id: number): Clock | undefined => {
   const def = levelDefs.get(id);
   return def ? { star3: def.star3, star2: def.star2 } : undefined;
 };
+// QA-54-2: a level the --levels file does not list (an unsampled level a band move reaches) reads the level JSON
+const filed = fromFile ? clocksWithFallback(fromFile, jsonClock) : undefined;
+const clockOf = filed ? filed.clockOf : jsonClock;
 
 const measured = new Map<number, number | undefined>();
 const botOf = (id: number): number | undefined => {
@@ -134,9 +139,11 @@ try {
   const sheet = parseSheet(read(sheetPath, 'sheet'), isLevel);
   const d = decide({ sheet, clockOf, botOf });
   const name = basename(sheetPath);
+  const fromJson = filed?.fellBack() ?? [];
+  const unlisted = fromJson.length ? ` (not in the file, an unsampled level of a moving band: ${fromJson.join(', ')} — \`star3\` / \`star2\` from \`src/levels/*.json\`, bot measured here, K = ${seeds})` : '';
   console.log(renderMarkdown(d, {
     sheetName: name,
-    clocksFrom: fromFile ? `--levels ${basename(values['--levels']!)}` : '`src/levels/*.json`',
+    clocksFrom: fromFile ? `--levels ${basename(values['--levels']!)}${unlisted}` : '`src/levels/*.json`',
     source: `sheet ${playDate ?? 'YYYY-MM-DD'}`,
   }));
   if (!playDate) console.error('playtestDecide: no play date (--date or a YYYY-MM-DD in the file name): the HUMAN block says "sheet YYYY-MM-DD"');
