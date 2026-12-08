@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Browser, CDPSession, Page } from '@playwright/test';
 
 /*
  * Diagnosable screen polls (QA-46). Two one-off CI stalls in three days (run 155 daily.spec.ts:99 —
@@ -25,6 +25,51 @@ import type { Page } from '@playwright/test';
  * stopped (page-starved / hung); `match.timeMs` equal in both samples while `frame` moves → sim-stalled
  * (held / paused / resultPending tell which); screen still the one before the tap with frames and
  * `transitionDone: true` → the tap was lost (hit region / slide hold).
+ *
+ * QA-35-R1 (2026-12-08): CI run 184's dump said only `hung: true` — not when the page stopped, nor what its
+ * main thread was doing — and the trace artefact cannot be read from our sessions, so the job log has to
+ * carry the diagnosis. Three more readings, all spec side:
+ *   - `lastAnswer` (every dump): `expectScreen` wraps its poll function and keeps the time and value of the
+ *     last answered `getScreen()` plus how many polls were asked / answered. `msBeforeTimeout` ≈ the poll's
+ *     whole timeout with `answers: 1` → the page died right after its first answer (the first play frame);
+ *     a few hundred ms → it was answering until the end (slow or wrong screen, not dead).
+ *   - `renderer` (`hung` only): a browser-level CDP session reads `SystemInfo.getProcessInfo` twice,
+ *     `CPU_SAMPLE_GAP_MS` apart. The renderer's cpuTime rising about as fast as the wall clock → `spinning`
+ *     (a JS or native busy loop); flat → `blocked` (waiting on something, or descheduled). CDP has no
+ *     target → pid mapping, so every renderer process of the browser is listed; one test's context has one
+ *     page, so there is normally one (`matched: 'sole renderer'`).
+ *   - `stack` (`hung` only): where the main thread is, through the CDP session Playwright itself already
+ *     holds on the page (reached through the in-process server object — private API of the pinned
+ *     @playwright/test 1.47.2, guarded: if it is not there the field says so). It has to be that session:
+ *     measured on build 1243, a session attached AFTER the hang (`context.newCDPSession`) is never serviced —
+ *     the renderer binds a new session on its main thread — and `Debugger.enable` is not serviced on a busy
+ *     main thread either, only the commands Chromium dispatches as a V8 interrupt (`Debugger.pause`,
+ *     `Runtime.terminateExecution`, …). So:
+ *       1. `Debugger.pause`, at most `PAUSE_WAIT_MS`. No answer → `inJs: false`: the main thread is not
+ *          executing JS (native code / a blocked call — a sync XHR that is never answered reads like this).
+ *       2. Answered `Debugger agent is not enabled` → `inJs: true`: V8 serviced the interrupt, so JS is
+ *          running, but an un-armed debugger cannot pause it. `Runtime.terminateExecution` then kills the
+ *          running JS task (the test has already failed; the page is of no further use to it), which lets
+ *          the queued `Debugger.enable` through. If the page answers `evaluate` again → `recovered: true`
+ *          with one page-side `stallDump()` in `afterTerminate`. That is also what a loop inside a game
+ *          frame gives: src/main.ts re-arms `requestAnimationFrame` at the END of a frame, so the frame loop
+ *          dies with the terminated task — `afterTerminate.frame.sinceLastFrameMs` is then how long ago the
+ *          hang began and `match.tick` / `timeMs` where the sim stopped, but there is no stack. If the page
+ *          does not answer → the loop came back (one re-armed before it spins): `Debugger.pause` again, and
+ *          the top `STACK_FRAMES` call frames are it.
+ *       3. Answered with `Debugger.paused` → the debugger was armed before the hang (`armDebugger(page)`,
+ *          which `expectScreen` calls under `QA35_DEBUGGER=1` — off by default, no CI job sets it: an
+ *          enabled debugger is a different V8 configuration and the suite must test the shipped one):
+ *          the frames are the exact stack of the hang, no termination needed.
+ *     Frames are `fn@file:line:col` (1-based, as in a V8 stack; the file is the dist chunk — map it through
+ *     the build's hidden source maps as e2e/tools/hunt.mjs does). The CPU samples are taken BEFORE any of
+ *     this (a paused or terminated renderer burns no CPU); the debugger is resumed and disabled after.
+ * Every step is in its own try / catch behind its own timeout and a failure is a string in the dump; the
+ * whole hung probe is capped at `HUNG_PROBE_MS` (measured on 1243: ≈ 1.0–1.1 s for a JS loop,
+ * ≈ 1.7 s for one that comes back after the termination, ≈ 3.0 s for a blocked page). Only CDP that Chromium 129 (CI's build 1134)
+ * has; any other browser (the webkit-iphone project) gets `skipped: …` strings. On `hung` the base dump is
+ * also printed to stdout before the probe starts: a 75 s poll + 5 s evaluate + up to 5 s of probe is close
+ * to the 90 s test budget, and a test timeout would otherwise take the whole failure message with it.
  */
 
 /** Longest the dump's `page.evaluate` may take before the dump reports a hung main thread instead. */
@@ -33,6 +78,28 @@ export const DUMP_EVALUATE_MS = 5_000;
 export const DEFAULT_EXPECT_TIMEOUT_MS = 15_000;
 /** Gap between the two page-side samples (one frame at 60 Hz is 16 ms; 5 sim ticks at ×1 are 250 ms). */
 export const SAMPLE_GAP_MS = 300;
+/** QA-35-R1 hard cap on the whole `hung`-only probe (renderer CPU samples + debugger pause). */
+export const HUNG_PROBE_MS = 5_000;
+/** Gap between the two `SystemInfo.getProcessInfo` reads. */
+export const CPU_SAMPLE_GAP_MS = 1_000;
+/** Longest wait for the answer to the first `Debugger.pause` (an error, or `Debugger.paused` when armed). */
+export const PAUSE_WAIT_MS = 2_000;
+/** Call frames kept from the paused stack. */
+export const STACK_FRAMES = 15;
+/** A renderer using at least this share of one core between the CPU samples is `spinning`. */
+export const SPINNING_CORE_SHARE = 0.5;
+/** Step budgets inside the probe: the browser CDP session, one `getProcessInfo` read, `Debugger.resume`. */
+const BROWSER_SESSION_MS = 800;
+const CPU_READ_MS = 400;
+const RESUME_MS = 150;
+const TERMINATE_MS = 500;
+/** After a `Runtime.terminateExecution`: the wait for the page to answer `evaluate` or let `Debugger.enable` through. */
+const AFTER_TERMINATE_MS = 300;
+/** Terminations tried while the loop keeps coming back ahead of the queued `Debugger.enable`. */
+const TERMINATE_ROUNDS = 3;
+const SECOND_PAUSE_MS = 700;
+/** `armDebugger`: longest wait for `Debugger.enable` on a healthy page. */
+const ARM_MS = 1_000;
 
 export interface ExpectScreenOptions {
   /** Poll timeout in ms (Playwright's `expect.timeout`, 15 s, when omitted — exactly as `expect.poll`). */
@@ -46,10 +113,75 @@ export interface ExpectScreenOptions {
 /** Page-side sample (`StallDump` in src/debug.ts); typed loosely here — the spec files import nothing from src/. */
 type PageSample = Record<string, unknown> & { nowMs?: number; screen?: string };
 
+/** What `expectScreen`'s wrapped poll function keeps (QA-35-R1). */
+export interface PollTracker {
+  /** Poll function calls started. */
+  asked: number;
+  /** Calls that resolved with a screen name. */
+  answers: number;
+  lastValue: string | null;
+  /** `Date.now()` of the last resolved call. */
+  lastAtMs: number | null;
+}
+
+export interface LastAnswer {
+  /** Polls that got a screen name back / polls started (`asked - answers` > 1 → several evaluates never returned). */
+  answers: number;
+  asked: number;
+  /** The last screen name the page answered with (null: it never answered). */
+  value: string | null;
+  /** Wall clock of that answer. */
+  at: string | null;
+  /** How long before the poll gave up that answer came. */
+  msBeforeTimeout: number | null;
+}
+
+export interface RendererProcessDelta {
+  pid: number;
+  /** Cumulative cpuTime (ms) at the two reads; null where the process was not listed. */
+  cpuMs: [number | null, number | null];
+  deltaMs: number | null;
+  /** `deltaMs / gapMs`: 1 = one core busy for the whole gap. */
+  coreShare: number | null;
+}
+
+export interface RendererProbe {
+  /** `spinning`: a renderer's cpuTime advanced ≥ `SPINNING_CORE_SHARE` of the gap; `blocked`: none did. */
+  verdict: 'spinning' | 'blocked';
+  gapMs: number;
+  /** CDP gives no target → pid mapping: `sole renderer`, or all renderer processes of this browser listed. */
+  matched: string;
+  processes: RendererProcessDelta[];
+  note?: string;
+}
+
+export interface StackProbe {
+  /** The first `Debugger.pause` was answered: V8 serviced the interrupt, i.e. the main thread is executing JS. */
+  inJs: boolean;
+  /** ms until that answer (or the wait that ran out). */
+  answeredAfterMs: number;
+  /** The debugger was enabled before the hang (`armDebugger`), so `frames` is the hang itself. */
+  armed: boolean;
+  /** How many times `Runtime.terminateExecution` was sent (un-armed, in JS). */
+  terminations?: number;
+  /** After the termination the page answered `evaluate` again: a one-off loop, nothing left to pause. */
+  recovered?: boolean;
+  /** One page-side `stallDump()` from the recovered page. */
+  afterTerminate?: PageSample | null;
+  /** Depth of the paused stack; `frames` holds its top `STACK_FRAMES`. */
+  totalFrames: number;
+  /** `fn@file:line:col`, innermost first (1-based line and column). */
+  frames: string[];
+  /** How to read this block. */
+  note: string;
+}
+
 export interface ScreenStallDump {
   expected: string;
   timeoutMs: number;
   at: string;
+  /** QA-35-R1: the last answered poll (absent only when `collectStallDump` is called without a tracker). */
+  lastAnswer?: LastAnswer;
   url: string;
   pageClosed: boolean;
   /** The dump's own `evaluate` did not answer within `DUMP_EVALUATE_MS`: the main thread is not running JS. */
@@ -61,6 +193,12 @@ export interface ScreenStallDump {
   /** Spec-side verdict from the two samples (a hint for the reader, not a judgement). */
   verdict: string;
   error?: string;
+  /** QA-35-R1, `hung` only: the renderer's CPU between two reads, or why it could not be read. */
+  renderer?: RendererProbe | string;
+  /** QA-35-R1, `hung` only: the main thread's JS stack from a bounded `Debugger.pause`, or why there is none. */
+  stack?: StackProbe | string;
+  /** QA-35-R1, `hung` only: what the two probes above cost (ms). */
+  hungProbeMs?: number;
 }
 
 /** The current screen's name, as every spec's `screen(page)` reads it. */
@@ -73,10 +211,21 @@ export function screenName(page: Page): Promise<string> {
  * as `expect.poll` (15 s, Playwright's interval ladder); pass `{ timeout, intervals }` exactly as before.
  */
 export async function expectScreen(page: Page, name: string, opts: ExpectScreenOptions = {}): Promise<void> {
+  const tracker: PollTracker = { asked: 0, answers: 0, lastValue: null, lastAtMs: null };
+  const poll = async (): Promise<string> => {
+    tracker.asked++;
+    const value = await screenName(page);
+    tracker.answers++;
+    tracker.lastValue = value;
+    tracker.lastAtMs = Date.now();
+    return value;
+  };
+  if (process.env.QA35_DEBUGGER === '1') await armDebugger(page);
   try {
-    await expect.poll(() => screenName(page), opts).toBe(name);
+    await expect.poll(poll, opts).toBe(name);
   } catch (err) {
-    const dump = await collectStallDump(page, name, opts.timeout ?? DEFAULT_EXPECT_TIMEOUT_MS);
+    const lastAnswer = lastAnswerOf(tracker, Date.now()); // a copy: a late answer after this point is not the poll's
+    const dump = await collectStallDump(page, name, opts.timeout ?? DEFAULT_EXPECT_TIMEOUT_MS, lastAnswer);
     const json = JSON.stringify(dump, null, 2);
     try {
       await test.info().attach('screen-stall.json', { body: json, contentType: 'application/json' });
@@ -92,12 +241,27 @@ export async function expectScreen(page: Page, name: string, opts: ExpectScreenO
   }
 }
 
-/** Two page-side samples `SAMPLE_GAP_MS` apart, bounded by `DUMP_EVALUATE_MS`; never throws. */
-export async function collectStallDump(page: Page, expected: string, timeoutMs: number): Promise<ScreenStallDump> {
+/** The dump's `lastAnswer` from the poll tracker, as of `timedOutAtMs` (`Date.now()` when the poll gave up). */
+export function lastAnswerOf(tracker: PollTracker, timedOutAtMs: number): LastAnswer {
+  return {
+    answers: tracker.answers,
+    asked: tracker.asked,
+    value: tracker.lastValue,
+    at: tracker.lastAtMs === null ? null : new Date(tracker.lastAtMs).toISOString(),
+    msBeforeTimeout: tracker.lastAtMs === null ? null : Math.max(0, timedOutAtMs - tracker.lastAtMs),
+  };
+}
+
+/**
+ * Two page-side samples `SAMPLE_GAP_MS` apart, bounded by `DUMP_EVALUATE_MS`; on `hung`, the QA-35-R1 probe
+ * (`renderer`, `stack`), bounded by `HUNG_PROBE_MS`. Never throws.
+ */
+export async function collectStallDump(page: Page, expected: string, timeoutMs: number, lastAnswer?: LastAnswer): Promise<ScreenStallDump> {
   const dump: ScreenStallDump = {
     expected,
     timeoutMs,
     at: new Date().toISOString(),
+    ...(lastAnswer ? { lastAnswer } : {}),
     url: page.url(),
     pageClosed: page.isClosed(),
     hung: false,
@@ -125,6 +289,7 @@ export async function collectStallDump(page: Page, expected: string, timeoutMs: 
     if (result === 'hung') {
       dump.hung = true;
       dump.verdict = `page.evaluate did not answer within ${DUMP_EVALUATE_MS} ms: the main thread is not running JS (QA-35 signature — reopen QA-35)`;
+      await probeHung(page, dump);
       return dump;
     }
     dump.surface = result.surface;
@@ -135,6 +300,337 @@ export async function collectStallDump(page: Page, expected: string, timeoutMs: 
     dump.verdict = 'the dump evaluate threw (see error)';
   }
   return dump;
+}
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e)).split('\n')[0] ?? '';
+
+/** `p`, or a rejection naming `what` after `ms`; a late settle of `p` is swallowed. */
+function bounded<T>(p: Promise<T>, ms: number, what: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${what}: no answer in ${ms} ms`)), ms);
+    p.then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e: unknown) => {
+        clearTimeout(timer);
+        reject(e instanceof Error ? e : new Error(String(e)));
+      },
+    );
+  });
+}
+
+/**
+ * QA-35-R1: on a hung page, read the renderer's CPU twice and try to pause its main thread for a JS stack.
+ * Writes `dump.renderer`, `dump.stack` and `dump.hungProbeMs`; capped at `HUNG_PROBE_MS`; never throws.
+ */
+async function probeHung(page: Page, dump: ScreenStallDump): Promise<void> {
+  const t0 = Date.now();
+  let open = true; // closed by the cap: a step that finishes later must not rewrite a dump already reported
+  const run = async (): Promise<void> => {
+    let browser: Browser | null = null;
+    let engine = 'unknown';
+    try {
+      browser = page.context().browser();
+      engine = browser?.browserType().name() ?? 'no browser handle (persistent context)';
+    } catch (e) {
+      engine = `unknown (${errText(e)})`;
+    }
+    if (!browser || engine !== 'chromium') {
+      const note = `skipped: browser is ${engine} (the probe is Chromium CDP only)`;
+      dump.renderer = note;
+      dump.stack = note;
+      return;
+    }
+    try {
+      // The base dump first, on stdout: if the test's own timeout lands during the probe, the log still has it.
+      console.log(`[screen-stall] hung — probing renderer CPU and JS stack (≤ ${HUNG_PROBE_MS} ms); base dump: ${JSON.stringify(dump)}`);
+    } catch {
+      /* a dump that cannot be printed is still returned */
+    }
+    const renderer = await sampleRenderer(browser);
+    if (open) dump.renderer = renderer;
+    const stack = await pauseForStack(page, t0 + HUNG_PROBE_MS - 100);
+    if (open) dump.stack = stack;
+  };
+  try {
+    await Promise.race([run(), sleep(HUNG_PROBE_MS)]);
+  } catch (e) {
+    dump.renderer ??= `failed: ${errText(e)}`;
+  }
+  open = false;
+  dump.renderer ??= `not finished within ${HUNG_PROBE_MS} ms`;
+  dump.stack ??= `not finished within ${HUNG_PROBE_MS} ms`;
+  dump.hungProbeMs = Date.now() - t0;
+}
+
+interface RendererRead {
+  atMs: number;
+  /** pid → cumulative cpuTime in ms, renderer processes only. */
+  cpuMs: Map<number, number>;
+}
+
+/** Two `SystemInfo.getProcessInfo` reads `CPU_SAMPLE_GAP_MS` apart through a browser-level CDP session. Never throws. */
+async function sampleRenderer(browser: Browser): Promise<RendererProbe | string> {
+  let session: CDPSession | null = null;
+  try {
+    session = await bounded(browser.newBrowserCDPSession(), BROWSER_SESSION_MS, 'browser.newBrowserCDPSession');
+    const s = session;
+    const read = async (): Promise<RendererRead> => {
+      const asked = Date.now();
+      const { processInfo } = await bounded(s.send('SystemInfo.getProcessInfo'), CPU_READ_MS, 'SystemInfo.getProcessInfo');
+      const cpuMs = new Map<number, number>();
+      for (const p of processInfo) if (p.type === 'renderer') cpuMs.set(p.id, Math.round(p.cpuTime * 1000));
+      return { atMs: (asked + Date.now()) / 2, cpuMs };
+    };
+    const a = await read();
+    await sleep(CPU_SAMPLE_GAP_MS);
+    const b = await read();
+    return rendererReading(a.cpuMs, b.cpuMs, Math.round(b.atMs - a.atMs));
+  } catch (e) {
+    return `failed: ${errText(e)}`;
+  } finally {
+    session?.detach().catch(() => undefined);
+  }
+}
+
+/** The `renderer` block from two pid → cpuTime (ms) reads `gapMs` apart. */
+export function rendererReading(before: ReadonlyMap<number, number>, after: ReadonlyMap<number, number>, gapMs: number): RendererProbe {
+  const pids = [...new Set([...before.keys(), ...after.keys()])].sort((x, y) => x - y);
+  const processes = pids.map((pid): RendererProcessDelta => {
+    const c0 = before.get(pid) ?? null;
+    const c1 = after.get(pid) ?? null;
+    const deltaMs = c0 === null || c1 === null ? null : c1 - c0;
+    return { pid, cpuMs: [c0, c1], deltaMs, coreShare: deltaMs === null || gapMs <= 0 ? null : Math.round((deltaMs / gapMs) * 100) / 100 };
+  });
+  const top = processes.reduce((m, p) => Math.max(m, p.coreShare ?? 0), 0);
+  const probe: RendererProbe = {
+    verdict: top >= SPINNING_CORE_SHARE ? 'spinning' : 'blocked',
+    gapMs,
+    matched: processes.length === 1 ? 'sole renderer' : `unmatched: ${processes.length} renderer processes, all listed`,
+    processes,
+  };
+  if (!processes.length) probe.note = 'no renderer process listed: the page\'s process is gone (crashed / killed?)';
+  else if (top >= 0.1 && top < SPINNING_CORE_SHARE) probe.note = `partly busy: ${Math.round(top * 100)} % of a core — neither a tight loop nor idle (starved runner, or work off the main thread)`;
+  else if (top >= SPINNING_CORE_SHARE) probe.note = 'cpuTime rises with the wall clock: a busy loop (JS if `stack` paused, native if it did not)';
+  else probe.note = 'cpuTime flat: the process is waiting (a blocked call, a lock, a stopped process) or not scheduled';
+  return probe;
+}
+
+/** One paused call frame as CDP's `Debugger.CallFrame` has it (the fields read here). */
+export interface PausedFrame {
+  functionName: string;
+  url?: string;
+  location: { scriptId: string; lineNumber: number; columnNumber?: number };
+}
+
+/** `fn@file:line:col` for the top `STACK_FRAMES` frames; CDP's 0-based positions become 1-based, the url (the frame's own, else `scripts`' by scriptId) its basename. */
+export function formatFrames(frames: readonly PausedFrame[], scripts?: ReadonlyMap<string, string>): string[] {
+  return frames.slice(0, STACK_FRAMES).map((f) => {
+    const path = (f.url || scripts?.get(f.location.scriptId) || '').split(/[?#]/)[0] ?? '';
+    const file = path.slice(path.lastIndexOf('/') + 1) || `<script ${f.location.scriptId}>`;
+    return `${f.functionName || '(anonymous)'}@${file}:${f.location.lineNumber + 1}:${(f.location.columnNumber ?? 0) + 1}`;
+  });
+}
+
+/** The part of a CDP session used here (Playwright's server-side `CRSession` and the public `CDPSession` both fit). */
+interface RawSession {
+  send(method: string, params?: Record<string, unknown>): Promise<unknown>;
+  on(event: string, listener: (payload: never) => void): unknown;
+}
+
+interface PageDebugger {
+  session: RawSession;
+  /** scriptId → url from `Debugger.scriptParsed` (a paused frame of a script parsed before `enable` has no url of its own). */
+  scripts: Map<string, string>;
+  /** The last `Debugger.paused`, cleared by the reader. */
+  paused: { callFrames: PausedFrame[] } | null;
+  onPaused: (() => void) | null;
+  /** Settles when `Debugger.enable` is answered — never, on a main thread that is already busy. */
+  enabled: Promise<boolean>;
+  isEnabled: boolean;
+}
+
+const debuggers = new WeakMap<Page, PageDebugger | string>();
+
+/**
+ * The debugger state for `page` on Playwright's own CDP session, `Debugger.enable` sent once (queued behind
+ * whatever the main thread is doing). A string when that session cannot be reached. Never throws.
+ */
+function debuggerFor(page: Page): PageDebugger | string {
+  const known = debuggers.get(page);
+  if (known) return known;
+  let made: PageDebugger | string;
+  try {
+    const client = page as unknown as { _connection?: { toImpl?: (o: unknown) => unknown } };
+    const impl = client._connection?.toImpl?.(page) as { _delegate?: { _mainFrameSession?: { _client?: RawSession } } } | undefined;
+    const session = impl?._delegate?._mainFrameSession?._client;
+    if (!session || typeof session.send !== 'function' || typeof session.on !== 'function') {
+      made = "no page CDP session: Playwright's own session is not reachable from the test (not the in-process server, or its private shape changed with the Playwright version)";
+    } else {
+      const state: PageDebugger = { session, scripts: new Map(), paused: null, onPaused: null, enabled: Promise.resolve(false), isEnabled: false };
+      session.on('Debugger.scriptParsed', (e: { scriptId: string; url: string }) => {
+        if (e.url) state.scripts.set(e.scriptId, e.url);
+      });
+      session.on('Debugger.paused', (e: { callFrames: PausedFrame[] }) => {
+        state.paused = e;
+        state.onPaused?.();
+      });
+      state.enabled = session.send('Debugger.enable').then(
+        () => (state.isEnabled = true),
+        () => false,
+      );
+      made = state;
+    }
+  } catch (e) {
+    made = `no page CDP session: ${errText(e)}`;
+  }
+  debuggers.set(page, made);
+  return made;
+}
+
+/**
+ * Opt-in (QA-35-R1): enable the debugger on `page` BEFORE a possible hang, so the stall dump's `stack` is
+ * the hang's own stack (`armed: true`). `expectScreen` calls it under `QA35_DEBUGGER=1`. Not the default:
+ * the suite tests the game on a V8 without an attached debugger. Returns whether it is armed; never throws.
+ */
+export async function armDebugger(page: Page): Promise<boolean> {
+  try {
+    if (page.context().browser()?.browserType().name() !== 'chromium') return false;
+    const dbg = debuggerFor(page);
+    if (typeof dbg === 'string') return false;
+    return dbg.isEnabled || (await Promise.race([dbg.enabled, sleep(ARM_MS).then(() => false)]));
+  } catch {
+    return false;
+  }
+}
+
+/** Resolves true on the next `Debugger.paused` of `dbg` (or one already held), false after `ms`. */
+function waitPaused(dbg: PageDebugger, ms: number): Promise<boolean> {
+  if (dbg.paused) return Promise.resolve(true);
+  return new Promise<boolean>((resolve) => {
+    const timer = setTimeout(() => {
+      dbg.onPaused = null;
+      resolve(false);
+    }, ms);
+    dbg.onPaused = () => {
+      clearTimeout(timer);
+      dbg.onPaused = null;
+      resolve(true);
+    };
+  });
+}
+
+/**
+ * Where the hung main thread is (see the file comment, `stack`): pause; if un-armed and in JS, terminate the
+ * running task and pause again. Every wait ends by `deadlineMs` (`Date.now()` scale). Never throws.
+ */
+async function pauseForStack(page: Page, deadlineMs: number): Promise<StackProbe | string> {
+  const dbg = debuggerFor(page);
+  if (typeof dbg === 'string') return dbg;
+  const left = (budget: number): number => Math.max(1, Math.min(budget, deadlineMs - Date.now()));
+  const probe: StackProbe = { inJs: false, answeredAfterMs: 0, armed: dbg.isEnabled, totalFrames: 0, frames: [], note: '' };
+  const takeFrames = (): void => {
+    const frames = dbg.paused?.callFrames ?? [];
+    probe.totalFrames = frames.length;
+    probe.frames = formatFrames(frames, dbg.scripts);
+  };
+  try {
+    dbg.paused = null;
+    const t = Date.now();
+    const answer = dbg.session.send('Debugger.pause').then(
+      () => 'ok',
+      (e: unknown) => errText(e),
+    );
+    const hit = waitPaused(dbg, left(PAUSE_WAIT_MS)).then((paused) => (paused ? 'paused' : null));
+    const first = await Promise.race([hit, answer.then((a) => (a === 'ok' ? hit : a))]);
+    probe.answeredAfterMs = Date.now() - t;
+    if (first === null) {
+      probe.note = `no answer to Debugger.pause in ${PAUSE_WAIT_MS} ms: the main thread is not executing JS (native code or a blocked call), or the renderer does not service CDP at all`;
+      return probe;
+    }
+    probe.inJs = true;
+    if (first === 'paused') {
+      takeFrames();
+      probe.note = probe.armed
+        ? 'paused at the hang (debugger armed before it): these frames are where the main thread was'
+        : 'paused without a termination: Debugger.enable got through first, so the main thread was taking tasks again (slow, not stuck) — these frames are what it ran then';
+      return probe;
+    }
+    // Un-armed: V8 answered the interrupt (so JS is running) but cannot pause. Kill the running task instead —
+    // again if the loop is back before the queued Debugger.enable got its turn (a rAF can run ahead of it).
+    const terminate = async (): Promise<string | null> => {
+      try {
+        await bounded(dbg.session.send('Runtime.terminateExecution'), left(TERMINATE_MS), 'Runtime.terminateExecution');
+        probe.terminations = (probe.terminations ?? 0) + 1;
+        return null;
+      } catch (e) {
+        return errText(e);
+      }
+    };
+    const failed = await terminate();
+    if (failed !== null) {
+      probe.note = `in JS (Debugger.pause answered "${first}"), but ${failed}`;
+      return probe;
+    }
+    // One evaluate for the whole sequence: it answers as soon as the main thread takes tasks again.
+    let after: PageSample | null | undefined;
+    const alive = page
+      .evaluate(() => (window as unknown as { __towerclash?: { stallDump?: () => Record<string, unknown> } }).__towerclash?.stallDump?.() ?? null)
+      .then(
+        (sample) => {
+          after = sample;
+          return 'alive' as const;
+        },
+        () => new Promise<never>(() => undefined),
+      );
+    const recovered = (): StackProbe => {
+      probe.recovered = true;
+      probe.afterTerminate = after ?? null;
+      probe.note =
+        'in JS; after Runtime.terminateExecution the page answers again, so the loop did not come back and there is nothing to pause (its stack needs the debugger armed before the hang: QA35_DEBUGGER=1). afterTerminate is the page right after: a large frame.sinceLastFrameMs means the loop was inside a game frame (the frame re-arms rAF at its end, so it died with the terminated task) and dates the start of the hang; match.tick / timeMs is where the sim stopped';
+      return probe;
+    };
+    const enabled = dbg.enabled.then((ok) => (ok ? ('enabled' as const) : new Promise<never>(() => undefined)));
+    let state: 'alive' | 'enabled' | null = null;
+    for (let round = 0; round < TERMINATE_ROUNDS; round++) {
+      state = await Promise.race([alive, enabled, sleep(left(AFTER_TERMINATE_MS)).then(() => null)]);
+      if (state !== null) break;
+      if (round < TERMINATE_ROUNDS - 1 && (await terminate()) !== null) break;
+    }
+    // The debugger is on: give a page that is alive the chance to say so before pausing whatever it runs next.
+    if (state === 'enabled') state = (await Promise.race([alive, sleep(left(AFTER_TERMINATE_MS)).then(() => null)])) ?? 'enabled';
+    if (state === 'alive') return recovered();
+    probe.recovered = false;
+    if (state === null) {
+      probe.note = `in JS; after ${probe.terminations ?? 0} × Runtime.terminateExecution the page neither answered evaluate nor let Debugger.enable through: the loop comes back faster than any other task gets a turn`;
+      return probe;
+    }
+    dbg.paused = null;
+    dbg.session.send('Debugger.pause').catch(() => undefined);
+    if (await waitPaused(dbg, left(SECOND_PAUSE_MS))) {
+      takeFrames();
+      probe.note = 'in JS; the page hung again right after Runtime.terminateExecution and was paused there: these frames are the loop coming back (a loop re-armed before it spins)';
+    } else {
+      probe.note = `in JS; Debugger.enable got through after Runtime.terminateExecution, but no evaluate answer in ${AFTER_TERMINATE_MS} ms and no Debugger.paused in ${SECOND_PAUSE_MS} ms`;
+    }
+    return probe;
+  } catch (e) {
+    probe.note = `failed: ${errText(e)}`;
+    return probe;
+  } finally {
+    if (dbg.paused) {
+      try {
+        await bounded(dbg.session.send('Debugger.resume'), RESUME_MS, 'Debugger.resume');
+      } catch {
+        /* the renderer is not answering: disabling drops the pause either way */
+      }
+    }
+    dbg.session.send('Debugger.disable').catch(() => undefined);
+    debuggers.delete(page);
+  }
 }
 
 interface SampleView {

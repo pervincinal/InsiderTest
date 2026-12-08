@@ -549,9 +549,25 @@ describe('.github/workflows/tower-clash-ci.yml e2e shards (QA-26)', () => {
     expect(one).toEqual(expect.arrayContaining(['camera.spec.ts', 'gestures430.spec.ts', 'integrity/content.spec.ts', 'economy.spec.ts', 'daily.spec.ts']));
     expect(two).toEqual(expect.arrayContaining(['shopLayout.spec.ts', 'shareLocales.spec.ts', 'smoke.spec.ts', 'lazy.spec.ts', 'weekly.spec.ts', 'lessonFit.spec.ts']));
     // every chromium spec in exactly one shard
-    const chromium = E2E_SPECS.filter((f) => !/(webview|pwa|webkit|soak)\.spec\.ts$/.test(f));
+    // (stallDump.spec.ts defines its tests only under QA35_DUMP_SELFTEST=1 — QA-35-R1, pinned below — so it lists none)
+    const chromium = E2E_SPECS.filter((f) => !/(webview|pwa|webkit|soak)\.spec\.ts$/.test(f) && f !== 'stallDump.spec.ts');
     expect([...one, ...two].sort()).toEqual(chromium);
   }, 30_000);
+
+  it('QA-35-R1: the stall-dump self-test and the armed debugger are opt-in — nothing in CI or package.json sets their switches', () => {
+    // e2e/stallDump.spec.ts hangs its own pages on purpose (6 × ≈ 11 s) and QA35_DEBUGGER=1 runs every page with
+    // the V8 debugger enabled: neither belongs in a normal run. The spec must define tests only behind its switch.
+    const spec = readFileSync(new URL('stallDump.spec.ts', E2E_DIR), 'utf8');
+    expect(spec).toContain("const SELFTEST = process.env.QA35_DUMP_SELFTEST === '1';");
+    expect(spec).toMatch(/\nif \(SELFTEST\) \{\n {2}test\.describe\(/);
+    expect(spec.slice(0, spec.indexOf('\nif (SELFTEST) {')), 'no test outside the guard').not.toMatch(/\btest(\.describe)?\(/);
+    const helper = readFileSync(new URL('helpers/screenPoll.ts', E2E_DIR), 'utf8');
+    expect(helper).toContain("if (process.env.QA35_DEBUGGER === '1') await armDebugger(page);");
+    const pkg = readFileSync(new URL('../../package.json', import.meta.url), 'utf8');
+    for (const [name, text] of [['tower-clash-ci.yml', CI], ['package.json', pkg], ['playwright.config.ts', PW_CONFIG]] as const) {
+      expect(text, `${name} sets a QA35_* switch`).not.toMatch(/QA35_(DUMP_SELFTEST|DEBUGGER)/);
+    }
+  });
 
   it('the job names the workflow produces are the group ciStatus.mjs requires together', () => {
     const help = spawnSync(process.execPath, [new URL('../../scripts/ciStatus.mjs', import.meta.url).pathname, '--help'], { encoding: 'utf8' });

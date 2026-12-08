@@ -87,3 +87,30 @@ Slowest durations of the two tests that stalled on CI (pass 1, n = 10 each; pass
    - frames move, screen unchanged, `transitionDone: true`, `lazyScreensIn: true` → the tap did not land (hit region / FEEL-1-6 hold); `transitionDone: false` → the slide held input for the whole poll.
 2. The same JSON is `screen-stall.json` in the Playwright HTML report / trace artefact of the shard (`playwright-report-e2e-shard-N`), for anyone who can download it.
 3. Only then decide whether a timeout is the right fix; this item changed none.
+
+## QA-35-R1 (2026-12-08): when it stopped, spinning or blocked, and where
+
+CI run 184's dump said `hung: true` and nothing else, and the trace cannot be downloaded from our sessions. The dump now carries three more readings (`e2e/helpers/screenPoll.ts`; no timeout, interval or caller changed; the page-side `stallDump()` is untouched).
+
+| Field | When | Tells |
+|---|---|---|
+| `lastAnswer` (`answers`, `asked`, `value`, `at`, `msBeforeTimeout`) | every dump | the last `getScreen()` the poll got back. `answers: 1` with `msBeforeTimeout` ≈ the whole timeout → the page died right after its first answer; a few ms → it answered to the end (slow / wrong screen). `asked - answers` is the evaluates that never returned |
+| `renderer` (`verdict`, `gapMs`, `matched`, `processes[pid, cpuMs, deltaMs, coreShare]`, `note`) | `hung` only | browser-level CDP `SystemInfo.getProcessInfo` twice, 1 s apart. `spinning` = a renderer used ≥ 50 % of a core in the gap (busy loop); `blocked` = none did (waiting or descheduled). CDP has no target → pid mapping, so all renderer processes of the test's browser are listed (`matched: 'sole renderer'` when there is one, the normal case) |
+| `stack` (`inJs`, `answeredAfterMs`, `armed`, `terminations`, `recovered`, `afterTerminate`, `frames`, `note`) | `hung` only | see below |
+| `hungProbeMs` | `hung` only | what the two probes cost |
+
+**The stack, and why it is not the plain `Debugger.enable` + `Debugger.pause` the hunt proposed.** The hunt's check enabled the debugger *before* the page spun. Measured today on build 1243 against a page already spinning: a session attached after the hang (`context.newCDPSession`) is never serviced, and `Debugger.enable` on an existing session is not serviced either — only the commands Chromium dispatches as a V8 interrupt are (`Debugger.pause`, `Runtime.terminateExecution`). So the probe uses the session Playwright already holds on the page (private API of the pinned 1.47.2, guarded: a string in the dump if it is not there) and does this:
+
+1. `Debugger.pause`, 2 s. No answer → `inJs: false`: the main thread is not executing JS (a sync XHR nobody answers reads exactly like this, with `renderer.verdict: 'blocked'`).
+2. Answered "Debugger agent is not enabled" → `inJs: true`. Then `Runtime.terminateExecution` kills the running JS task (the test has already failed), which lets the queued `Debugger.enable` through. If the page answers again → `recovered: true` plus one `stallDump()` in `afterTerminate`. **A loop inside a game frame ends here**: `src/main.ts` re-arms `requestAnimationFrame` at the end of a frame, so the frame loop dies with the terminated task; `afterTerminate.frame.sinceLastFrameMs` is then how long ago the hang began and `match.tick` / `timeMs` where the sim stopped — but there are no frames. If the page does not answer (a loop re-armed before it spins) it is paused again and `frames` is that loop.
+3. Armed: `armDebugger(page)` before the hang — `expectScreen` does it under `QA35_DEBUGGER=1` — makes step 1 pause at once and `frames` the exact stack of the hang (`fn@chunk.js:line:col`, top 15, 1-based; map through the hidden source maps as `e2e/tools/hunt.mjs` does). Off by default and set by no CI job (pinned in `tests/repo/hygiene.test.ts`): an enabled debugger is another V8 configuration, and its effect on `perf.spec.ts` and on the stall rate itself is not measured.
+
+So from the default log the next occurrence gives: when the page stopped answering, spinning vs blocked, JS vs native, and — for a JS loop — the sim tick and the age of the last frame. The exact JS stack of a one-off loop needs `QA35_DEBUGGER=1` on the run that catches it.
+
+**Bounds.** Every step has its own try / catch and timeout; the probe as a whole is capped at 5 s and returns what it has. Measured (1243, three self-test runs): 1.01–1.13 s for a JS loop, 1.67–1.68 s for a loop that comes back (two terminations), 3.01–3.02 s for a blocked page. The base dump is also printed to stdout before the probe starts, because a 75 s poll + 5 s evaluate + probe sits close to the 90 s test budget. Non-Chromium (webkit-iphone): `renderer` / `stack` are `skipped: …`.
+
+**Self-test.** `e2e/stallDump.spec.ts` defines its seven tests only under `QA35_DUMP_SELFTEST=1` (a normal run lists none; shard split unchanged): live page on the wrong screen; one-off `while (true) {}` armed / un-armed; a loop inside the game's frame (every 2D canvas call spins) armed / un-armed; a loop re-armed every frame; a held sync XHR. `QA35_DUMP_SELFTEST=1 npx playwright test --project=chromium e2e/stallDump.spec.ts` — 7/7 three times on 1243. The pure parts (`lastAnswerOf`, `rendererReading`, `formatFrames`) are in `tests/e2e/screenPoll.test.ts`.
+
+**Not verified:** anything on CI's build 1134 (Chromium 129.0.6668.29; not on this host). `SystemInfo.getProcessInfo`, `Debugger.pause` and `Runtime.terminateExecution` all exist there, but whether 129 services them on a busy main thread the way 153 does is an assumption until the self-test is run once in the CI container.
+
+Reading a `hung` dump now: `renderer.verdict` first (`blocked` + `inJs: false` → native wait, look at the browser, not the game; `spinning` + `inJs: false` → native busy loop; `spinning` + `inJs: true` → JS), then `lastAnswer.msBeforeTimeout` for when, then `stack.frames` or `stack.afterTerminate`.
