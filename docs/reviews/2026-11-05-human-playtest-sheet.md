@@ -2,7 +2,7 @@
 
 Owner: Game Designer. Feeds: AUD-Q1 / AUD-A2 (the first recorded human playtest), AUD-B4 / A13, AUD-B5, memo [`2026-11-03-difficulty-and-stars.md`](2026-11-03-difficulty-and-stars.md) §4.3, AUD-A3 (AI memo [`2026-11-05-ai-engagement.md`](2026-11-05-ai-engagement.md), landing today). Protocol base: [`2026-10-29-audit-ai-levels.md`](2026-10-29-audit-ai-levels.md) §4, session B (Quick Protocol, N = 1–3). It does not replace the device checklist [`../publishing/TESTFLIGHT_TEST_PLAN.md`](../publishing/TESTFLIGHT_TEST_PLAN.md): that one checks the phone, this one measures difficulty and the clock. No step here repeats a TF check. Nothing under `tower-clash/src/` changes for this sheet.
 
-Bot numbers were measured today, 2026-11-05, on `e2b6044` with `npm run playtest -- --seeds 20` (reference player, 73 s) and `npm run playtest -- --naive --seeds 20 --tie both` (first-time line, 4 s reactions, 87 s). The shared tree had uncommitted edits in `src/ai/` and `013-crossfire.json` during the run, so both runs were repeated on a `git archive e2b6044` export in the scratchpad. The rows are byte-identical. They match Appendix A of the 2026-11-03 memo on every sampled level except 13, 32 and 41, which changed with the LV-1.0.1a levers on 2026-11-04 (§B.2 lists both). Level 13 changed again with AUD-A15. Its row carries the Level Designer's re-measure at K = 20, which a quick `--level 13 --seeds 20` run reproduced (bot worst 47.9 s, 3★ 0/20). Bot 3★ is now **80 / 1 000** runs (audit 71, memo 73; the rise is 41 at 8/20 after its lever). Raw output: `/tmp/claude-0/-home-user-InsiderTest/27ff3ffe-c8bd-51f2-b6a9-550752bc37bb/scratchpad/b4/ref20.txt` and `/tmp/claude-0/-home-user-InsiderTest/27ff3ffe-c8bd-51f2-b6a9-550752bc37bb/scratchpad/b4/naive20.txt`.
+Bot numbers were measured today, 2026-11-05, on `e2b6044` with `npm run playtest -- --seeds 20` (reference player, 73 s) and `npm run playtest -- --naive --seeds 20 --tie both` (first-time line, 4 s reactions, 87 s). The shared tree had uncommitted edits in `src/ai/` and `013-crossfire.json` during the run, so both runs were repeated on a `git archive e2b6044` export in the scratchpad. The rows are byte-identical. They match Appendix A of the 2026-11-03 memo on every sampled level except 13, 32 and 41, which changed with the LV-1.0.1a levers on 2026-11-04 (§B.2 lists both). Level 13 changed again with AUD-A15. Its row carries the Level Designer's re-measure at K = 20, which a quick `--level 13 --seeds 20` run reproduced (bot worst 47.9 s, 3★ 0/20). Bot 3★ is now **80 / 1 000** runs (audit 71, memo 73; the rise is 41 at 8/20 after its lever). The raw output was in a scratch folder and is gone; the two commands above reproduce it.
 
 The Azerbaijani part comes first, the English part follows. The capture table (§B.1) appears once, with headers in both languages.
 
@@ -17,7 +17,7 @@ The Azerbaijani part comes first, the English part follows. The capture table (�
 ### 1. Başlamazdan əvvəl (3 dəq)
 
 1. **Build 27 və ya daha böyük olmalıdır** (TestFlight-da tətbiqin adının altındakı rəqəm). Build 26-da dərs kartı açıq olanda da saat işləyir, ona görə vaxtları botla müqayisə etmək olmur. Build 26-dırsa dayan və çata `build 26 — sınaq gözləyir` yaz.
-2. Bu sınağı **İRƏLİLƏYİŞİ SIFIRLA-dan (TF-28) əvvəl** et, çünki sıfırlama səviyyələri yenidən bağlayır.
+2. Bu sınağı **İRƏLİLƏYİŞİ SIFIRLA-dan (TF-28) əvvəl** et, çünki sıfırlama səviyyələri yenidən bağlayır. Eyni gün 20 dəqiqəlik qutunu da edirsənsə, qutunun 11-ci addımı (TF-28) ən sonda gəlir (`TESTFLIGHT_TEST_PLAN.md`, qutunun altındakı qeyd).
 3. Təyyarə rejimi açıq olsun (reklam və bildiriş gəlmir), Aşağı enerji rejimi isə söndürülsün.
 4. **Addım 0, birinci səviyyədən əvvəl: Ayarlar → Haqqında → Diaqnostika**: yandır və bütün sınaq boyu **yanıq saxla**. Hər səviyyənin vaxtı, ulduzu, cəhd sayı, oyun sürəti (×1 / ×2) və ən yeni 20 matçın təkrar qeydi telefonda yazılır (15 səviyyə və təkrarlar buna sığır). Özü heç yerə getmir: sonda mətni sən göndərirsən (§6). Diaqnostika kartında artıq hadisələr (sətir sayı) görünürsə, əvvəlcə **JURNALI TƏMİZLƏ**-yə toxun: sınaq 1-ci cəhddən başlasın və içində köhnə sətir olmasın.
 5. Xəritəni aç və **açıq olan ən böyük səviyyənin nömrəsini** yaz (məs. `açıq: 34`).
@@ -68,7 +68,7 @@ Təxmini vaxt: oyunun özü ≈ 18 dəq, kart, qeyd və xəritə ≈ 15 dəq, m�
 ### 4. Hər səviyyədən sonra yaz (bir sətir)
 
 1. **Əvvəl:** səviyyəyə girməzdən əvvəl xəritədə onun altında neçə ulduz var idi (`0` = ilk dəfədir).
-2. **Hər cəhd:** nəticə (`Q` = qələbə, `M` = məğlubiyyət, `G` = geri çəkil), kartdakı **Vaxt**, ulduz sayı.
+2. **Hər cəhd:** nəticə (`Q` = qələbə, `M` = məğlubiyyət, `G` = geri çəkil (CSV-də R)), kartdakı **Vaxt**, ulduz sayı.
 3. **Düşmənin nə etdiyini başa düşdünmü?** `bəli` / `qismən` / `yox`.
 4. **Yalnız 17, 33, 49:** kart çıxan kimi, başqa heç nəyə baxmadan yaz: **"Sənin üstünə ilk hansı rəng gəldi?"** Cavab: `qırmızı` / `yaşıl` / `sarı` / `heç kim`.
 5. **Bir sətir:** nə hiss etdin, harada çətin oldu, nə gözləmirdin.
@@ -91,7 +91,7 @@ Sınaq: build 27 · açıq: 50 · başlama 20:10 · bitiş 20:52
 Suallar: 1) … 2) … 3) …
 ```
 
-Sınaqdan sonra: **Ayarlar → Haqqında → JURNALI KOPYALA** et və **bütün mətni** doldurulmuş cədvəllə birlikdə **fayl və ya e-poçt** kimi göndər (çata yapışdırma: mətn 400 kB-a qədər ola bilər). Mətndə CSV sətirləri və `#replay N {…}` sətirləri var (ən yeni 20 matç). Komanda matçı bu mətndən yenidən oynadır. Jurnal həm də hər səviyyənin **ulduzunu (`stars`), vaxtını (`timeMs`), cəhd sayını (`attempt`)**, nəticəni (`outcome`), ilk keçidi (`first`) və oyun sürətini (`speed`) saxlayır: bununla əllə yazdığın cədvəlin həmin sütunları yoxlanılır. Sonra nəticə kartlarının skrinşotlarını və 17, 33, 49-un üç ekran yazısını əlavə et.
+Sınaqdan sonra: **Ayarlar → Haqqında → JURNALI KOPYALA** et və **bütün mətni** doldurulmuş cədvəllə birlikdə **fayl və ya e-poçt** kimi göndər (çata yapışdırma: mətn 400 kB-a qədər ola bilər; hər `#replay` qeydi ≤ 32 kB). Mətndə CSV sətirləri və `#replay N {…}` sətirləri var (ən yeni 20 matç). Komanda matçı bu mətndən yenidən oynadır. Jurnal həm də hər səviyyənin **ulduzunu (`stars`), vaxtını (`timeMs`), cəhd sayını (`attempt`)**, nəticəni (`outcome`), ilk keçidi (`first`) və oyun sürətini (`speed`) saxlayır: bununla əllə yazdığın cədvəlin həmin sütunları yoxlanılır. Sonra nəticə kartlarının skrinşotlarını və 17, 33, 49-un üç ekran yazısını əlavə et.
 
 ### 7. Komanda bununla nə edəcək (qısa)
 
@@ -165,7 +165,7 @@ Session header (fill once): tester · fresh / stakeholder · build · highest op
 ### 1. Before you start (3 min)
 
 1. **Build 27 or later** (the number under the app name in TestFlight). On build 26 the clock runs while the lesson card is up, so its times cannot be compared with the bot's. If the build is 26, stop and send `build 26 — playtest waits`.
-2. Run this **before RESET PROGRESS (TF-28)**, because the reset locks the levels again.
+2. Run this **before RESET PROGRESS (TF-28)**, because the reset locks the levels again. If you also do the TestFlight 20-minute box the same day, its step 11 (TF-28) comes last (`TESTFLIGHT_TEST_PLAN.md`, the note under the box).
 3. Turn airplane mode on (no ads, no notifications) and Low Power Mode off.
 4. **Step 0, before the first level: Settings → About → Diagnostics**: turn it on and **leave it on** for the whole session. The phone records each level's time, stars, attempt count, game speed (×1 / ×2) and the replay record of the newest 20 matches (the 15 levels and their retries fit). Nothing is sent by itself: you send the text at the end (§6). If the Diagnostics card already shows events (a row count), tap **CLEAR LOG** first, so the session starts at attempt 1 with no older rows.
 5. Open the map and write down the **highest open level**.
