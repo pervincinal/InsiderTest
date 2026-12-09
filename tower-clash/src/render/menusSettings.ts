@@ -160,6 +160,9 @@ function fitLine(ctx: CanvasRenderingContext2D, text: string, x: number, y: numb
  * CLEAR LOG. Spaced so every tap area (≥ 88 layout px tall at 360 wide, AUD-U1) clears COPY's and
  * PRIVACY OPTIONS' above it (tests/ui/touchTargets.test.ts). Lazy (settings chunk): the eager
  * `settingsAboutLayout` stays as it was.
+ * QA-57-1: the card's last row, under the Diagnostics block: "Licences" (the third-party notices page,
+ * public/licenses.html), drawn like "How to play" — the whole row is the tap target, a chevron disc at
+ * the right. Its tap area (88 tall at 360 wide) starts below COPY LOG / CLEAR LOG's.
  */
 export interface DiagAboutLayout extends SettingsAboutLayout {
   diagToggle: Rect;
@@ -167,9 +170,13 @@ export interface DiagAboutLayout extends SettingsAboutLayout {
   diagCountY: number | null;
   diagCopy: Rect | null;
   diagClear: Rect | null;
+  /** QA-57-1: the "Licences" row (opens public/licenses.html). */
+  licences: Rect;
 }
 
 export const DIAG_ABOUT = Object.freeze({ toggleTop: 30, rowH: 116, buttonTop: 40, buttonH: 60, actionsH: 100, gap: 20 });
+/** QA-57-1: the "Licences" row: its top under the hairline, the space it takes, its height (= SETTINGS.howto's). */
+export const LICENCES_ABOUT = Object.freeze({ top: 30, rowH: 94, h: 64 });
 
 export function withDiagnostics(about: SettingsAboutLayout, actions: boolean): DiagAboutLayout {
   const card = about.card;
@@ -186,7 +193,18 @@ export function withDiagnostics(about: SettingsAboutLayout, actions: boolean): D
     diagClear = { x: SETTINGS.labelX + w + DIAG_ABOUT.gap, y: y + DIAG_ABOUT.buttonTop, w, h: DIAG_ABOUT.buttonH };
     y += DIAG_ABOUT.actionsH;
   }
-  return { ...about, card: { ...card, h: y + 22 - card.y }, diagToggle, diagCountY, diagCopy, diagClear };
+  const licences: Rect = { x: SETTINGS.howto.x, y: y + LICENCES_ABOUT.top, w: SETTINGS.howto.w, h: LICENCES_ABOUT.h };
+  y += LICENCES_ABOUT.rowH;
+  return { ...about, card: { ...card, h: y + 22 - card.y }, diagToggle, diagCountY, diagCopy, diagClear, licences };
+}
+
+/** QA-57-1: hairline, "Licences" over its line, a chevron disc at the right (the "How to play" row's look). */
+function drawLicencesRow(ctx: CanvasRenderingContext2D, pal: Palette, r: Rect, pressed: boolean): void {
+  ctx.fillStyle = 'rgba(30, 42, 68, 0.1)';
+  ctx.fillRect(SETTINGS.about.x + 28, r.y - LICENCES_ABOUT.top + 6, SETTINGS.about.w - 56, 2);
+  const label: Rect = { x: r.x + r.w - 70, y: r.y + 4, w: 70, h: 56 };
+  settingsRow(ctx, pal, label, t('settings.licences'), t('settings.licencesSub'), false);
+  drawChevronDisc(ctx, pal, r.x + r.w - 36, r.y + r.h / 2 - 2, 24, pressed);
 }
 
 function drawDiagBlock(ctx: CanvasRenderingContext2D, pal: Palette, ab: DiagAboutLayout, o: SettingsOpts, diag: { on: boolean; rows: number }): void {
@@ -240,6 +258,7 @@ function drawAboutCard(ctx: CanvasRenderingContext2D, pal: Palette, o: SettingsO
     drawButton(ctx, pal, ab.privacy, t('settings.privacy'), { fontPx: 22, pressed: o.pressed === ab.privacy });
   }
   if (o.diag && 'diagToggle' in ab) drawDiagBlock(ctx, pal, ab, o, o.diag);
+  if ('licences' in ab) drawLicencesRow(ctx, pal, ab.licences, o.pressed === ab.licences);
 }
 
 export function drawSettings(view: View, pal: Palette, o: SettingsOpts): void {

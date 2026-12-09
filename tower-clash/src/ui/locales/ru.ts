@@ -194,6 +194,10 @@ export const ru: Dictionary = {
   'settings.logCopyFailed': 'Не удалось скопировать журнал',
   'settings.logCleared': 'Журнал диагностики очищен',
   'settings.logClearFailed': 'Не удалось очистить журнал — проверьте хранилище',
+  // QA-57-1: Settings → About → Licences (opens public/licenses.html, the third-party notices)
+  'settings.licences': 'Лицензии',
+  'settings.licencesSub': 'Открытое ПО и шрифты',
+  'settings.licencesFailed': 'Не удалось открыть страницу лицензий',
 
   'achievements.title': 'ДОСТИЖЕНИЯ',
   'achievements.summary': 'Открыто {unlocked} из {total}  ·  {crystals|получен|получено|получено} {crystals} {crystals|кристалл|кристалла|кристаллов}',

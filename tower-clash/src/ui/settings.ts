@@ -3,7 +3,8 @@
  * override), the "How to play" card (FE-3), UI language, the team-colour set (FE-14), text size (AUD-U2),
  * Vibration (AUD-U20) and Screen shake (AUD-F18) and a two-step
  * reset of the progress; the About card shows the version, the store support id (COPY), the ads
- * SDK's privacy options (native) and the opt-in Diagnostics log (AUD-B6: switch, COPY LOG, CLEAR LOG).
+ * SDK's privacy options (native), the opt-in Diagnostics log (AUD-B6: switch, COPY LOG, CLEAR LOG) and
+ * (QA-57-1) the "Licences" row that opens the third-party notices page (public/licenses.html).
  * Every change persists immediately; BACK returns to the screen that opened it (title, or the
  * paused play screen). Loaded lazily with its drawing (PERF-1, src/ui/lazyScreens.ts).
  */
@@ -44,6 +45,20 @@ interface SupportIdExt {
   getSupportId?: () => Promise<string | null> | string | null;
 }
 
+/**
+ * QA-57-1: the third-party notices page. The web opens the copy shipped next to the game (public/ →
+ * dist/) in a new tab, so the game keeps its state. The store apps open the published copy: in the
+ * Capacitor WebView a page of the app's own origin would replace the game (iOS has no back), while
+ * an outside URL goes to the system browser.
+ */
+export const LICENCES_PATH = './licenses.html';
+export const LICENCES_URL = 'https://pervincinal.github.io/InsiderTest/licenses.html';
+
+/** Where the "Licences" row points on this platform. */
+export function licencesHref(native: boolean = isNative()): string {
+  return native ? LICENCES_URL : LICENCES_PATH;
+}
+
 /** AUD-Q8: taps on the About card's version row, within this many ms, that switch the frame-time overlay (TF-13). */
 export const VERSION_TAPS = 5;
 export const VERSION_TAP_WINDOW_MS = 2000;
@@ -58,7 +73,7 @@ export function versionRowOf(about: SettingsAboutLayout): Rect {
  * `probeNative()` resolves asynchronously and `relayout()` replaces the About card's rects with new
  * objects, so a press that straddles it would otherwise match nothing at `up()`.
  */
-type HitKind = 'back' | 'music' | 'sound' | 'colorBlind' | 'motion' | 'howto' | 'language' | 'tones' | 'textSize' | 'haptics' | 'shake' | 'reset' | 'copy' | 'privacy' | 'diagToggle' | 'diagCopy' | 'diagClear' | 'version' | 'confirmYes' | 'confirmNo';
+type HitKind = 'back' | 'music' | 'sound' | 'colorBlind' | 'motion' | 'howto' | 'language' | 'tones' | 'textSize' | 'haptics' | 'shake' | 'reset' | 'copy' | 'privacy' | 'diagToggle' | 'diagCopy' | 'diagClear' | 'licences' | 'version' | 'confirmYes' | 'confirmNo';
 
 interface SettingsHit {
   kind: HitKind;
@@ -117,6 +132,11 @@ export class SettingsScreen implements Screen {
   /** AUD-B6: the Diagnostics block's rects (layout px; e2e), and the row count it shows. */
   get diagInfo(): { toggle: Rect; copy: Rect | null; clear: Rect | null; rows: number; on: boolean } {
     return { toggle: this.about.diagToggle, copy: this.about.diagCopy, clear: this.about.diagClear, rows: this.diagRowCount, on: this.diagnosticsOn };
+  }
+
+  /** QA-57-1: the About card's "Licences" row (layout px; tests / e2e). */
+  get licencesRow(): Rect {
+    return this.about.licences;
   }
 
   get isConfirming(): boolean {
@@ -260,6 +280,7 @@ export class SettingsScreen implements Screen {
     list.push({ kind: 'diagToggle', rect: this.about.diagToggle });
     if (this.about.diagCopy) list.push({ kind: 'diagCopy', rect: this.about.diagCopy });
     if (this.about.diagClear) list.push({ kind: 'diagClear', rect: this.about.diagClear });
+    list.push({ kind: 'licences', rect: this.about.licences }); // QA-57-1
     list.push({ kind: 'version', rect: this.versionRect }); // last: COPY's tap area reaches up into the row and wins there
     return list;
   }
@@ -336,6 +357,18 @@ export class SettingsScreen implements Screen {
     this.relayout();
     if (ok) this.toast.show(t('settings.logCleared'), 'ok', this.nowMs);
     else this.toast.show(t('settings.logClearFailed'), 'error', this.nowMs);
+  }
+
+  /**
+   * QA-57-1: open the licences page (`licencesHref`). A web browser that refuses the new tab (a
+   * popup blocker: `window.open` answers null) says so; the WebView may answer null after it handed
+   * the URL to the system browser, so the store apps never toast.
+   */
+  openLicences(): void {
+    const native = isNative();
+    const opened = typeof window !== 'undefined' && typeof window.open === 'function' ? window.open(licencesHref(native), '_blank') : null;
+    if (opened) opened.opener = null;
+    else if (!native) this.toast.show(t('settings.licencesFailed'), 'error', this.nowMs);
   }
 
   /** Open the ads SDK's privacy options form (UMP); no-op when the provider has none. */
@@ -450,6 +483,11 @@ export class SettingsScreen implements Screen {
     if (kind === 'privacy') {
       playSfx('button');
       this.openPrivacyOptions();
+      return;
+    }
+    if (kind === 'licences') {
+      playSfx('button');
+      this.openLicences();
       return;
     }
     if (kind === 'diagToggle') {

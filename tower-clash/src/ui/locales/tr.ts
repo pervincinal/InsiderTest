@@ -194,6 +194,10 @@ export const tr: Dictionary = {
   'settings.logCopyFailed': 'Günlük kopyalanamadı',
   'settings.logCleared': 'Tanılama günlüğü temizlendi',
   'settings.logClearFailed': 'Günlük temizlenemedi — depolamayı kontrol et',
+  // QA-57-1: Settings → About → Licences (opens public/licenses.html, the third-party notices)
+  'settings.licences': 'Lisanslar',
+  'settings.licencesSub': 'Açık kaynak yazılımlar ve yazı tipleri',
+  'settings.licencesFailed': 'Lisanslar sayfası açılamadı',
 
   'achievements.title': 'BAŞARIMLAR',
   'achievements.summary': '{unlocked}/{total} açıldı  ·  {crystals} kristal kazanıldı',

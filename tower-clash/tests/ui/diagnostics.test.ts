@@ -460,7 +460,9 @@ describe('the settings screen (About card)', () => {
       expect(cy(d.diagCopy!) - cy(d.diagToggle)).toBeGreaterThanOrEqual(88);
       expect(d.diagClear!.x - (d.diagCopy!.x + d.diagCopy!.w)).toBeGreaterThan(0);
       expect(d.diagClear!.x + d.diagClear!.w).toBeLessThanOrEqual(about.card.x + about.card.w - 30);
-      expect(d.card.y + d.card.h).toBe(d.diagCopy!.y + d.diagCopy!.h + 22);
+      // QA-57-1: the Licences row is the card's last; the Diagnostics block ends above it
+      expect(d.licences.y).toBe(d.diagCopy!.y + d.diagCopy!.h + 30);
+      expect(d.card.y + d.card.h).toBe(d.licences.y + d.licences.h + 22);
       expect(withDiagnostics(about, false).diagCopy).toBeNull();
     }
   });

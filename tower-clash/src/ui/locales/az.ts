@@ -194,6 +194,10 @@ export const az: Dictionary = {
   'settings.logCopyFailed': 'Jurnal kopyalanmadı',
   'settings.logCleared': 'Diaqnostika jurnalı təmizləndi',
   'settings.logClearFailed': 'Jurnal təmizlənmədi — yaddaşı yoxla',
+  // QA-57-1: Settings → About → Licences (opens public/licenses.html, the third-party notices)
+  'settings.licences': 'Lisenziyalar',
+  'settings.licencesSub': 'Açıq mənbəli proqramlar və şriftlər',
+  'settings.licencesFailed': 'Lisenziyalar səhifəsi açılmadı',
 
   'achievements.title': 'NAİLİYYƏTLƏR',
   'achievements.summary': '{unlocked}/{total} açılıb  ·  {crystals} kristal qazanılıb',

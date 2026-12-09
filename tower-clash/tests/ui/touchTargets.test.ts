@@ -168,6 +168,7 @@ function settings(): Target[] {
     t('about.diagToggle', about.diagToggle, body),
     t('about.diagCopy', about.diagCopy!, body),
     t('about.diagClear', about.diagClear!, body),
+    t('about.licences', about.licences, body), // QA-57-1
   ];
 }
 

@@ -130,6 +130,10 @@ export const enMenus = {
   'settings.logCopyFailed': 'Could not copy the log',
   'settings.logCleared': 'Diagnostics log cleared',
   'settings.logClearFailed': 'Log could not be cleared — check storage',
+  // QA-57-1: Settings → About → Licences (opens public/licenses.html, the third-party notices)
+  'settings.licences': 'Licences',
+  'settings.licencesSub': 'Open-source software and fonts',
+  'settings.licencesFailed': 'Could not open the licences page',
 
   'achievements.title': 'ACHIEVEMENTS',
   'achievements.summary': '{unlocked} of {total} unlocked  ·  {crystals} {crystals|crystal|crystals} earned',
