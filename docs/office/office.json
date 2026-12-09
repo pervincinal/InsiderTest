@@ -1,6 +1,6 @@
 {
   "board": {
-    "title": "Lövhə · 8 dekabr, gün 81",
+    "title": "Lövhə · 9 dekabr, gün 82",
     "stats": [
       {
         "b": "build 27",
@@ -11,7 +11,7 @@
         "s": "səviyyə bot ilə keçir"
       },
       {
-        "b": "3098",
+        "b": "3111",
         "s": "unit test, e2e 199 + 4 + 7 + WebKit + soak"
       },
       {
@@ -19,11 +19,11 @@
         "s": "ilk yükləmə (büdcə 82, boşluq 0,4 kB); hiss balı 13/14"
       },
       {
-        "b": "56 gün",
+        "b": "57 gün",
         "s": "rəyin gözlənilir"
       }
     ],
-    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 79–81). Statuslar 8 dekabr vəziyyətidir."
+    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 80–82). Statuslar 9 dekabr vəziyyətidir."
   },
   "team": [
     {
@@ -42,11 +42,11 @@
         "build nömrəsi, commit və push"
       ],
       "recent": [
+        "Gün 82: buraxılışdan əvvəl iki yoxlama — asılılıq və lisenziya auditi (oyunda 0 təhlükəsizlik xəbərdarlığı, hamısı icazəli lisenziyalar, amma tətbiq heç birini qeyd etmirdi → Lisenziyalar səhifəsi əlavə edildi) və sənədlərin uyğunluğu (TestFlight mətni jurnalı playtest-dən sonra silməyi deyirdi — düzəldildi); artefakt v94.",
         "Gün 81: dünənki CI ilişməsinin ovu — oyun kodunda səbəb yoxdur (70 ölçülmüş təkrar, ən uzun tapşırıq 170 ms), növbəti dəfə üçün dayanma dökümü zənginləşdirildi; playtest qeydlərinin ölçüsü yoxlandı — vərəqin heç bir matçı 32 kB həddini keçmir; oyun kodu dəyişməyib.",
-        "Gün 80: playtest günü quru məşqi 4 — düzəldilmiş alətlərlə uçdan-uca keçdi, 15 səviyyənin hash-ı dry run 3 ilə eyni; üç kiçik alət qüsuru eyni gün düzəldildi; QA-35 (brauzerin ilişməsi) 32 gündən sonra CI-də bir dəfə təkrarlandı — yenidən açıldı; oyun kodu dəyişməyib.",
-        "Gün 79: iyirminci (son) kod baxışı — playtest günü və build 27 sorğusunun alətləri: 10 tapıntı (playtest jurnalının yoxlanması başqa qovluqdan uğursuz olurdu, qərar aləti hər vərəqi 0,1 s yuvarlaqlaşdırmaya görə rədd edirdi, mənbə xəritəsi təmizləyicisi səhv qovluqda bütün layihəni silə bilərdi), hamısı eyni gün bağlandı; baxış dövrünün yekunu yazıldı (20 baxış, 148 tapıntı); oyun kodu dəyişməyib (artefakt v93)."
+        "Gün 80: playtest günü quru məşqi 4 — düzəldilmiş alətlərlə uçdan-uca keçdi, 15 səviyyənin hash-ı dry run 3 ilə eyni; üç kiçik alət qüsuru eyni gün düzəldildi; QA-35 (brauzerin ilişməsi) 32 gündən sonra CI-də bir dəfə təkrarlandı — yenidən açıldı; oyun kodu dəyişməyib."
       ],
-      "status": "Bu gün işlədi · sabah gün 82 (sakit rejim)"
+      "status": "Bu gün işlədi · sabah gün 83 (sakit rejim)"
     },
     {
       "id": "game-designer",
@@ -93,7 +93,7 @@
       "role": "Ekranlar və toxunuş",
       "color": "#e0702e",
       "tag": "gözləyir",
-      "cls": "wait",
+      "cls": "",
       "does": "Oyunçunun gördüyü və toxunduğu hər şey: canvas çəkimi, HUD, menyular, nişanlar, toxunuş jestləri, save/yükləmə, PWA. Hər dəyişiklik 360×640 və 430×932 ekranlarda kadrlarla və qoruyucu testlərlə yoxlanır.",
       "owns": [
         "src/render/",
@@ -102,11 +102,11 @@
         "src/main.ts"
       ],
       "recent": [
+        "Gün 82: QA-57-1 (opus) — üçüncü tərəf bildirişləri: public/licenses.html (hər paketin lisenziyası, kilidli versiyalarla), Parametrlər → Haqqında → \"Lisenziyalar\" sətri, dəstək səhifəsindən link; +13 test (hər işləmə asılılığının sətri olmalıdır).",
         "Gün 76: REV-116/117/122 (fable) — tarix açarı yoxlanır (çökmə yox), köhnə günə yazılan qalibiyyət öz qeydini saxlayır (həftəlik kristal iki dəfə ödənmir), rədd edilən paylaşma \"saxlandı\" demir; REV-118…121, 123 (opus) — cəm formaları onluq vergülü düz oxuyur, how-to klaviatura ilə bağlananda klik səsi, 2-ci səviyyənin tədarük xətti dərsi bütün qüllələri yoxlayır, nailiyyət ekranı sətirləri bir dəfə qurur; +16 test, eager +36 B.",
-        "Gün 75: REV-109…113 (fable) — DAVAM ET geri sarması nailiyyət faktlarını da geri sarır (ləğv olunan 20 saniyədəki qala tutuşu artıq nailiyyət vermir), pulsuz yükləmə videosunun xətası matçı dondurmur, hava zərbəsi \"başqa yerə toxun\" ilə həqiqətən ləğv olur, arxa plan fasiləsi dayanma kartının altına girmir, işləyən buster PULSUZ nişanı göstərmir; REV-108/114 (opus) — nəticə anında və fasilə kartı üstündə bildiriş çəkilir, AXINLAR nişanı matç bitəndə sönür; +13 test, eager +4 B.",
-        "Gün 74: REV-99/104 (fable) — platformanın sürüşmə ortasında ləğv etdiyi toxunuş boş yerdə axın kəsmir (çatılmış qülləyə yenə bağlayır), canlı toxunuşsuz qaldırma toxunuş sayılmır; REV-100…107 (opus) — klaviatura halqası yerində qalır, keçid zamanı canlı toxunuş yeni ekrana sızmır, başlıq düymələri yalnız basılan düymədə buraxanda işləyir, gündəlik sandıq rədd edilən videodan sonra ilişmir, how-to kartında bildirişlər itmir; +15 test, eager +21 B."
+        "Gün 75: REV-109…113 (fable) — DAVAM ET geri sarması nailiyyət faktlarını da geri sarır (ləğv olunan 20 saniyədəki qala tutuşu artıq nailiyyət vermir), pulsuz yükləmə videosunun xətası matçı dondurmur, hava zərbəsi \"başqa yerə toxun\" ilə həqiqətən ləğv olur, arxa plan fasiləsi dayanma kartının altına girmir, işləyən buster PULSUZ nişanı göstərmir; REV-108/114 (opus) — nəticə anında və fasilə kartı üstündə bildiriş çəkilir, AXINLAR nişanı matç bitəndə sönür; +13 test, eager +4 B."
       ],
-      "status": "Gözləyir · sakit rejim"
+      "status": "Bu gün işlədi (opus)"
     },
     {
       "id": "ai-engineer",
@@ -161,11 +161,11 @@
         "Bugs bölməsi"
       ],
       "recent": [
+        "Gün 82: QA-57 (sonnet) — asılılıq + lisenziya auditi: oyunda 0 xəbərdarlıq, işləmə asılılıqları dəqiq kilidli, hamısı MIT / ISC / 0BSD; 29 dev-alət xəbərdarlığı (oyuna çatmır) buraxılışdan sonra; QA-52 bağlandı.",
         "Gün 81: QA-35-R ovu (fable) — səbəb tapılmadı, tələ qalır; QA-35-R1 (fable) — dayanma dökümü: son cavab, renderer fırlanır / bloklanıb, JS-dədirsə dayandırma + post-mortem, istəyə görə dəqiq stack; QA-56 (sonnet) — 225 vərəq matçının heç biri 32 kB-ı keçmir (maks 24,9 kB).",
-        "Gün 80: QA-54 quru məşq 4 (19/19 MATCH hər iki qovluqdan, hash-lar eyni), QA-54-1…3 düzəldi (15 səviyyəlik §B faylı artıq işləyir, ölçüdən düşən qeyd düzgün adlanır); QA-55 qeyri-sabitlik taraması 4 — 932 təkrar, 0 uğursuz; QA-35-R açıldı.",
-        "Gün 79: QA-53-1 — verify işi də konteynerdə, brauzer yalnız WebKit işində quraşdırılır; REV-138…140, 142, 147 (fable) — playtest:log --verify istənilən qovluqdan, bot hüceyrəsi ms dəqiqliyi + 50 ms tolerantlıq, --max-ms yoxlanır, ziddiyyətli zolaq \"Dizayner qərar verir\", qeydsiz --verify uğursuz; quru məşqdə nəticələr eyni; +11 test."
+        "Gün 80: QA-54 quru məşq 4 (19/19 MATCH hər iki qovluqdan, hash-lar eyni), QA-54-1…3 düzəldi (15 səviyyəlik §B faylı artıq işləyir, ölçüdən düşən qeyd düzgün adlanır); QA-55 qeyri-sabitlik taraması 4 — 932 təkrar, 0 uğursuz; QA-35-R açıldı."
       ],
-      "status": "Bu gün işlədi (fable + sonnet)"
+      "status": "Bu gün işlədi (sonnet)"
     },
     {
       "id": "tech-artist",
@@ -223,9 +223,9 @@
         "fastlane/"
       ],
       "recent": [
+        "Gün 82: DOC-14 (sonnet) — sənəd uyğunluğu: \"Nəyi test etməli\" jurnalı oyundan SONRA təmizləməyi deyirdi (playtest jurnalını silərdi) → 1-ci addıma köçdü; jurnal fayl / e-poçtla; 15 CSV sütunu; build 27 günü üçün bir ardıcıllıq; köhnə build nömrələri; PUB-56.",
         "Gün 81: PUB-55 (sonnet) — build 27 qeydləri \"Gün 72–80\".",
-        "Gün 80: PUB-54 + DOC-13 (sonnet) — build 27 qeydləri \"Gün 72–79\" (baxış dövrü bağlandı), buraxılış siyahısı 7 dekabra (20 baxış, 148 / 137, 9 yamaq), PLAN.md 7 dekabr vəziyyəti.",
-        "Gün 79: PUB-53 (sonnet) — build 27 buraxılış qeydləri bloku \"Gün 72–78\" (sim-in ikinci baxışı, CI konteyneri), buraxılış siyahısı 6 dekabra (19 baxış, 138 / 129)."
+        "Gün 80: PUB-54 + DOC-13 (sonnet) — build 27 qeydləri \"Gün 72–79\" (baxış dövrü bağlandı), buraxılış siyahısı 7 dekabra (20 baxış, 148 / 137, 9 yamaq), PLAN.md 7 dekabr vəziyyəti."
       ],
       "status": "Bu gün işlədi (sonnet)"
     },
@@ -263,9 +263,9 @@
         "qərarlar (defaultlar hesabatda)"
       ],
       "recent": [
+        "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu) və AUD-Q1 / A2 (cihaz yoxlaması + playtest vərəqi). Sənədlər yoxlandı: build 27 günü üçün addımlar indi hər yerdə eynidir.",
         "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu) və AUD-Q1 / A2 (cihaz yoxlaması + playtest vərəqi). Playtest qeydləri ölçüldü: vərəqin heç bir matçı yoxlamanı itirmir.",
-        "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu) və AUD-Q1 / A2 (cihaz yoxlaması + playtest vərəqi). Playtest günü alətləri dördüncü quru məşqdən keçdi.",
-        "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu) və AUD-Q1 / A2 (cihaz yoxlaması + playtest vərəqi). Kod baxışı dövrü bağlandı: 20 baxış, 148 tapıntı; playtest günü alətləri təmizləndi."
+        "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu) və AUD-Q1 / A2 (cihaz yoxlaması + playtest vərəqi). Playtest günü alətləri dördüncü quru məşqdən keçdi."
       ],
       "status": "Səndə: Apple müqaviləsi + cihaz yoxlaması (P0) + playtest vərəqi"
     }
@@ -307,31 +307,32 @@
       ]
     },
     {
-      "title": "Gün 81 — bağlandı (8 dekabr)",
+      "title": "Gün 82 — bağlandı (9 dekabr)",
       "items": [
         {
-          "id": "QA-35-R · QA-35-R1",
+          "id": "QA-57 · QA-57-1",
           "p": "p2",
           "own": [
+            "qa-engineer",
+            "frontend-engineer"
+          ],
+          "day": "bağlı",
+          "t": "Asılılıq + lisenziya auditi; tətbiqdə Lisenziyalar səhifəsi."
+        },
+        {
+          "id": "DOC-14 · PUB-56 · QA-52",
+          "p": "p2",
+          "own": [
+            "publisher",
             "qa-engineer"
           ],
           "day": "bağlı",
-          "t": "CI ilişməsinin ovu (səbəb yox, tələ qalır) və zənginləşdirilmiş dayanma dökümü."
-        },
-        {
-          "id": "QA-56 · PUB-55",
-          "p": "p3",
-          "own": [
-            "qa-engineer",
-            "publisher"
-          ],
-          "day": "bağlı",
-          "t": "Replay qeyd ölçüsü sorğusu (32 kB kifayətdir); build 27 qeydləri."
+          "t": "Sənəd uyğunluğu (jurnalın səhvən silinməsi düzəldildi); build 27 qeydləri; QA-52 bağlandı."
         }
       ]
     },
     {
-      "title": "Gün 82",
+      "title": "Gün 83",
       "items": [
         {
           "id": "CI",
@@ -339,7 +340,7 @@
           "own": [
             "producer"
           ],
-          "day": "gün 82",
+          "day": "gün 83",
           "t": "Sakit rejim: CI izləmə — MM-15 və playtest gözlənilir."
         },
         {
