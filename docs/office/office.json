@@ -1,6 +1,6 @@
 {
   "board": {
-    "title": "Lövhə · 9 dekabr, gün 82",
+    "title": "Lövhə · 10 dekabr, gün 83",
     "stats": [
       {
         "b": "build 27",
@@ -19,11 +19,11 @@
         "s": "ilk yükləmə (büdcə 82, boşluq 0,4 kB); hiss balı 13/14"
       },
       {
-        "b": "57 gün",
+        "b": "58 gün",
         "s": "rəyin gözlənilir"
       }
     ],
-    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 80–82). Statuslar 9 dekabr vəziyyətidir."
+    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 81–83). Statuslar 10 dekabr vəziyyətidir."
   },
   "team": [
     {
@@ -42,11 +42,11 @@
         "build nömrəsi, commit və push"
       ],
       "recent": [
+        "Gün 83: sakit gün — Lisenziyalar səhifəsinin 3 faktı mənbədən yoxlanıb düzəldildi (RevenueCat illəri, Cordova NOTICE ili, əksik ionfilesystem sətri); build 27 günü üçün 1 səhifəlik AZ bələdçi; artefakt v95.",
         "Gün 82: buraxılışdan əvvəl iki yoxlama — asılılıq və lisenziya auditi (oyunda 0 təhlükəsizlik xəbərdarlığı, hamısı icazəli lisenziyalar, amma tətbiq heç birini qeyd etmirdi → Lisenziyalar səhifəsi əlavə edildi) və sənədlərin uyğunluğu (TestFlight mətni jurnalı playtest-dən sonra silməyi deyirdi — düzəldildi); artefakt v94.",
-        "Gün 81: dünənki CI ilişməsinin ovu — oyun kodunda səbəb yoxdur (70 ölçülmüş təkrar, ən uzun tapşırıq 170 ms), növbəti dəfə üçün dayanma dökümü zənginləşdirildi; playtest qeydlərinin ölçüsü yoxlandı — vərəqin heç bir matçı 32 kB həddini keçmir; oyun kodu dəyişməyib.",
-        "Gün 80: playtest günü quru məşqi 4 — düzəldilmiş alətlərlə uçdan-uca keçdi, 15 səviyyənin hash-ı dry run 3 ilə eyni; üç kiçik alət qüsuru eyni gün düzəldildi; QA-35 (brauzerin ilişməsi) 32 gündən sonra CI-də bir dəfə təkrarlandı — yenidən açıldı; oyun kodu dəyişməyib."
+        "Gün 81: dünənki CI ilişməsinin ovu — oyun kodunda səbəb yoxdur (70 ölçülmüş təkrar, ən uzun tapşırıq 170 ms), növbəti dəfə üçün dayanma dökümü zənginləşdirildi; playtest qeydlərinin ölçüsü yoxlandı — vərəqin heç bir matçı 32 kB həddini keçmir; oyun kodu dəyişməyib."
       ],
-      "status": "Bu gün işlədi · sabah gün 83 (sakit rejim)"
+      "status": "Bu gün işlədi · sabah gün 84 (sakit rejim)"
     },
     {
       "id": "game-designer",
@@ -223,9 +223,9 @@
         "fastlane/"
       ],
       "recent": [
+        "Gün 83: PUB-57 (sonnet) — build 27 qeydləri \"Gün 72–82\", Lisenziyalar sətri [sınaqçı] qeydi ilə; \"Nəyi test etməli\" 5-ci addıma Lisenziyalar toxunuşu. GUIDE-1 — docs/publishing/BUILD27_DAY_AZ.md: 6 addımda sənin build 27 günün.",
         "Gün 82: DOC-14 (sonnet) — sənəd uyğunluğu: \"Nəyi test etməli\" jurnalı oyundan SONRA təmizləməyi deyirdi (playtest jurnalını silərdi) → 1-ci addıma köçdü; jurnal fayl / e-poçtla; 15 CSV sütunu; build 27 günü üçün bir ardıcıllıq; köhnə build nömrələri; PUB-56.",
-        "Gün 81: PUB-55 (sonnet) — build 27 qeydləri \"Gün 72–80\".",
-        "Gün 80: PUB-54 + DOC-13 (sonnet) — build 27 qeydləri \"Gün 72–79\" (baxış dövrü bağlandı), buraxılış siyahısı 7 dekabra (20 baxış, 148 / 137, 9 yamaq), PLAN.md 7 dekabr vəziyyəti."
+        "Gün 81: PUB-55 (sonnet) — build 27 qeydləri \"Gün 72–80\"."
       ],
       "status": "Bu gün işlədi (sonnet)"
     },
@@ -263,9 +263,9 @@
         "qərarlar (defaultlar hesabatda)"
       ],
       "recent": [
+        "Səndə: MM-15 (Apple PLA → build 27 sorğusu) və AUD-Q1 / A2. Bütün addımlar bir səhifədə: docs/publishing/BUILD27_DAY_AZ.md.",
         "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu) və AUD-Q1 / A2 (cihaz yoxlaması + playtest vərəqi). Sənədlər yoxlandı: build 27 günü üçün addımlar indi hər yerdə eynidir.",
-        "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu) və AUD-Q1 / A2 (cihaz yoxlaması + playtest vərəqi). Playtest qeydləri ölçüldü: vərəqin heç bir matçı yoxlamanı itirmir.",
-        "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu) və AUD-Q1 / A2 (cihaz yoxlaması + playtest vərəqi). Playtest günü alətləri dördüncü quru məşqdən keçdi."
+        "Səndə: MM-15 (Apple PLA müqaviləsi → build 27 sorğusu) və AUD-Q1 / A2 (cihaz yoxlaması + playtest vərəqi). Playtest qeydləri ölçüldü: vərəqin heç bir matçı yoxlamanı itirmir."
       ],
       "status": "Səndə: Apple müqaviləsi + cihaz yoxlaması (P0) + playtest vərəqi"
     }
@@ -307,32 +307,30 @@
       ]
     },
     {
-      "title": "Gün 82 — bağlandı (9 dekabr)",
+      "title": "Gün 83 — bağlandı (10 dekabr)",
       "items": [
         {
-          "id": "QA-57 · QA-57-1",
+          "id": "QA-57-4 (oflayn hissə)",
           "p": "p2",
           "own": [
-            "qa-engineer",
-            "frontend-engineer"
+            "producer"
           ],
           "day": "bağlı",
-          "t": "Asılılıq + lisenziya auditi; tətbiqdə Lisenziyalar səhifəsi."
+          "t": "Lisenziyalar səhifəsi: RevenueCat native SDK, Cordova NOTICE, ionfilesystem-android sətri mənbədən düzəldildi. Qalan: AdMob şərtləri URL-i + telefonda toxunuş."
         },
         {
-          "id": "DOC-14 · PUB-56 · QA-52",
+          "id": "PUB-57 · GUIDE-1",
           "p": "p2",
           "own": [
-            "publisher",
-            "qa-engineer"
+            "publisher"
           ],
           "day": "bağlı",
-          "t": "Sənəd uyğunluğu (jurnalın səhvən silinməsi düzəldildi); build 27 qeydləri; QA-52 bağlandı."
+          "t": "Build 27 qeydləri; 1 səhifəlik build 27 günü bələdçisi (AZ)."
         }
       ]
     },
     {
-      "title": "Gün 83",
+      "title": "Gün 84",
       "items": [
         {
           "id": "CI",
@@ -340,7 +338,7 @@
           "own": [
             "producer"
           ],
-          "day": "gün 83",
+          "day": "gün 84",
           "t": "Sakit rejim: CI izləmə — MM-15 və playtest gözlənilir."
         },
         {
