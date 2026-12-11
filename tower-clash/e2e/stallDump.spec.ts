@@ -14,6 +14,10 @@ import type { RendererProbe, ScreenStallDump, StackProbe } from './helpers/scree
  * The hung tests deliberately leave their page stuck (a `while (true) {}`, once or every frame, and a sync
  * XHR that is never answered); the context teardown kills the renderer. Each costs the 3 s poll + the 5 s
  * dump evaluate + the probe (1–3 s). Chromium only: the probe is CDP (other engines get `skipped: …`).
+ *
+ * QA-35-R2: every test also prints one `[qa35-r2]` line (browser version, case, renderer verdict, stack path)
+ * BEFORE its assertions, so a CI log read through grep settles which half of the probe works on that build even
+ * when a test fails. `.github/workflows/tower-clash-qa35-selftest.yml` runs this file in CI's Playwright image.
  */
 
 const SELFTEST = process.env.QA35_DUMP_SELFTEST === '1';
@@ -43,12 +47,35 @@ async function failingDump(page: Page, timeout: number): Promise<{ dump: ScreenS
   return { dump: JSON.parse(json) as ScreenStallDump, message, tookMs };
 }
 
+/** QA-35-R2: the dump as one grep-able line (the JSON printed above it is the full record). Never throws. */
+function r2Line(page: Page, label: string, dump: ScreenStallDump, tookMs: number): void {
+  const browser = page.context().browser();
+  const r = dump.renderer;
+  const renderer =
+    r === undefined
+      ? 'absent'
+      : typeof r === 'string'
+        ? `UNREAD(${r})`
+        : `${r.verdict} maxCoreShare=${Math.max(...r.processes.map((p) => p.coreShare ?? 0), 0).toFixed(2)} gapMs=${r.gapMs} processes=${r.processes.length} matched=${JSON.stringify(r.matched)}`;
+  const s = dump.stack;
+  const stack =
+    s === undefined
+      ? 'absent'
+      : typeof s === 'string'
+        ? `UNREAD(${s})`
+        : `inJs=${s.inJs} armed=${s.armed} answeredAfterMs=${s.answeredAfterMs} terminations=${s.terminations ?? '-'} recovered=${s.recovered ?? '-'} afterTerminate=${s.afterTerminate ? 'sampled' : '-'} frames=${s.frames.length}/${s.totalFrames} top=${s.frames[0] ?? '-'}`;
+  console.log(
+    `[qa35-r2] ${browser?.browserType().name() ?? '?'}=${browser?.version() ?? '?'} case=${label} tookMs=${tookMs} hung=${dump.hung} hungProbeMs=${dump.hungProbeMs ?? '-'} answers=${dump.lastAnswer?.answers ?? '-'}/${dump.lastAnswer?.asked ?? '-'} | renderer: ${renderer} | stack: ${stack}`,
+  );
+}
+
 if (SELFTEST) {
   test.describe('stall dump self-test (QA-35-R1, QA35_DUMP_SELFTEST=1)', () => {
     test('a live page on the wrong screen: lastAnswer, no renderer / stack fields', async ({ page }) => {
       await boot(page);
       const { dump, message, tookMs } = await failingDump(page, 2_000);
       console.log(`[selftest] alive dump after ${tookMs} ms:\n${JSON.stringify(dump, null, 2)}`);
+      r2Line(page, 'alive', dump, tookMs);
       expect(message).toContain('Received: "title"');
       expect(dump.hung).toBe(false);
       expect(dump.surface).toBe(true);
@@ -106,6 +133,7 @@ if (SELFTEST) {
       await wait(200);
       const { dump, tookMs } = await failingDump(page, 3_000);
       console.log(`[selftest] hung (armed) dump after ${tookMs} ms:\n${JSON.stringify(dump, null, 2)}`);
+      r2Line(page, 'one-off-armed', dump, tookMs);
       const stack = expectSpinning(dump);
       expect(stack.armed).toBe(true);
       expect(stack.terminations).toBeUndefined();
@@ -120,6 +148,7 @@ if (SELFTEST) {
       await wait(200);
       const { dump, tookMs } = await failingDump(page, 3_000);
       console.log(`[selftest] hung (one-off, un-armed) dump after ${tookMs} ms:\n${JSON.stringify(dump, null, 2)}`);
+      r2Line(page, 'one-off-unarmed', dump, tookMs);
       const stack = expectSpinning(dump);
       expect(stack.armed).toBe(false);
       expect(stack.terminations ?? 0).toBeGreaterThanOrEqual(1);
@@ -154,6 +183,7 @@ if (SELFTEST) {
       await spinInTheFrameLoop(page);
       const { dump, tookMs } = await failingDump(page, 3_000);
       console.log(`[selftest] hung (game frame, armed) dump after ${tookMs} ms:\n${JSON.stringify(dump, null, 2)}`);
+      r2Line(page, 'game-frame-armed', dump, tookMs);
       const stack = expectSpinning(dump);
       expect(stack.armed).toBe(true);
       expect(stack.frames[0]).toMatch(/^qa35SelftestDrawSpin@/);
@@ -167,6 +197,7 @@ if (SELFTEST) {
       await spinInTheFrameLoop(page);
       const { dump, tookMs } = await failingDump(page, 3_000);
       console.log(`[selftest] hung (game frame, un-armed) dump after ${tookMs} ms:\n${JSON.stringify(dump, null, 2)}`);
+      r2Line(page, 'game-frame-unarmed', dump, tookMs);
       const stack = expectSpinning(dump);
       expect(stack.armed).toBe(false);
       expect(stack.terminations ?? 0).toBeGreaterThanOrEqual(1);
@@ -196,6 +227,7 @@ if (SELFTEST) {
       await wait(400);
       const { dump, tookMs } = await failingDump(page, 3_000);
       console.log(`[selftest] hung (every frame, un-armed) dump after ${tookMs} ms:\n${JSON.stringify(dump, null, 2)}`);
+      r2Line(page, 'every-frame-unarmed', dump, tookMs);
       const stack = expectSpinning(dump);
       expect(stack.armed).toBe(false);
       expect(stack.terminations ?? 0).toBeGreaterThanOrEqual(1);
@@ -218,6 +250,7 @@ if (SELFTEST) {
       await wait(200);
       const { dump, tookMs } = await failingDump(page, 3_000);
       console.log(`[selftest] hung (blocked) dump after ${tookMs} ms:\n${JSON.stringify(dump, null, 2)}`);
+      r2Line(page, 'blocked-sync-xhr', dump, tookMs);
       expect(dump.hung).toBe(true);
       expect(dump.hungProbeMs ?? 9e9).toBeLessThanOrEqual(HUNG_PROBE_MS + 100);
       expect(typeof dump.renderer, `renderer probe: ${JSON.stringify(dump.renderer)}`).toBe('object');

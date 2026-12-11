@@ -1,0 +1,119 @@
+name: tower-clash-qa35-selftest
+
+# QA-35-R2 (2026-12-11): the opt-in stall-dump self-tests (tower-clash/e2e/stallDump.spec.ts, defined only under
+# QA35_DUMP_SELFTEST=1) once inside the image the CI e2e shards use, i.e. on Playwright 1.47.2's chromium-1134
+# (Chromium 129). QA-35-R1 built the hung-page probe (renderer cpuTime twice through the browser CDP session,
+# `Debugger.pause` / `Runtime.terminateExecution` for a stack) and checked it on the agents' build 1243 only;
+# the next QA-35 stall will happen on CI's build, so the probe has to be proven there.
+#
+# This is NOT part of CI: it never runs on an ordinary push. Triggers:
+#   * workflow_dispatch — for whoever can press "Run workflow" or call the dispatches API;
+#   * a push to the working branch that changes THIS FILE. Reason (same as tower-clash-android-keystore.yml):
+#     GitHub accepts workflow_dispatch only for workflows that exist on the default branch (main carries none)
+#     and the agent team's GitHub proxy cannot call workflow_dispatch at all, so a dispatch-only workflow could
+#     never be started from here. The push that adds this file is the one run QA-35-R2 asks for; to ask for
+#     another, change the `requested:` line below and push. tower-clash-ci.yml does not list this path, so such
+#     a commit starts nothing else, and no push under tower-clash/** starts this workflow.
+# requested: 2026-12-11T00:00:00Z (QA-35-R2, first run)
+#
+# No secrets, read-only token. The job is the `e2e` shard job of tower-clash-ci.yml (same image, setup-node,
+# npm ci, build; the image rules are in the note above that job: the tag MUST equal the `@playwright/test`
+# version pinned in tower-clash/package.json, steps run as root, `shell: bash`, never `playwright install`)
+# plus verify's safe.directory step. tests/repo/hygiene.test.ts (QA-35-R2) pins the triggers, the image tag
+# and the command.
+#
+# Everything needed is in the job log (artifacts cannot be downloaded by the agent team, so none is uploaded):
+#   * the spec prints each dump as JSON and one `[qa35-r2] chromium=<version> case=<case> … | renderer: … |
+#     stack: …` line per test BEFORE its assertions (7 cases x 3 repeats = 21 lines);
+#   * the last step repeats those lines and Playwright's totals even when the tests failed.
+# How to read them: docs/BACKLOG.md QA-35-R2.
+# A red job means the probe does not behave on this build as on 1243 — a finding for QA-35-R2, not a CI
+# regression (`node scripts/ciStatus.mjs --allow '^qa35 '` keeps it out of the commit's verdict).
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - claude/tower-war-game-plan-weqwpb
+    paths:
+      - '.github/workflows/tower-clash-qa35-selftest.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  selftest:
+    name: qa35 stall-dump self-test (chromium-1134)
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.47.2-jammy
+    timeout-minutes: 20
+    env:
+      CI: true
+      PW_PORT: 4196
+      PW_OUTPUT: test-results/qa35-selftest
+    defaults:
+      run:
+        shell: bash
+        working-directory: tower-clash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Mark the workspace as a safe git directory (container job runs as root)
+        run: |
+          if command -v git > /dev/null; then
+            git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          else
+            echo "::notice title=qa35 selftest container::no git in the image; nothing to configure"
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tower-clash/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Playwright and browser builds in the image
+        run: |
+          npx playwright --version
+          ls /ms-playwright || echo "no /ms-playwright in this image"
+
+      # `--repeat-each 3`: 7 tests x 3 = 21 runs on the config's 2 workers; 2.5 min locally on build 1243, 21/21
+      # (each hung case costs the 3 s poll + the 5 s dump evaluate + the 1-3 s probe). `--reporter=line` prints
+      # the tests' stdout. NO `--trace off`: the shards run with the config's `trace: 'retain-on-failure'`, the
+      # condition a real QA-35 stall is dumped under, and the probe reads differently without it — on 1243 the
+      # "loop that comes back every frame" case fails 3/3 with `--trace off` (the page answers one evaluate between
+      # two frames: `recovered=true`, no stack) and passes 3/3 with tracing (docs/BACKLOG.md QA-35-R3).
+      # `tee` keeps a copy for the next step; `shell: bash` is `-eo pipefail`, so Playwright's exit code is the step's.
+      - name: Stall-dump self-tests (QA35_DUMP_SELFTEST=1, x3)
+        timeout-minutes: 10
+        run: QA35_DUMP_SELFTEST=1 npx playwright test e2e/stallDump.spec.ts --project=chromium --reporter=line --repeat-each 3 2>&1 | tee "$RUNNER_TEMP/qa35-selftest.log"
+
+      - name: QA-35-R2 summary (the lines to read)
+        if: always()
+        run: |
+          raw="$RUNNER_TEMP/qa35-selftest.log"
+          log="$RUNNER_TEMP/qa35-selftest.plain.log"
+          if [ ! -s "$raw" ]; then
+            echo "::error title=QA-35-R2::the self-test step wrote no log (it never started: see the steps above)"
+            exit 1
+          fi
+          sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$raw" > "$log"
+          echo "== [qa35-r2] lines, one per test run (expected 21) =="
+          grep -F '[qa35-r2]' "$log" || echo "none: no test reached its dump"
+          echo "== lines per case (expected 3 each, 7 cases) =="
+          grep -oE '\[qa35-r2\] [a-z]+=[^ ]+ case=[a-z0-9-]+' "$log" | sort | uniq -c || echo "none"
+          echo "== Playwright totals =="
+          grep -E '^ +[0-9]+ (passed|failed|flaky|skipped|interrupted|did not run)' "$log" || echo "no totals line: the run was cut short"
+          lines="$(grep -cF '[qa35-r2]' "$log" || true)"
+          totals="$(grep -E '^ +[0-9]+ (passed|failed|flaky|skipped|interrupted|did not run)' "$log" | tr -s ' \n' ' ' || true)"
+          echo "::notice title=QA-35-R2::${lines} [qa35-r2] lines (expected 21); Playwright:${totals:- no totals}; how to read: docs/BACKLOG.md QA-35-R2"

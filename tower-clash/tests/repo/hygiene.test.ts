@@ -554,6 +554,8 @@ describe('.github/workflows/tower-clash-ci.yml e2e shards (QA-26)', () => {
     expect([...one, ...two].sort()).toEqual(chromium);
   }, 30_000);
 
+  // (QA-35-R2: the one workflow that sets QA35_DUMP_SELFTEST is tower-clash-qa35-selftest.yml — its own block below
+  // checks every other workflow file.)
   it('QA-35-R1: the stall-dump self-test and the armed debugger are opt-in — nothing in CI or package.json sets their switches', () => {
     // e2e/stallDump.spec.ts hangs its own pages on purpose (6 × ≈ 11 s) and QA35_DEBUGGER=1 runs every page with
     // the V8 debugger enabled: neither belongs in a normal run. The spec must define tests only behind its switch.
@@ -1324,6 +1326,110 @@ describe('.github/workflows/tower-clash-ci.yml browser provisioning (QA-53)', ()
     for (const r of runs) expect(r.replace(/\|\|/g, ''), r).not.toContain('|');
     expect(verify).not.toMatch(/continue-on-error/);
     expect(verify).toContain('\n    timeout-minutes: 30\n');
+  });
+});
+
+/*
+ * QA-35-R2 (2026-12-11): `.github/workflows/tower-clash-qa35-selftest.yml` runs the opt-in stall-dump self-tests
+ * (e2e/stallDump.spec.ts, QA35_DUMP_SELFTEST=1) once in the image of the CI shards (chromium-1134), to prove the
+ * QA-35-R1 probe on the browser build the next stall will happen on. Guards:
+ * - it is not CI: it starts on workflow_dispatch or on a push of its own file to the working branch (the agent
+ *   team cannot dispatch, and main carries no workflow), never on a push under tower-clash/**, a pull request or
+ *   a schedule; tower-clash-ci.yml neither lists its path nor sets the switch; ciStatus.mjs requires none of it;
+ * - no secrets, a read-only token, no artifact (everything to read is in the log);
+ * - the same image rules as the shards (QA-53): the tag is the pinned `@playwright/test` version, `shell: bash`,
+ *   Node 22, no `playwright install`;
+ * - the command is the documented one, with the config's tracing (no `--trace off`: QA-35-R3), and the spec
+ *   prints the `[qa35-r2]` line the summary step greps.
+ */
+describe('.github/workflows/tower-clash-qa35-selftest.yml (QA-35-R2)', () => {
+  const FILE = 'tower-clash-qa35-selftest.yml';
+  const YML = readWorkflow(FILE);
+  const CODE = YML.split('\n')
+    .filter((l) => !/^\s*#/.test(l))
+    .join('\n');
+  const PKG = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as { devDependencies: Record<string, string> };
+  const VERSION = PKG.devDependencies['@playwright/test'] ?? '';
+  const WORKFLOWS = readdirSync(fileURLToPath(new URL('../../../.github/workflows/', import.meta.url))).filter((f) => /\.ya?ml$/.test(f));
+
+  it('starts only on workflow_dispatch or a push of its own file to the working branch', () => {
+    expect(onBlock(YML)).toBe(
+      ['  workflow_dispatch:', '  push:', '    branches:', '      - claude/tower-war-game-plan-weqwpb', '    paths:', `      - '.github/workflows/${FILE}'`, ''].join('\n'),
+    );
+  });
+
+  it('is the only workflow that sets QA35_DUMP_SELFTEST, on one step; no workflow arms QA35_DEBUGGER or names its path', () => {
+    expect(WORKFLOWS).toContain(FILE);
+    for (const f of WORKFLOWS) {
+      const text = readWorkflow(f);
+      expect(text, f).not.toMatch(/QA35_DEBUGGER\s*[=:]/);
+      if (f === FILE) continue;
+      expect(text, `${f} sets a QA35_* switch`).not.toMatch(/QA35_(DUMP_SELFTEST|DEBUGGER)/);
+      expect(text, `${f} names the self-test workflow`).not.toContain(FILE);
+      expect(text, `${f} runs the self-test spec`).not.toContain('stallDump.spec');
+    }
+    expect(runBlocks(YML).filter((b) => b.run.includes('QA35_DUMP_SELFTEST'))).toHaveLength(1);
+    expect(CODE).not.toMatch(/\n\s*QA35_\w+:/); // never as a job / step env, which would reach every step
+  });
+
+  it('needs no secret, holds a read-only token and uploads nothing', () => {
+    expect(YML).not.toMatch(/\bsecrets\.|GITHUB_TOKEN|github\.token/);
+    expect(CODE).toContain('\npermissions:\n  contents: read\n');
+    expect(CODE).not.toMatch(/upload-artifact|continue-on-error|pull_request|schedule/);
+    expect([...CODE.matchAll(/\n {6}- uses: (\S+)/g)].map((m) => m[1])).toEqual(['actions/checkout@v4', 'actions/setup-node@v4']);
+  });
+
+  it('runs one job in the Playwright image of exactly the pinned version, by the container rules of the shards (QA-53)', () => {
+    expect(VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+    expect([...CODE.matchAll(/\n {2}([a-z][\w-]*):\n {4}name: (.*)\n/g)].map((m) => [m[1], m[2]])).toEqual([['selftest', 'qa35 stall-dump self-test (chromium-1134)']]);
+    expect(CODE).toContain(`\n    runs-on: ubuntu-latest\n    container:\n      image: mcr.microsoft.com/playwright:v${VERSION}-jammy\n`);
+    // every Playwright image named anywhere in the file (comments included) carries the pinned version
+    const images = [...YML.matchAll(/mcr\.microsoft\.com\/playwright:(\S+)/g)].map((m) => m[1]!.replace(/[`,.;)]+$/, ''));
+    expect(images.length).toBeGreaterThan(0);
+    for (const tag of images) expect(tag).toBe(`v${VERSION}-jammy`);
+    // the same image line as the shards of tower-clash-ci.yml
+    expect(readWorkflow('tower-clash-ci.yml')).toContain(`      image: mcr.microsoft.com/playwright:v${VERSION}-jammy\n`);
+    expect(CODE).not.toContain('playwright install');
+    expect(CODE).not.toMatch(/PLAYWRIGHT_BROWSERS_PATH|PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD|\n {6}options:/);
+    expect(CODE).toContain('\n    defaults:\n      run:\n        shell: bash\n        working-directory: tower-clash\n');
+    expect(CODE).toContain('      - uses: actions/setup-node@v4\n        with:\n          node-version: 22\n          cache: npm\n          cache-dependency-path: tower-clash/package-lock.json\n');
+    expect(CODE).toContain(
+      ['        run: |', '          if command -v git > /dev/null; then', '            git config --global --add safe.directory "$GITHUB_WORKSPACE"', '          else'].join('\n'),
+    );
+    const jobTimeout = Number(/\n {4}timeout-minutes: (\d+)\n/.exec(CODE)?.[1]);
+    const stepTimeout = Number(/\n {8}timeout-minutes: (\d+)\n/.exec(CODE)?.[1]);
+    expect(stepTimeout).toBeGreaterThan(0);
+    expect(stepTimeout).toBeLessThan(jobTimeout);
+  });
+
+  it('installs, builds, runs the self-tests three times each with the config tracing, then always prints the [qa35-r2] lines', () => {
+    const runs = runBlocks(YML);
+    const selftest = 'QA35_DUMP_SELFTEST=1 npx playwright test e2e/stallDump.spec.ts --project=chromium --reporter=line --repeat-each 3 2>&1 | tee "$RUNNER_TEMP/qa35-selftest.log"';
+    const at = ['npm ci', 'npm run build', selftest].map((cmd) => runs.findIndex((b) => b.run.trim() === cmd));
+    expect(at.every((i) => i >= 0), JSON.stringify(at)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    // QA-35-R3: without tracing the every-frame case reads `recovered` on 1243; the shards trace, so does this run
+    expect(CODE).not.toContain('--trace');
+    // the tee'd pipe must not swallow Playwright's exit code: `shell: bash` is `bash -eo pipefail` (no step sets a shell)
+    expect(CODE.split('\n').filter((l) => /^\s*shell:/.test(l))).toEqual(['        shell: bash']);
+    const summary = stepText(YML, 'QA-35-R2 summary (the lines to read)');
+    expect(summary).toContain('\n        if: always()\n');
+    expect(runs.at(-1)!.step).toBe('QA-35-R2 summary (the lines to read)');
+    expect(runs.at(-1)!.run).toContain(`grep -F '[qa35-r2]' "$log"`);
+    expect(runs.at(-1)!.run).toContain('raw="$RUNNER_TEMP/qa35-selftest.log"');
+    // the spec prints that line before a test's assertions, once per test
+    const spec = readFileSync(new URL('stallDump.spec.ts', E2E_DIR), 'utf8');
+    expect(spec).toContain('`[qa35-r2] ${browser?.browserType().name()');
+    const logs = [...spec.matchAll(/\n( +)console\.log\(`\[selftest\] [^\n]*\n\1r2Line\(page, '([a-z0-9-]+)', dump, tookMs\);\n/g)].map((m) => m[2]);
+    expect(logs).toEqual(['alive', 'one-off-armed', 'one-off-unarmed', 'game-frame-armed', 'game-frame-unarmed', 'every-frame-unarmed', 'blocked-sync-xhr']);
+    expect([...spec.matchAll(/\n {4}test\(/g)]).toHaveLength(logs.length);
+  });
+
+  it('is outside the CI group: tower-clash-ci.yml does not start on its path and ciStatus.mjs requires none of its jobs', () => {
+    expect(onBlock(readWorkflow('tower-clash-ci.yml'))).not.toContain('qa35');
+    const help = spawnSync(process.execPath, [new URL('../../scripts/ciStatus.mjs', import.meta.url).pathname, '--help'], { encoding: 'utf8' });
+    expect(help.status).toBe(0);
+    expect(/Required together:\n([\s\S]*)$/.exec(help.stdout)?.[1]).not.toMatch(/qa35/i);
   });
 });
 
