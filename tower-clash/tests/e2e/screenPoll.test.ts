@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { SPINNING_CORE_SHARE, STACK_FRAMES, formatFrames, lastAnswerOf, rendererReading } from '../../e2e/helpers/screenPoll';
+import {
+  HUNG_PROBE_MS,
+  RECOVERY_CONFIRM_GAP_MS,
+  RECOVERY_CONFIRM_WAIT_MS,
+  SPINNING_CORE_SHARE,
+  STACK_FRAMES,
+  TERMINATE_ROUNDS,
+  confirmedAlive,
+  formatFrames,
+  lastAnswerOf,
+  rendererReading,
+} from '../../e2e/helpers/screenPoll';
 import type { PausedFrame } from '../../e2e/helpers/screenPoll';
 
 /*
@@ -106,5 +117,69 @@ describe('stall dump: paused frames (QA-35-R1)', () => {
     expect(out).toHaveLength(15);
     expect(out[0]).toBe('f0@a.js:1:1');
     expect(out[14]).toBe('f14@a.js:15:1');
+  });
+});
+
+/*
+ * QA-35-R3: one answered evaluate after Runtime.terminateExecution is not a recovery (without tracing it is
+ * served between two frames of a loop that is back on the next one). `confirmedAlive` is the rule; the real
+ * page is e2e/stallDumpNoTrace.spec.ts under QA35_DUMP_SELFTEST=1.
+ */
+describe('stall dump: recovery is confirmed by a second answer (QA-35-R3)', () => {
+  const never = (): Promise<never> => new Promise<never>(() => undefined);
+
+  it('the defaults: ask again 100 ms (several frames) later, wait at most 400 ms — inside the terminate budget of the 5 s probe', () => {
+    expect(RECOVERY_CONFIRM_GAP_MS).toBe(100);
+    expect(RECOVERY_CONFIRM_GAP_MS).toBeGreaterThanOrEqual(5 * 17); // ≥ 5 frames at 60 Hz
+    expect(RECOVERY_CONFIRM_WAIT_MS).toBe(400);
+    expect(TERMINATE_ROUNDS).toBe(3);
+    // worst case of the un-armed path: every round waits, answers once and fails its confirmation
+    expect(TERMINATE_ROUNDS * (300 + RECOVERY_CONFIRM_GAP_MS + RECOVERY_CONFIRM_WAIT_MS) + 2_000).toBeLessThan(HUNG_PROBE_MS);
+  });
+
+  it('a second ask that answers confirms the recovery', async () => {
+    expect(await confirmedAlive(() => Promise.resolve('alive'), 5, 200)).toBe(true);
+  });
+
+  it('a second ask that stays silent is NOT a recovery (the every-frame loop without tracing), and the wait is bounded', async () => {
+    const t = Date.now();
+    expect(await confirmedAlive(never, 5, 40)).toBe(false);
+    expect(Date.now() - t).toBeGreaterThanOrEqual(40);
+    expect(Date.now() - t).toBeLessThan(1_000);
+  });
+
+  it('the second ask is sent only after the gap, exactly once', async () => {
+    const t = Date.now();
+    const askedAfterMs: number[] = [];
+    const ok = await confirmedAlive(
+      () => {
+        askedAfterMs.push(Date.now() - t);
+        return Promise.resolve(null);
+      },
+      60,
+      200,
+    );
+    expect(ok).toBe(true);
+    expect(askedAfterMs).toHaveLength(1);
+    expect(askedAfterMs[0]).toBeGreaterThanOrEqual(55); // timers may fire a hair early
+  });
+
+  it('an answer that comes after the wait is too late', async () => {
+    const late = (): Promise<string> => new Promise((resolve) => setTimeout(() => resolve('alive'), 150));
+    expect(await confirmedAlive(late, 5, 30)).toBe(false);
+    expect(await confirmedAlive(late, 5, 600)).toBe(true);
+  });
+
+  it('a second ask that rejects or throws (page closed, context gone) is not a recovery and does not throw', async () => {
+    expect(await confirmedAlive(() => Promise.reject(new Error('Target closed')), 5, 200)).toBe(false);
+    expect(
+      await confirmedAlive(
+        () => {
+          throw new Error('page is gone');
+        },
+        5,
+        200,
+      ),
+    ).toBe(false);
   });
 });

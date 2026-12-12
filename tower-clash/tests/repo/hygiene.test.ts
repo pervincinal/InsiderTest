@@ -40,6 +40,8 @@ const E2E_SPECS = readdirSync(E2E_DIR, { recursive: true })
   .map(String)
   .filter((f) => f.endsWith('.spec.ts'))
   .sort();
+/** QA-35-R1 / R3: the opt-in stall-dump self-tests (tests defined only under QA35_DUMP_SELFTEST=1; in no shard). */
+const SELFTEST_SPECS = ['stallDump.spec.ts', 'stallDumpNoTrace.spec.ts'];
 
 describe('tower-clash/e2e (BUG-6)', () => {
   it('holds no scratch / temporary specs', () => {
@@ -549,8 +551,9 @@ describe('.github/workflows/tower-clash-ci.yml e2e shards (QA-26)', () => {
     expect(one).toEqual(expect.arrayContaining(['camera.spec.ts', 'gestures430.spec.ts', 'integrity/content.spec.ts', 'economy.spec.ts', 'daily.spec.ts']));
     expect(two).toEqual(expect.arrayContaining(['shopLayout.spec.ts', 'shareLocales.spec.ts', 'smoke.spec.ts', 'lazy.spec.ts', 'weekly.spec.ts', 'lessonFit.spec.ts']));
     // every chromium spec in exactly one shard
-    // (stallDump.spec.ts defines its tests only under QA35_DUMP_SELFTEST=1 — QA-35-R1, pinned below — so it lists none)
-    const chromium = E2E_SPECS.filter((f) => !/(webview|pwa|webkit|soak)\.spec\.ts$/.test(f) && f !== 'stallDump.spec.ts');
+    // (stallDump.spec.ts and stallDumpNoTrace.spec.ts define their tests only under QA35_DUMP_SELFTEST=1 — QA-35-R1 / R3,
+    // pinned below — so they list none)
+    const chromium = E2E_SPECS.filter((f) => !/(webview|pwa|webkit|soak)\.spec\.ts$/.test(f) && !SELFTEST_SPECS.includes(f));
     expect([...one, ...two].sort()).toEqual(chromium);
   }, 30_000);
 
@@ -559,10 +562,19 @@ describe('.github/workflows/tower-clash-ci.yml e2e shards (QA-26)', () => {
   it('QA-35-R1: the stall-dump self-test and the armed debugger are opt-in — nothing in CI or package.json sets their switches', () => {
     // e2e/stallDump.spec.ts hangs its own pages on purpose (6 × ≈ 11 s) and QA35_DEBUGGER=1 runs every page with
     // the V8 debugger enabled: neither belongs in a normal run. The spec must define tests only behind its switch.
-    const spec = readFileSync(new URL('stallDump.spec.ts', E2E_DIR), 'utf8');
-    expect(spec).toContain("const SELFTEST = process.env.QA35_DUMP_SELFTEST === '1';");
-    expect(spec).toMatch(/\nif \(SELFTEST\) \{\n {2}test\.describe\(/);
-    expect(spec.slice(0, spec.indexOf('\nif (SELFTEST) {')), 'no test outside the guard').not.toMatch(/\btest(\.describe)?\(/);
+    // QA-35-R3: stallDumpNoTrace.spec.ts is the every-frame case with `trace: 'off'` (a worker option, so a file of
+    // its own with `test.use` at the top level of the guard); same switch, same rule.
+    expect(E2E_SPECS.filter((f) => /stallDump/i.test(f))).toEqual(SELFTEST_SPECS);
+    for (const f of SELFTEST_SPECS) {
+      const spec = readFileSync(new URL(f, E2E_DIR), 'utf8');
+      expect(spec, f).toContain("const SELFTEST = process.env.QA35_DUMP_SELFTEST === '1';");
+      expect(spec, f).toMatch(/\nif \(SELFTEST\) \{\n(?: {2}test\.use\(\{ trace: 'off' \}\);\n\n)? {2}test\.describe\(/);
+      expect(spec.slice(0, spec.indexOf('\nif (SELFTEST) {')), `${f}: no test outside the guard`).not.toMatch(/\btest(\.describe|\.use)?\(/);
+    }
+    const untraced = readFileSync(new URL('stallDumpNoTrace.spec.ts', E2E_DIR), 'utf8');
+    expect(untraced).toContain("\nif (SELFTEST) {\n  test.use({ trace: 'off' });\n");
+    expect(untraced).toContain("r2Line(page, 'every-frame-unarmed-notrace', dump, tookMs);\n      expectLoopCameBack(expectSpinning(dump));");
+    expect(readFileSync(new URL('stallDump.spec.ts', E2E_DIR), 'utf8')).not.toContain('test.use(');
     const helper = readFileSync(new URL('helpers/screenPoll.ts', E2E_DIR), 'utf8');
     expect(helper).toContain("if (process.env.QA35_DEBUGGER === '1') await armDebugger(page);");
     const pkg = readFileSync(new URL('../../package.json', import.meta.url), 'utf8');
@@ -1418,8 +1430,11 @@ describe('.github/workflows/tower-clash-qa35-selftest.yml (QA-35-R2)', () => {
     expect(runs.at(-1)!.run).toContain(`grep -F '[qa35-r2]' "$log"`);
     expect(runs.at(-1)!.run).toContain('raw="$RUNNER_TEMP/qa35-selftest.log"');
     // the spec prints that line before a test's assertions, once per test
+    // (the line itself is printed by r2Line in e2e/helpers/stallSelftest.ts since QA-35-R3, shared with stallDumpNoTrace.spec.ts,
+    // which this workflow's command does not match: 7 cases, 21 lines)
     const spec = readFileSync(new URL('stallDump.spec.ts', E2E_DIR), 'utf8');
-    expect(spec).toContain('`[qa35-r2] ${browser?.browserType().name()');
+    expect(readFileSync(new URL('helpers/stallSelftest.ts', E2E_DIR), 'utf8')).toContain('`[qa35-r2] ${browser?.browserType().name()');
+    expect(spec).toMatch(/import \{[^}]*\br2Line\b[^}]*\} from '\.\/helpers\/stallSelftest';/);
     const logs = [...spec.matchAll(/\n( +)console\.log\(`\[selftest\] [^\n]*\n\1r2Line\(page, '([a-z0-9-]+)', dump, tookMs\);\n/g)].map((m) => m[2]);
     expect(logs).toEqual(['alive', 'one-off-armed', 'one-off-unarmed', 'game-frame-armed', 'game-frame-unarmed', 'every-frame-unarmed', 'blocked-sync-xhr']);
     expect([...spec.matchAll(/\n {4}test\(/g)]).toHaveLength(logs.length);

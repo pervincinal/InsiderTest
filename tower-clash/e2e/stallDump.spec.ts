@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { CPU_SAMPLE_GAP_MS, HUNG_PROBE_MS, armDebugger, expectScreen } from './helpers/screenPoll';
-import type { RendererProbe, ScreenStallDump, StackProbe } from './helpers/screenPoll';
+import { HUNG_PROBE_MS, armDebugger, expectScreen } from './helpers/screenPoll';
+import type { RendererProbe, StackProbe } from './helpers/screenPoll';
+import { boot, expectLoopCameBack, expectSpinning, failingDump, r2Line, spinEveryFrame, wait } from './helpers/stallSelftest';
+import type { Win } from './helpers/stallSelftest';
 
 /*
  * QA-35-R1 self-test of the stall dump (e2e/helpers/screenPoll.ts), opt-in: the seven tests are DEFINED only
@@ -18,56 +20,14 @@ import type { RendererProbe, ScreenStallDump, StackProbe } from './helpers/scree
  * QA-35-R2: every test also prints one `[qa35-r2]` line (browser version, case, renderer verdict, stack path)
  * BEFORE its assertions, so a CI log read through grep settles which half of the probe works on that build even
  * when a test fails. `.github/workflows/tower-clash-qa35-selftest.yml` runs this file in CI's Playwright image.
+ *
+ * QA-35-R3: the shared pieces (boot, failingDump, r2Line, expectSpinning, the every-frame loop) live in
+ * e2e/helpers/stallSelftest.ts, because e2e/stallDumpNoTrace.spec.ts runs the every-frame case with
+ * `trace: 'off'` (a worker option: Playwright 1.47 refuses it inside a describe, so it is a file of its own).
+ * Both files: `QA35_DUMP_SELFTEST=1 npx playwright test --project=chromium e2e/stallDump` (8 tests).
  */
 
 const SELFTEST = process.env.QA35_DUMP_SELFTEST === '1';
-
-type Win = Window & { __towerclash?: { getScreen(): string; stallDump?: () => unknown } };
-
-/** Spec-side sleep: `page.waitForTimeout` never returns on a page whose main thread is stuck. */
-const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function boot(page: Page): Promise<void> {
-  await page.goto('/');
-  await page.waitForFunction(() => typeof (window as unknown as Win).__towerclash?.stallDump === 'function');
-}
-
-/** Runs a poll that must time out and returns the dump its failure message carries. */
-async function failingDump(page: Page, timeout: number): Promise<{ dump: ScreenStallDump; message: string; tookMs: number }> {
-  const t = Date.now();
-  let message = '';
-  try {
-    await expectScreen(page, 'result', { timeout });
-  } catch (e) {
-    message = (e instanceof Error ? e.message : String(e)).replace(/\u001b\[\d+m/g, '');
-  }
-  const tookMs = Date.now() - t;
-  expect(message, 'the poll timed out').toContain('[screen-stall]');
-  const json = message.slice(message.indexOf('{', message.indexOf('one-shot dump')));
-  return { dump: JSON.parse(json) as ScreenStallDump, message, tookMs };
-}
-
-/** QA-35-R2: the dump as one grep-able line (the JSON printed above it is the full record). Never throws. */
-function r2Line(page: Page, label: string, dump: ScreenStallDump, tookMs: number): void {
-  const browser = page.context().browser();
-  const r = dump.renderer;
-  const renderer =
-    r === undefined
-      ? 'absent'
-      : typeof r === 'string'
-        ? `UNREAD(${r})`
-        : `${r.verdict} maxCoreShare=${Math.max(...r.processes.map((p) => p.coreShare ?? 0), 0).toFixed(2)} gapMs=${r.gapMs} processes=${r.processes.length} matched=${JSON.stringify(r.matched)}`;
-  const s = dump.stack;
-  const stack =
-    s === undefined
-      ? 'absent'
-      : typeof s === 'string'
-        ? `UNREAD(${s})`
-        : `inJs=${s.inJs} armed=${s.armed} answeredAfterMs=${s.answeredAfterMs} terminations=${s.terminations ?? '-'} recovered=${s.recovered ?? '-'} afterTerminate=${s.afterTerminate ? 'sampled' : '-'} frames=${s.frames.length}/${s.totalFrames} top=${s.frames[0] ?? '-'}`;
-  console.log(
-    `[qa35-r2] ${browser?.browserType().name() ?? '?'}=${browser?.version() ?? '?'} case=${label} tookMs=${tookMs} hung=${dump.hung} hungProbeMs=${dump.hungProbeMs ?? '-'} answers=${dump.lastAnswer?.answers ?? '-'}/${dump.lastAnswer?.asked ?? '-'} | renderer: ${renderer} | stack: ${stack}`,
-  );
-}
 
 if (SELFTEST) {
   test.describe('stall dump self-test (QA-35-R1, QA35_DUMP_SELFTEST=1)', () => {
@@ -90,26 +50,6 @@ if (SELFTEST) {
       expect('stack' in dump).toBe(false);
       expect('hungProbeMs' in dump).toBe(false);
     });
-
-    /** The shared reading of a page whose main thread spins in JS. */
-    function expectSpinning(dump: ScreenStallDump): StackProbe {
-      expect(dump.hung).toBe(true);
-      expect(dump.lastAnswer?.answers).toBe(0); // this poll's own evaluates never returned
-      expect(dump.lastAnswer?.asked ?? 0).toBeGreaterThanOrEqual(1);
-      expect(dump.lastAnswer?.value).toBeNull();
-      expect(dump.hungProbeMs ?? 9e9).toBeLessThanOrEqual(HUNG_PROBE_MS + 100);
-      expect(typeof dump.renderer, `renderer probe: ${JSON.stringify(dump.renderer)}`).toBe('object');
-      const renderer = dump.renderer as RendererProbe;
-      expect(renderer.verdict).toBe('spinning');
-      expect(renderer.gapMs).toBeGreaterThanOrEqual(CPU_SAMPLE_GAP_MS - 50);
-      expect(renderer.processes.length).toBeGreaterThanOrEqual(1);
-      expect(Math.max(...renderer.processes.map((p) => p.coreShare ?? 0))).toBeGreaterThanOrEqual(0.5);
-      expect(typeof dump.stack, `stack probe: ${JSON.stringify(dump.stack)}`).toBe('object');
-      const stack = dump.stack as StackProbe;
-      expect(stack.inJs).toBe(true);
-      expect(stack.frames.length).toBeLessThanOrEqual(15);
-      return stack;
-    }
 
     /** `while (true) {}` in one evaluate that is never awaited: a one-off loop. */
     function spinOnce(page: Page): void {
@@ -209,31 +149,15 @@ if (SELFTEST) {
       expect(frame?.sinceLastFrameMs ?? 0).toBeGreaterThanOrEqual(8_000);
     });
 
+    // (QA-35-R3: the same case with tracing off is e2e/stallDumpNoTrace.spec.ts.)
     test('a loop that comes back every frame, un-armed: terminated, paused again, the spinning function on the stack', async ({ page }) => {
       await boot(page);
       await expectScreen(page, 'title');
-      await page.evaluate(() => {
-        function qa35SelftestFrameSpin(): void {
-          while (true) {
-            /* the hung main thread under test */
-          }
-        }
-        const tick = (): void => {
-          requestAnimationFrame(tick); // re-armed BEFORE the spin, unlike the game's frame
-          qa35SelftestFrameSpin();
-        };
-        setTimeout(tick, 100); // after this evaluate and its trace snapshot have returned
-      });
-      await wait(400);
+      await spinEveryFrame(page);
       const { dump, tookMs } = await failingDump(page, 3_000);
       console.log(`[selftest] hung (every frame, un-armed) dump after ${tookMs} ms:\n${JSON.stringify(dump, null, 2)}`);
       r2Line(page, 'every-frame-unarmed', dump, tookMs);
-      const stack = expectSpinning(dump);
-      expect(stack.armed).toBe(false);
-      expect(stack.terminations ?? 0).toBeGreaterThanOrEqual(1);
-      expect(stack.recovered).toBe(false);
-      expect(stack.frames.length).toBeGreaterThan(0);
-      expect(stack.frames[0]).toMatch(/^qa35SelftestFrameSpin@/);
+      expectLoopCameBack(expectSpinning(dump));
     });
 
     test('a main thread blocked outside JS (a sync XHR nobody answers): hung, renderer blocked, not in JS, no stack', async ({ page }) => {

@@ -50,7 +50,10 @@ import type { Browser, CDPSession, Page } from '@playwright/test';
  *       2. Answered `Debugger agent is not enabled` → `inJs: true`: V8 serviced the interrupt, so JS is
  *          running, but an un-armed debugger cannot pause it. `Runtime.terminateExecution` then kills the
  *          running JS task (the test has already failed; the page is of no further use to it), which lets
- *          the queued `Debugger.enable` through. If the page answers `evaluate` again → `recovered: true`
+ *          the queued `Debugger.enable` through. If the page answers `evaluate` again — TWICE,
+ *          `RECOVERY_CONFIRM_GAP_MS` apart (QA-35-R3: without tracing a single evaluate is answered between
+ *          two frames of a loop that is back on the next one; an answer the second ask does not confirm counts
+ *          as "the loop came back", and the note says so) → `recovered: true`
  *          with one page-side `stallDump()` in `afterTerminate`. That is also what a loop inside a game
  *          frame gives: src/main.ts re-arms `requestAnimationFrame` at the END of a frame, so the frame loop
  *          dies with the terminated task — `afterTerminate.frame.sinceLastFrameMs` is then how long ago the
@@ -66,7 +69,8 @@ import type { Browser, CDPSession, Page } from '@playwright/test';
  *     this (a paused or terminated renderer burns no CPU); the debugger is resumed and disabled after.
  * Every step is in its own try / catch behind its own timeout and a failure is a string in the dump; the
  * whole hung probe is capped at `HUNG_PROBE_MS` (measured on 1243: ≈ 1.0–1.1 s for a JS loop,
- * ≈ 1.7 s for one that comes back after the termination, ≈ 3.0 s for a blocked page). Only CDP that Chromium 129 (CI's build 1134)
+ * ≈ 1.7 s for one that comes back after the termination, ≈ 3.0 s for a blocked page; since QA-35-R3's second
+ * ask ≈ 1.2 s for a recovered loop and ≈ 1.9 s for one that comes back untraced). Only CDP that Chromium 129 (CI's build 1134)
  * has; any other browser (the webkit-iphone project) gets `skipped: …` strings. On `hung` the base dump is
  * also printed to stdout before the probe starts: a 75 s poll + 5 s evaluate + up to 5 s of probe is close
  * to the 90 s test budget, and a test timeout would otherwise take the whole failure message with it.
@@ -96,8 +100,15 @@ const TERMINATE_MS = 500;
 /** After a `Runtime.terminateExecution`: the wait for the page to answer `evaluate` or let `Debugger.enable` through. */
 const AFTER_TERMINATE_MS = 300;
 /** Terminations tried while the loop keeps coming back ahead of the queued `Debugger.enable`. */
-const TERMINATE_ROUNDS = 3;
+export const TERMINATE_ROUNDS = 3;
 const SECOND_PAUSE_MS = 700;
+/**
+ * QA-35-R3: after one answered `evaluate`, the wait before the second one that confirms the recovery — six
+ * frames at 60 Hz, so a loop that re-arms itself per frame (or on a short timer) is spinning again by then.
+ */
+export const RECOVERY_CONFIRM_GAP_MS = 100;
+/** Longest wait for that second answer (a page that really recovered answers in a few ms; the first got `AFTER_TERMINATE_MS`). */
+export const RECOVERY_CONFIRM_WAIT_MS = 400;
 /** `armDebugger`: longest wait for `Debugger.enable` on a healthy page. */
 const ARM_MS = 1_000;
 
@@ -164,9 +175,9 @@ export interface StackProbe {
   armed: boolean;
   /** How many times `Runtime.terminateExecution` was sent (un-armed, in JS). */
   terminations?: number;
-  /** After the termination the page answered `evaluate` again: a one-off loop, nothing left to pause. */
+  /** After the termination the page answered `evaluate` again, twice `RECOVERY_CONFIRM_GAP_MS` apart (QA-35-R3): a one-off loop, nothing left to pause. */
   recovered?: boolean;
-  /** One page-side `stallDump()` from the recovered page. */
+  /** One page-side `stallDump()` from the recovered page (the first of the two answers). */
   afterTerminate?: PageSample | null;
   /** Depth of the paused stack; `frames` holds its top `STACK_FRAMES`. */
   totalFrames: number;
@@ -524,6 +535,34 @@ function waitPaused(dbg: PageDebugger, ms: number): Promise<boolean> {
 }
 
 /**
+ * QA-35-R3, the confirm-twice rule: one answered `evaluate` after a `Runtime.terminateExecution` is not a
+ * recovery — it can be served between two frames of a loop that spins again on the next one (seen without
+ * tracing on build 1243: the every-frame self-test read `recovered: true`, no stack). Call this once the first
+ * answer is in: it waits `gapMs`, then calls `askAgain` (a fresh evaluate) and resolves true only if that one
+ * also answers within `waitMs`. A rejected or silent second ask is false. Never throws; `askAgain`'s promise
+ * is left pending on false, for the caller to keep waiting on.
+ */
+export async function confirmedAlive(
+  askAgain: () => Promise<unknown>,
+  gapMs: number = RECOVERY_CONFIRM_GAP_MS,
+  waitMs: number = RECOVERY_CONFIRM_WAIT_MS,
+): Promise<boolean> {
+  await sleep(gapMs);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const second = Promise.resolve()
+      .then(askAgain)
+      .then(
+        () => true,
+        () => false,
+      );
+    return await Promise.race([second, new Promise<boolean>((resolve) => (timer = setTimeout(() => resolve(false), waitMs)))]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * Where the hung main thread is (see the file comment, `stack`): pause; if un-armed and in JS, terminate the
  * running task and pause again. Every wait ends by `deadlineMs` (`Date.now()` scale). Never throws.
  */
@@ -575,46 +614,62 @@ async function pauseForStack(page: Page, deadlineMs: number): Promise<StackProbe
       probe.note = `in JS (Debugger.pause answered "${first}"), but ${failed}`;
       return probe;
     }
-    // One evaluate for the whole sequence: it answers as soon as the main thread takes tasks again.
-    let after: PageSample | null | undefined;
-    const alive = page
-      .evaluate(() => (window as unknown as { __towerclash?: { stallDump?: () => Record<string, unknown> } }).__towerclash?.stallDump?.() ?? null)
-      .then(
+    // An evaluate answers as soon as the main thread takes tasks again. One answer is not a recovery (QA-35-R3):
+    // `confirmedAlive` asks again a few frames later; an ask that stays unanswered is the next thing waited on.
+    let answered: PageSample | null | undefined; // the first answer of the pair that confirmed the recovery
+    let last: PageSample | null | undefined;
+    const ask = (): Promise<'alive'> =>
+      page.evaluate(() => (window as unknown as { __towerclash?: { stallDump?: () => Record<string, unknown> } }).__towerclash?.stallDump?.() ?? null).then(
         (sample) => {
-          after = sample;
+          last = sample;
           return 'alive' as const;
         },
         () => new Promise<never>(() => undefined),
       );
     const recovered = (): StackProbe => {
       probe.recovered = true;
-      probe.afterTerminate = after ?? null;
-      probe.note =
-        'in JS; after Runtime.terminateExecution the page answers again, so the loop did not come back and there is nothing to pause (its stack needs the debugger armed before the hang: QA35_DEBUGGER=1). afterTerminate is the page right after: a large frame.sinceLastFrameMs means the loop was inside a game frame (the frame re-arms rAF at its end, so it died with the terminated task) and dates the start of the hang; match.tick / timeMs is where the sim stopped';
+      probe.afterTerminate = answered ?? null;
+      probe.note = `in JS; after Runtime.terminateExecution the page answers again — twice, ${RECOVERY_CONFIRM_GAP_MS} ms apart — so the loop did not come back and there is nothing to pause (its stack needs the debugger armed before the hang: QA35_DEBUGGER=1). afterTerminate is the page right after: a large frame.sinceLastFrameMs means the loop was inside a game frame (the frame re-arms rAF at its end, so it died with the terminated task) and dates the start of the hang; match.tick / timeMs is where the sim stopped`;
       return probe;
     };
     const enabled = dbg.enabled.then((ok) => (ok ? ('enabled' as const) : new Promise<never>(() => undefined)));
+    const orNull = (ms: number): Promise<null> => sleep(left(ms)).then(() => null);
+    let pending = ask();
+    let unconfirmed = 0; // answers that the second ask did not confirm
     let state: 'alive' | 'enabled' | null = null;
-    for (let round = 0; round < TERMINATE_ROUNDS; round++) {
-      state = await Promise.race([alive, enabled, sleep(left(AFTER_TERMINATE_MS)).then(() => null)]);
-      if (state !== null) break;
-      if (round < TERMINATE_ROUNDS - 1 && (await terminate()) !== null) break;
+    // Every pass ends the probe, leaves for the second pause, or spends one of the TERMINATE_ROUNDS terminations.
+    for (;;) {
+      state = dbg.isEnabled ? 'enabled' : await Promise.race([pending, enabled, orNull(AFTER_TERMINATE_MS)]);
+      // The debugger is on: give a page that is alive the chance to say so before pausing whatever it runs next.
+      if (state === 'enabled') state = (await Promise.race([pending, orNull(AFTER_TERMINATE_MS)])) ?? 'enabled';
+      if (state === 'alive') {
+        answered = last;
+        const second: { asked: Promise<'alive'> | null } = { asked: null };
+        const confirmed = await confirmedAlive(() => (second.asked = ask()), left(RECOVERY_CONFIRM_GAP_MS), left(RECOVERY_CONFIRM_WAIT_MS));
+        if (confirmed) return recovered();
+        // Answered once, then silent: that evaluate was served between two rounds of a loop that is back.
+        unconfirmed++;
+        if (second.asked) pending = second.asked;
+        state = dbg.isEnabled ? 'enabled' : null;
+      }
+      if (state === 'enabled') break;
+      if ((probe.terminations ?? 0) >= TERMINATE_ROUNDS || (await terminate()) !== null) break;
     }
-    // The debugger is on: give a page that is alive the chance to say so before pausing whatever it runs next.
-    if (state === 'enabled') state = (await Promise.race([alive, sleep(left(AFTER_TERMINATE_MS)).then(() => null)])) ?? 'enabled';
-    if (state === 'alive') return recovered();
     probe.recovered = false;
+    const once = unconfirmed
+      ? `; ${unconfirmed} × the page answered one evaluate and not the next ${RECOVERY_CONFIRM_GAP_MS} ms later (served between two rounds of the loop: not a recovery)`
+      : '';
     if (state === null) {
-      probe.note = `in JS; after ${probe.terminations ?? 0} × Runtime.terminateExecution the page neither answered evaluate nor let Debugger.enable through: the loop comes back faster than any other task gets a turn`;
+      probe.note = `in JS; after ${probe.terminations ?? 0} × Runtime.terminateExecution the page neither kept answering evaluate nor let Debugger.enable through: the loop comes back faster than any other task gets a turn${once}`;
       return probe;
     }
     dbg.paused = null;
     dbg.session.send('Debugger.pause').catch(() => undefined);
     if (await waitPaused(dbg, left(SECOND_PAUSE_MS))) {
       takeFrames();
-      probe.note = 'in JS; the page hung again right after Runtime.terminateExecution and was paused there: these frames are the loop coming back (a loop re-armed before it spins)';
+      probe.note = `in JS; the page hung again right after Runtime.terminateExecution and was paused there: these frames are the loop coming back (a loop re-armed before it spins)${once}`;
     } else {
-      probe.note = `in JS; Debugger.enable got through after Runtime.terminateExecution, but no evaluate answer in ${AFTER_TERMINATE_MS} ms and no Debugger.paused in ${SECOND_PAUSE_MS} ms`;
+      probe.note = `in JS; Debugger.enable got through after Runtime.terminateExecution, but no confirmed evaluate answer and no Debugger.paused in ${SECOND_PAUSE_MS} ms${once}`;
     }
     return probe;
   } catch (e) {
