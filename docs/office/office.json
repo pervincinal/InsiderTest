@@ -1,6 +1,6 @@
 {
   "board": {
-    "title": "Lövhə · 12 dekabr, gün 85",
+    "title": "Lövhə · 13 dekabr, gün 86",
     "stats": [
       {
         "b": "build 27",
@@ -11,7 +11,7 @@
         "s": "səviyyə bot ilə keçir"
       },
       {
-        "b": "3123",
+        "b": "3136",
         "s": "unit test, e2e 199 + 4 + 7 + WebKit + soak"
       },
       {
@@ -19,11 +19,11 @@
         "s": "ilk yükləmə (büdcə 82, boşluq 0,4 kB); hiss balı 13/14"
       },
       {
-        "b": "60 gün",
+        "b": "61 gün",
         "s": "rəyin gözlənilir"
       }
     ],
-    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 83–85). Statuslar 12 dekabr vəziyyətidir."
+    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 84–86). Statuslar 13 dekabr vəziyyətidir."
   },
   "team": [
     {
@@ -42,11 +42,11 @@
         "build nömrəsi, commit və push"
       ],
       "recent": [
+        "Gün 86: sakit gün — kod baxışı REV-0u (8 tapıntı, ilişmə jurnalı + iOS), sürət qapısının ölçülməsi (QA-58: CI-da başlıq ekranı qapısı kor idi — düzəldildi); iOS-da Info.plist dəyişikliyini build 27-dən əvvəl riskli saydım, saxladım.",
         "Gün 85: sakit gün — iPhone-da Lisenziyalar linkinin səssizcə işləməmə riski tapılıb düzəldildi (MM-25, iOS build yaşıl); CI ilişmə jurnalının son səhvi bağlandı (QA-35-R3).",
-        "Gün 84: sakit gün — build 27 bələdçisi sənin gözünlə yoxlandı (6 düzəliş), ilişmə jurnalı CI-ın Chromium 129-unda bir dəfə sınandı (QA-35-R2); AdMob şərtləri linki şəbəkə qaydasına görə yoxlanmadı.",
-        "Gün 83: sakit gün — Lisenziyalar səhifəsinin 3 faktı mənbədən yoxlanıb düzəldildi (RevenueCat illəri, Cordova NOTICE ili, əksik ionfilesystem sətri); build 27 günü üçün 1 səhifəlik AZ bələdçi; artefakt v95."
+        "Gün 84: sakit gün — build 27 bələdçisi sənin gözünlə yoxlandı (6 düzəliş), ilişmə jurnalı CI-ın Chromium 129-unda bir dəfə sınandı (QA-35-R2); AdMob şərtləri linki şəbəkə qaydasına görə yoxlanmadı."
       ],
-      "status": "Bu gün işlədi · sabah gün 86 (sakit rejim)"
+      "status": "Bu gün işlədi · sabah gün 87 (sakit rejim)"
     },
     {
       "id": "game-designer",
@@ -161,11 +161,11 @@
         "Bugs bölməsi"
       ],
       "recent": [
+        "Gün 86: QA-58 (opus) — sürət qapısı: CI-ın başlıq ekranı bazası köhnəlmişdi (9 dəfə yavaşlama da keçərdi), yerli baza mərkəzdən kənar idi → hər ikisi yenidən ölçüldü, ×1.2-dən yuxarı oxunuş yenidən ölçülür; süni 2× hələ də düşür. REV-0u (fable) — ilişmə jurnalında 6 düzəliş, CI-da 24/24.",
         "Gün 85: QA-35-R3 (fable) — ilişmə jurnalı bərpanı indi 100 ms sonra ikinci cavabla təsdiqləyir (hər kadrda qayıdan döngə artıq \"bərpa olundu\" kimi oxunmur); izləmə yazısı olmadan reqressiya testi, +6 unit test.",
-        "Gün 84: QA-35-R2 (fable) — ilişmə jurnalının özünü yoxlayan testlər CI-ın Chromium 129-unda bir dəfə işlədi: 21/21, hər sətir gözlənilən kimi; növbəti CI ilişməsi oxuna bilən jurnal verəcək. QA-35-R3 qeydə alındı (yalnız alət).",
-        "Gün 82: QA-57 (sonnet) — asılılıq + lisenziya auditi: oyunda 0 xəbərdarlıq, işləmə asılılıqları dəqiq kilidli, hamısı MIT / ISC / 0BSD; 29 dev-alət xəbərdarlığı (oyuna çatmır) buraxılışdan sonra; QA-52 bağlandı."
+        "Gün 84: QA-35-R2 (fable) — ilişmə jurnalının özünü yoxlayan testlər CI-ın Chromium 129-unda bir dəfə işlədi: 21/21, hər sətir gözlənilən kimi; növbəti CI ilişməsi oxuna bilən jurnal verəcək. QA-35-R3 qeydə alındı (yalnız alət)."
       ],
-      "status": "Bu gün işlədi (fable)"
+      "status": "Bu gün işlədi (opus + fable)"
     },
     {
       "id": "tech-artist",
@@ -203,11 +203,11 @@
         "docs/MOBILE.md"
       ],
       "recent": [
+        "Gün 86: REV-0u-7 (sonnet) — storyboard da MM-25 körpüsünü göstərir (iOS build yaşıl); iki körpü məsələsi (köhnədir) build 27-dən sonraya saxlanıldı.",
         "Gün 85: MM-25 (opus) — tətbiqdən çıxan linklər Capacitor 8.5.2 mənbəyindən yoxlandı: Android-də Lisenziyalar brauzerdə açılır; iOS-da WebKit toxunuşu \"istifadəçi jesti\" saymasa link səssizcə heç nə etməzdi → iOS körpüsündə window.open icazəsi (Android-dəki kimi); build 27 zolağı yenidən yoxlandı — problem yoxdur.",
-        "Gün 79: REV-141, 143…146 (opus) — buraxılış skriptləri: mənbə xəritəsi qovluğu yoxlanır (layihəni / build-i silə bilməz), build:native shell-siz, dəyərsiz bayraq xətadır, Android versiyasının hər yeri sinxronlaşır, mümkün olmayan tarix rədd edilir; version:check və sorğu faylları əvvəlki kimi; +36 test.",
-        "Gün 77: REV-124…130 (fable) — rəy sorğusu yaddaş sağlam olanda verilir (OS kvotası bir dəfə), rəy sorğusu olan nəticədə səviyyəarası reklam keçilir, reklam fasiləsi reklamın bitdiyi andan sayılır, açıq paylaşma vərəqində ikinci toxunuş \"ləğv\", isNative yalnız əsl körpüdə, AdMob yalnız başlanğıc uğurlu olanda qoşulur (uğursuzluqda təkrar), eyni yer üçün üst-üstə düşən iki video ikinci dəfə göstərilmir; +22 test, eager +20 B."
+        "Gün 79: REV-141, 143…146 (opus) — buraxılış skriptləri: mənbə xəritəsi qovluğu yoxlanır (layihəni / build-i silə bilməz), build:native shell-siz, dəyərsiz bayraq xətadır, Android versiyasının hər yeri sinxronlaşır, mümkün olmayan tarix rədd edilir; version:check və sorğu faylları əvvəlki kimi; +36 test."
       ],
-      "status": "Bu gün işlədi (opus)"
+      "status": "Bu gün işlədi (sonnet)"
     },
     {
       "id": "publisher",
@@ -307,30 +307,31 @@
       ]
     },
     {
-      "title": "Gün 85 — bağlandı (12 dekabr)",
+      "title": "Gün 86 — bağlandı (13 dekabr)",
       "items": [
         {
-          "id": "MM-25",
-          "p": "p2",
-          "own": [
-            "mobile-engineer"
-          ],
-          "day": "bağlı (telefonda toxunuş qalır)",
-          "t": "iOS-da Lisenziyalar linki Safari-yə çatır; build 27 zolağı yoxlandı."
-        },
-        {
-          "id": "QA-35-R3",
+          "id": "QA-58",
           "p": "p3",
           "own": [
             "qa-engineer"
           ],
           "day": "bağlı",
-          "t": "İlişmə jurnalı: bərpa iki cavabla təsdiqlənir."
+          "t": "Sürət qapısı: bazalar yenidən ölçüldü, CI-dakı kor nöqtə bağlandı."
+        },
+        {
+          "id": "REV-0u · REV-0u-7",
+          "p": "p3",
+          "own": [
+            "qa-engineer",
+            "mobile-engineer"
+          ],
+          "day": "bağlı",
+          "t": "İlişmə jurnalı + iOS storyboard; CI özünü yoxlama 24/24."
         }
       ]
     },
     {
-      "title": "Gün 86",
+      "title": "Gün 87",
       "items": [
         {
           "id": "CI",
@@ -338,7 +339,7 @@
           "own": [
             "producer"
           ],
-          "day": "gün 86",
+          "day": "gün 87",
           "t": "Sakit rejim: CI izləmə — MM-15 və playtest gözlənilir."
         },
         {
