@@ -14,7 +14,7 @@ name: tower-clash-qa35-selftest
 #     never be started from here. The push that adds this file is the one run QA-35-R2 asks for; to ask for
 #     another, change the `requested:` line below and push. tower-clash-ci.yml does not list this path, so such
 #     a commit starts nothing else, and no push under tower-clash/** starts this workflow.
-# requested: 2026-12-11T00:00:00Z (QA-35-R2, first run)
+# requested: 2026-12-13T00:00:00Z (REV-0u: the probe's terminate / confirm loop changed; both self-test files, 24 lines)
 #
 # No secrets, read-only token. The job is the `e2e` shard job of tower-clash-ci.yml (same image, setup-node,
 # npm ci, build; the image rules are in the note above that job: the tag MUST equal the `@playwright/test`
@@ -24,7 +24,8 @@ name: tower-clash-qa35-selftest
 #
 # Everything needed is in the job log (artifacts cannot be downloaded by the agent team, so none is uploaded):
 #   * the spec prints each dump as JSON and one `[qa35-r2] chromium=<version> case=<case> … | renderer: … |
-#     stack: …` line per test BEFORE its assertions (7 cases x 3 repeats = 21 lines);
+#     stack: …` line per test BEFORE its assertions (8 cases x 3 repeats = 24 lines: the 7 of stallDump.spec.ts
+#     and, since REV-0u, `every-frame-unarmed-notrace` of stallDumpNoTrace.spec.ts);
 #   * the last step repeats those lines and Playwright's totals even when the tests failed.
 # How to read them: docs/BACKLOG.md QA-35-R2.
 # A red job means the probe does not behave on this build as on 1243 — a finding for QA-35-R2, not a CI
@@ -87,16 +88,18 @@ jobs:
           npx playwright --version
           ls /ms-playwright || echo "no /ms-playwright in this image"
 
-      # `--repeat-each 3`: 7 tests x 3 = 21 runs on the config's 2 workers; 2.5 min locally on build 1243, 21/21
+      # `--repeat-each 3`: 8 tests x 3 = 24 runs on the config's 2 workers; ≈ 3 min locally on build 1243, 24/24
       # (each hung case costs the 3 s poll + the 5 s dump evaluate + the 1-3 s probe). `--reporter=line` prints
-      # the tests' stdout. NO `--trace off`: the shards run with the config's `trace: 'retain-on-failure'`, the
-      # condition a real QA-35 stall is dumped under, and the probe reads differently without it — on 1243 the
-      # "loop that comes back every frame" case fails 3/3 with `--trace off` (the page answers one evaluate between
-      # two frames: `recovered=true`, no stack) and passes 3/3 with tracing (docs/BACKLOG.md QA-35-R3).
+      # the tests' stdout. NO `--trace off` on the command: the shards run with the config's
+      # `trace: 'retain-on-failure'`, the condition a real QA-35 stall is dumped under, and the probe reads
+      # differently without it — before QA-35-R3 the "loop that comes back every frame" case failed 3/3 on 1243
+      # with `--trace off` (the page answers one evaluate between two frames: `recovered=true`, no stack). That
+      # untraced reading is the one case of stallDumpNoTrace.spec.ts, which turns tracing off for itself
+      # (`test.use`), so both conditions are proven on this build by one command (REV-0u).
       # `tee` keeps a copy for the next step; `shell: bash` is `-eo pipefail`, so Playwright's exit code is the step's.
       - name: Stall-dump self-tests (QA35_DUMP_SELFTEST=1, x3)
         timeout-minutes: 10
-        run: QA35_DUMP_SELFTEST=1 npx playwright test e2e/stallDump.spec.ts --project=chromium --reporter=line --repeat-each 3 2>&1 | tee "$RUNNER_TEMP/qa35-selftest.log"
+        run: QA35_DUMP_SELFTEST=1 npx playwright test e2e/stallDump.spec.ts e2e/stallDumpNoTrace.spec.ts --project=chromium --reporter=line --repeat-each 3 2>&1 | tee "$RUNNER_TEMP/qa35-selftest.log"
 
       - name: QA-35-R2 summary (the lines to read)
         if: always()
@@ -108,12 +111,12 @@ jobs:
             exit 1
           fi
           sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$raw" > "$log"
-          echo "== [qa35-r2] lines, one per test run (expected 21) =="
+          echo "== [qa35-r2] lines, one per test run (expected 24) =="
           grep -F '[qa35-r2]' "$log" || echo "none: no test reached its dump"
-          echo "== lines per case (expected 3 each, 7 cases) =="
+          echo "== lines per case (expected 3 each, 8 cases) =="
           grep -oE '\[qa35-r2\] [a-z]+=[^ ]+ case=[a-z0-9-]+' "$log" | sort | uniq -c || echo "none"
           echo "== Playwright totals =="
           grep -E '^ +[0-9]+ (passed|failed|flaky|skipped|interrupted|did not run)' "$log" || echo "no totals line: the run was cut short"
           lines="$(grep -cF '[qa35-r2]' "$log" || true)"
           totals="$(grep -E '^ +[0-9]+ (passed|failed|flaky|skipped|interrupted|did not run)' "$log" | tr -s ' \n' ' ' || true)"
-          echo "::notice title=QA-35-R2::${lines} [qa35-r2] lines (expected 21); Playwright:${totals:- no totals}; how to read: docs/BACKLOG.md QA-35-R2"
+          echo "::notice title=QA-35-R2::${lines} [qa35-r2] lines (expected 24); Playwright:${totals:- no totals}; how to read: docs/BACKLOG.md QA-35-R2"

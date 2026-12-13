@@ -17,7 +17,8 @@ import { boot, expectLoopCameBack, expectSpinning, failingDump, r2Line, spinEver
  *
  *   QA35_DUMP_SELFTEST=1 npx playwright test --project=chromium e2e/stallDumpNoTrace.spec.ts
  *
- * The CI self-test workflow names e2e/stallDump.spec.ts only, so it does not run this file (its 21 lines stand).
+ * Since REV-0u (2026-12-13) the CI self-test workflow names this file next to e2e/stallDump.spec.ts, so the
+ * untraced case runs on chromium-1134 too (8 cases, 24 `[qa35-r2]` lines at `--repeat-each 3`).
  */
 
 const SELFTEST = process.env.QA35_DUMP_SELFTEST === '1';

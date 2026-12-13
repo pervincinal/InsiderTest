@@ -1352,7 +1352,10 @@ describe('.github/workflows/tower-clash-ci.yml browser provisioning (QA-53)', ()
  * - the same image rules as the shards (QA-53): the tag is the pinned `@playwright/test` version, `shell: bash`,
  *   Node 22, no `playwright install`;
  * - the command is the documented one, with the config's tracing (no `--trace off`: QA-35-R3), and the spec
- *   prints the `[qa35-r2]` line the summary step greps.
+ *   prints the `[qa35-r2]` line the summary step greps;
+ * - REV-0u (2026-12-13): the command names BOTH self-test files, so the untraced every-frame case
+ *   (e2e/stallDumpNoTrace.spec.ts, which turns tracing off for itself) runs on chromium-1134 too — 8 cases,
+ *   24 lines, and the summary step's expected counts say so.
  */
 describe('.github/workflows/tower-clash-qa35-selftest.yml (QA-35-R2)', () => {
   const FILE = 'tower-clash-qa35-selftest.yml';
@@ -1416,7 +1419,10 @@ describe('.github/workflows/tower-clash-qa35-selftest.yml (QA-35-R2)', () => {
 
   it('installs, builds, runs the self-tests three times each with the config tracing, then always prints the [qa35-r2] lines', () => {
     const runs = runBlocks(YML);
-    const selftest = 'QA35_DUMP_SELFTEST=1 npx playwright test e2e/stallDump.spec.ts --project=chromium --reporter=line --repeat-each 3 2>&1 | tee "$RUNNER_TEMP/qa35-selftest.log"';
+    const selftest =
+      'QA35_DUMP_SELFTEST=1 npx playwright test e2e/stallDump.spec.ts e2e/stallDumpNoTrace.spec.ts --project=chromium --reporter=line --repeat-each 3 2>&1 | tee "$RUNNER_TEMP/qa35-selftest.log"';
+    // REV-0u: every self-test spec is on the command (a third one must be added here and to the counts below)
+    for (const f of SELFTEST_SPECS) expect(selftest).toContain(` e2e/${f} `);
     const at = ['npm ci', 'npm run build', selftest].map((cmd) => runs.findIndex((b) => b.run.trim() === cmd));
     expect(at.every((i) => i >= 0), JSON.stringify(at)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
@@ -1431,13 +1437,30 @@ describe('.github/workflows/tower-clash-qa35-selftest.yml (QA-35-R2)', () => {
     expect(runs.at(-1)!.run).toContain('raw="$RUNNER_TEMP/qa35-selftest.log"');
     // the spec prints that line before a test's assertions, once per test
     // (the line itself is printed by r2Line in e2e/helpers/stallSelftest.ts since QA-35-R3, shared with stallDumpNoTrace.spec.ts,
-    // which this workflow's command does not match: 7 cases, 21 lines)
+    // which this workflow's command runs too since REV-0u: 7 + 1 cases, 24 lines)
     const spec = readFileSync(new URL('stallDump.spec.ts', E2E_DIR), 'utf8');
     expect(readFileSync(new URL('helpers/stallSelftest.ts', E2E_DIR), 'utf8')).toContain('`[qa35-r2] ${browser?.browserType().name()');
     expect(spec).toMatch(/import \{[^}]*\br2Line\b[^}]*\} from '\.\/helpers\/stallSelftest';/);
     const logs = [...spec.matchAll(/\n( +)console\.log\(`\[selftest\] [^\n]*\n\1r2Line\(page, '([a-z0-9-]+)', dump, tookMs\);\n/g)].map((m) => m[2]);
     expect(logs).toEqual(['alive', 'one-off-armed', 'one-off-unarmed', 'game-frame-armed', 'game-frame-unarmed', 'every-frame-unarmed', 'blocked-sync-xhr']);
     expect([...spec.matchAll(/\n {4}test\(/g)]).toHaveLength(logs.length);
+    const untraced = readFileSync(new URL('stallDumpNoTrace.spec.ts', E2E_DIR), 'utf8');
+    expect(untraced).toMatch(/import \{[^}]*\br2Line\b[^}]*\} from '\.\/helpers\/stallSelftest';/);
+    const untracedLogs = [...untraced.matchAll(/\n( +)console\.log\(`\[selftest\] [^\n]*\n\1r2Line\(page, '([a-z0-9-]+)', dump, tookMs\);\n/g)].map((m) => m[2]);
+    expect(untracedLogs).toEqual(['every-frame-unarmed-notrace']);
+    expect([...untraced.matchAll(/\n {4}test\(/g)]).toHaveLength(untracedLogs.length);
+    // the counts the summary step and the header promise: cases x `--repeat-each 3`
+    const cases = logs.length + untracedLogs.length;
+    expect(cases).toBe(8);
+    expect(runs.at(-1)!.run).toContain(`one per test run (expected ${cases * 3})`);
+    expect(runs.at(-1)!.run).toContain(`lines per case (expected 3 each, ${cases} cases)`);
+    expect(runs.at(-1)!.run).toContain(`[qa35-r2] lines (expected ${cases * 3});`);
+    expect(YML).toContain(`(${cases} cases x 3 repeats = ${cases * 3} lines`);
+    expect(YML).not.toMatch(/\b21\b|\b7 (cases|tests)\b/);
+    // the summary's per-case grep must match every label
+    for (const label of [...logs, ...untracedLogs]) expect(label).toMatch(/^[a-z0-9-]+$/);
+    // a push of this file is what starts the run: the request line is there, dated
+    expect(YML).toMatch(/\n# requested: \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ \(/);
   });
 
   it('is outside the CI group: tower-clash-ci.yml does not start on its path and ciStatus.mjs requires none of its jobs', () => {

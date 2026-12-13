@@ -5,7 +5,7 @@ import type { RendererProbe, ScreenStallDump, StackProbe } from './screenPoll';
 
 /*
  * What the two stall-dump self-test files share (QA-35-R1 / R2 / R3): e2e/stallDump.spec.ts (the config's
- * tracing, the file CI's self-test workflow runs) and e2e/stallDumpNoTrace.spec.ts (`trace: 'off'`). Both
+ * tracing) and e2e/stallDumpNoTrace.spec.ts (`trace: 'off'`); CI's self-test workflow runs both (REV-0u). Both
  * define tests only under `QA35_DUMP_SELFTEST=1`; nothing here runs in a normal suite.
  */
 
@@ -26,7 +26,7 @@ export async function failingDump(page: Page, timeout: number): Promise<{ dump: 
   try {
     await expectScreen(page, 'result', { timeout });
   } catch (e) {
-    message = (e instanceof Error ? e.message : String(e)).replace(/\u001b\[\d+m/g, '');
+    message = (e instanceof Error ? e.message : String(e)).replace(/\u001b\[[0-9;]*[A-Za-z]/g, ''); // every CSI sequence, as the workflow's sed (REV-0u)
   }
   const tookMs = Date.now() - t;
   expect(message, 'the poll timed out').toContain('[screen-stall]');

@@ -6,6 +6,7 @@ import {
   SPINNING_CORE_SHARE,
   STACK_FRAMES,
   TERMINATE_ROUNDS,
+  confirmRecovery,
   confirmedAlive,
   formatFrames,
   lastAnswerOf,
@@ -181,5 +182,113 @@ describe('stall dump: recovery is confirmed by a second answer (QA-35-R3)', () =
         200,
       ),
     ).toBe(false);
+  });
+});
+
+/*
+ * REV-0u (2026-12-13): the confirm step's budget. The probe read its remaining budget BEFORE the 100 ms gap, so
+ * near the deadline the second ask got a few ms and a recovered page was booked as "the loop came back" (and
+ * then paused or terminated). `confirmRecovery` reads the budget after the gap and tells a wait that the budget
+ * cut short (`unknown`) from a full one that stayed silent (`silent`); `lost` is a rejected ask, which the probe
+ * asks afresh instead of waiting on for ever.
+ */
+describe('stall dump: the confirm step inside the probe budget (REV-0u)', () => {
+  const never = (): Promise<never> => new Promise<never>(() => undefined);
+  const after = (ms: number) => (): Promise<string> => new Promise((resolve) => setTimeout(() => resolve('alive'), ms));
+
+  it('reads the budget once, AFTER the gap, and before the second ask is sent', async () => {
+    const t = Date.now();
+    const order: string[] = [];
+    let budgetReadAfterMs = -1;
+    const verdict = await confirmRecovery(
+      () => {
+        order.push('ask');
+        return Promise.resolve('alive');
+      },
+      60,
+      () => {
+        order.push('budget');
+        budgetReadAfterMs = Date.now() - t;
+        return 200;
+      },
+      200,
+    );
+    expect(verdict).toBe('confirmed');
+    expect(order).toEqual(['budget', 'ask']);
+    expect(budgetReadAfterMs).toBeGreaterThanOrEqual(55); // timers may fire a hair early
+  });
+
+  it('a full wait that stays silent is `silent`: the loop came back', async () => {
+    expect(await confirmRecovery(never, 5, () => 9_999, 40)).toBe('silent');
+    expect(await confirmRecovery(never, 5, () => 40, 40)).toBe('silent'); // exactly the full wait is a full wait
+  });
+
+  it('a wait the budget cut short is `unknown`, not `silent` — and never longer than the budget', async () => {
+    const t = Date.now();
+    expect(await confirmRecovery(never, 5, () => 30, 400)).toBe('unknown');
+    expect(Date.now() - t).toBeLessThan(300); // 5 + 30 ms, not the 400 ms full wait
+  });
+
+  it('no budget left after the gap: `unknown` without sending the second ask', async () => {
+    for (const budget of [0, -250, Number.NaN]) {
+      let asked = 0;
+      const verdict = await confirmRecovery(
+        () => {
+          asked++;
+          return Promise.resolve('alive');
+        },
+        5,
+        () => budget,
+        400,
+      );
+      expect(verdict, String(budget)).toBe('unknown');
+      expect(asked, String(budget)).toBe(0);
+    }
+  });
+
+  it('an answer inside a clipped wait still confirms (a recovered page answers in a few ms)', async () => {
+    expect(await confirmRecovery(after(10), 5, () => 150, 400)).toBe('confirmed');
+  });
+
+  it('a recovered page that answers after 150 ms is confirmed by the full wait, and unknown — not "came back" — when the budget is 30 ms', async () => {
+    expect(await confirmRecovery(after(150), 5, () => 9_999, 400)).toBe('confirmed');
+    expect(await confirmRecovery(after(150), 5, () => 30, 400)).toBe('unknown');
+  });
+
+  it('a rejected or throwing second ask is `lost` at once (the probe asks afresh), whatever the budget', async () => {
+    const t = Date.now();
+    expect(await confirmRecovery(() => Promise.reject(new Error('Execution was terminated')), 5, () => 9_999, 400)).toBe('lost');
+    expect(await confirmRecovery(() => Promise.reject(new Error('Target closed')), 5, () => 30, 400)).toBe('lost');
+    expect(
+      await confirmRecovery(
+        () => {
+          throw new Error('page is gone');
+        },
+        5,
+        () => 9_999,
+        400,
+      ),
+    ).toBe('lost');
+    expect(Date.now() - t).toBeLessThan(300); // none of them waited the 400 ms out
+  });
+
+  it('the defaults are the probe\'s: 100 ms gap, the full 400 ms wait', async () => {
+    const t = Date.now();
+    expect(await confirmRecovery(() => Promise.resolve('alive'))).toBe('confirmed');
+    expect(Date.now() - t).toBeGreaterThanOrEqual(RECOVERY_CONFIRM_GAP_MS - 5);
+  });
+
+  it('confirmedAlive is the yes / no of it: only `confirmed` is true', async () => {
+    expect(await confirmedAlive(after(10), 5, 200)).toBe(true);
+    expect(await confirmedAlive(never, 5, 30)).toBe(false);
+    expect(await confirmedAlive(() => Promise.reject(new Error('x')), 5, 200)).toBe(false);
+  });
+
+  it('the terminate / confirm loop fits the probe: worst case under the cap with the second pause and the tidy-up', () => {
+    // sampleRenderer on a healthy browser (session + two reads ≈ 50 ms, the 1 s gap) + first pause answered at once,
+    // then TERMINATE_ROUNDS rounds of (300 wait + 100 gap + 400 confirm + a 100 ms termination), the 700 ms second
+    // pause and the 250 ms the probe keeps back (PROBE_TAIL_MS) — every wait is clamped to the deadline on top.
+    const round = 300 + RECOVERY_CONFIRM_GAP_MS + RECOVERY_CONFIRM_WAIT_MS + 100;
+    expect(1_050 + 100 + TERMINATE_ROUNDS * round + 700 + 250).toBeLessThanOrEqual(HUNG_PROBE_MS);
   });
 });
