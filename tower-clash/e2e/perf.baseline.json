@@ -2,73 +2,85 @@
   "about": "AUD-Q8 relative perf gate (e2e/perf.spec.ts): per host kind, each scene's main-thread work per frame over the calibration loop (norm). Fail over ×1.35, warn over ×1.2. Written by npm run perf:baseline (scripts/perfBaseline.mjs); do not edit the numbers by hand.",
   "hosts": {
     "ci": {
-      "sha": "b59785a",
-      "date": "2026-10-29",
-      "source": "CI run 106 (b59785a, shard 2, 2026-10-29) as recorded in docs/BACKLOG.md QA-31 (the job log is not readable from the container); run 104 (b131e49, calib 20.0: level 50 23.1, title 28.8, shop 26.1 ms) reads norm 1.155 / 1.440 / 1.305 = x0.93 / 0.94 / 0.97 of it. Calibration then: one 2 s mean; the first CI run of AUD-Q8 (median of 5 x 1 s) confirms or re-measures it",
+      "sha": "878a976",
+      "date": "2026-12-05",
+      "source": "QA-58 (2026-12-13): the [perf] lines of CI run 47476919403 (878a976, 2026-12-05, job e2e (shard 2/2), mcr.microsoft.com/playwright:v1.47.2-jammy = chromium 1134), chosen as the run closest to the median norms of the last 11 green CI runs (2026-12-04 .. 2026-12-13: level 50 1.045-1.250 med 1.199, title 0.204-0.240 med 0.220, shop 1.085-1.286 med 1.194). Replaces run 106 (b59785a, 2026-10-29), measured before AUD-Q11's layered title: its title norm 1.530 read x0.13 on every CI run since, blind to a 7x title regression",
       "runs": 1,
-      "calibMs": 11.5,
+      "calibMs": 19.1,
       "scenes": {
         "level50": {
-          "workMs": 14.3,
-          "norm": 1.2435,
+          "workMs": 22.9,
+          "norm": 1.199,
           "samples": [
-            1.2435
+            1.199
           ]
         },
         "title": {
-          "workMs": 17.6,
-          "norm": 1.5304,
+          "workMs": 4.2,
+          "norm": 0.2199,
           "samples": [
-            1.5304
+            0.2199
           ]
         },
         "shop": {
-          "workMs": 15.5,
-          "norm": 1.3478,
+          "workMs": 22.3,
+          "norm": 1.1675,
           "samples": [
-            1.3478
+            1.1675
           ]
         }
       }
     },
     "container": {
-      "sha": "e3a9796",
-      "date": "2026-11-02",
-      "source": "npm run perf:baseline, 5 runs of e2e/perf.spec.ts's frame tests (median per scene) on the agents' 4-core container, e3a9796 + the uncommitted 2026-11-02 tree incl. AUD-Q11 (layered idle title, baked wordmark)",
-      "runs": 5,
-      "calibMs": 17.93,
+      "sha": "30e84b1",
+      "date": "2026-12-13",
+      "source": "npm run perf:baseline -- --runs 9 (QA-58, 2026-12-13) while a second Playwright run kept one more worker busy on another port (PW_PORT=4194 npx playwright test e2e/perf.spec.ts --workers 1 --repeat-each 8): the condition npm run e2e gates in, perf.spec.ts in one worker and another spec in the other. 9 runs of the frame tests, median per scene, on the agents' 4-core container, chromium_headless_shell-1243 (Chrome 153.0.8010.12), no other agent's run on the box. Measured alone (one worker, idle box) the same tree reads title 0.242 / level 50 1.241 / shop 1.110 with a calibration that swings 17-27 ms; docs/reviews/2026-12-13-qa58-perf-gate-variance.md",
+      "runs": 9,
+      "calibMs": 19.08,
       "scenes": {
         "level50": {
-          "workMs": 19.66,
-          "norm": 1.0843,
+          "workMs": 24.75,
+          "norm": 1.2608,
           "samples": [
-            1.1602,
-            1.0843,
-            1.0428,
-            1.0529,
-            1.1769
+            1.4115,
+            1.1733,
+            1.2608,
+            1.3876,
+            1.2528,
+            1.0533,
+            1.2646,
+            1.2776,
+            1.25
           ]
         },
         "title": {
-          "workMs": 4.29,
-          "norm": 0.2401,
+          "workMs": 5.34,
+          "norm": 0.2832,
           "samples": [
-            0.2451,
-            0.2401,
-            0.2378,
-            0.2212,
-            0.2527
+            0.2987,
+            0.2375,
+            0.2774,
+            0.2839,
+            0.253,
+            0.2439,
+            0.294,
+            0.2869,
+            0.2832
           ]
         },
         "shop": {
-          "workMs": 19.96,
-          "norm": 1.0965,
+          "workMs": 20.53,
+          "norm": 1.1038,
           "samples": [
-            1.1506,
-            1.0689,
-            1.0965,
-            1.0048,
-            1.3313
+            1.2334,
+            0.8993,
+            1.2855,
+            1.3149,
+            1.0017,
+            0.9373,
+            1.065,
+            1.1038,
+            1.1687
           ]
         }
       }

@@ -129,11 +129,15 @@ describe('e2e/perf.spec.ts relative gate (AUD-Q8)', () => {
     expect(SPEC).toMatch(/\nconst FRAME_WORK_BUDGET_MS = 50;/);
     expect(SPEC).toContain("const BASELINE_HOST = process.env.PERF_BASELINE_HOST || (process.env.CI ? 'ci' : 'container');");
     expect(SPEC).toContain("new URL('./perf.baseline.json', import.meta.url)");
-    expect(SPEC).toMatch(/function regressionVerdict\(ratio: number\): GateRow\['verdict'\] \{\s*return ratio > REGRESSION_FAIL_RATIO \? 'FAIL' : ratio > REGRESSION_WARN_RATIO \? 'WARN' : 'ok';\s*\}/);
+    // QA-58: under ×1 / 1.35 the baseline is stale (a ×1.35 regression would pass): LOW, a warning, never a failure
+    expect(SPEC).toMatch(/\nconst BASELINE_STALE_RATIO = 1 \/ REGRESSION_FAIL_RATIO;/);
+    expect(SPEC).toMatch(/function regressionVerdict\(ratio: number\): GateRow\['verdict'\] \{\s*return ratio > REGRESSION_FAIL_RATIO \? 'FAIL' : ratio > REGRESSION_WARN_RATIO \? 'WARN' : ratio < BASELINE_STALE_RATIO \? 'LOW' : 'ok';\s*\}/);
     expect(SPEC).toContain('const norm = f.work / h.calibMs;');
     expect(SPEC).toContain('expect(ratio, `AUD-Q8 relative gate — ${line}`).toBeLessThanOrEqual(REGRESSION_FAIL_RATIO);');
     // every frame sample: the absolute gate, then the relative one, on the scene names the baseline uses
-    expect([...SPEC.matchAll(/expectFrameWork\(f, MIN_FRAMES\.(?:play|screen), summary, host\);\n\s*expectNoRegression\((`level\$\{HIGHEST\}`|'title'|'shop'), f, host\);/g)].map((m) => m[1])).toEqual(['`level${HIGHEST}`', "'title'", "'shop'"]);
+    expect(
+      [...SPEC.matchAll(/expectFrameWork\(f, MIN_FRAMES\.(?:play|screen), summary, host\);\n(?:\s*\/\/[^\n]*\n)?\s*await expectNoRegression\((`level\$\{HIGHEST\}`|'title'|'shop'), f, host(, sampleScreenAgain\(page, [^\n]+\))?\);/g)].map((m) => `${m[1]}${m[2] ? ' again' : ''}`),
+    ).toEqual(['`level${HIGHEST}`', "'title' again", "'shop' again"]);
     // the sample annotation the script reads is pushed before the gate can fail
     expect(SPEC.indexOf("type: 'perf-sample'")).toBeLessThan(SPEC.indexOf('expect(ratio, `AUD-Q8 relative gate'));
     // the one-line table, and on GitHub Actions the table / a WARN or FAIL as check-run annotations
@@ -143,6 +147,25 @@ describe('e2e/perf.spec.ts relative gate (AUD-Q8)', () => {
     // the calibration is a median of 1 s windows
     expect(SPEC).toMatch(/\nconst CALIBRATION_WINDOWS = 5;/);
     expect(SPEC).toContain('const calibMs = median(windows.map((w) => w.work));');
+  });
+
+  /*
+   * QA-58 (2026-12-13): c87's title read ×1.39 on one unlucky calibration (12.6 ms), and a lone run read a
+   * synthetic 2× title (+5 ms busy work per frame) as ×1.28 at calib 28.8 ms: one reading's norm carries the
+   * calibration's noise both ways. A title / shop reading over the warn line is measured again — a fresh,
+   * uncached calibration on a page of its own and a fresh sample of the same screen — and the gate takes the
+   * geometric mean; the first reading alone stays the `perf-sample` the baseline script reads.
+   */
+  it('re-measures a title / shop reading over the warn line with a fresh calibration and gates the geometric mean (QA-58)', () => {
+    expect(SPEC).toMatch(/if \(again && norm \/ base!\.norm > REGRESSION_WARN_RATIO\) \{/);
+    expect(SPEC).toContain('gated = Math.sqrt(norm * norm2);');
+    expect(SPEC).toContain('const ratio = gated / base!.norm;');
+    // the second calibration is not the worker's cached one, and runs on its own page (the sampled page keeps its screen)
+    expect(SPEC).toMatch(/async function calibrateAgain\(page: Page\): Promise<HostCalibration> \{\s*const own = await page\.context\(\)\.newPage\(\);\s*try \{\s*return await measureCalibration\(own\);/);
+    expect(SPEC).toMatch(/function sampleScreenAgain\([^)]*\): Remeasure \{\s*return async \(\) => \{\s*const h = await calibrateAgain\(page\);\s*const f = await sampleFrames\(page, SCREEN_SAMPLE_MS, MIN_FRAMES\.screen, \{ stayOn: screen \}\);/);
+    // the perf-sample annotation is the first reading's (pushed before any re-measure), and the second [perf] line is not a baseline sample
+    expect(SPEC.indexOf("type: 'perf-sample'")).toBeLessThan(SPEC.indexOf('const second = await again();'));
+    expect(SPEC).toContain('describeSample(`again: ${label}`, f, h)');
   });
 });
 
@@ -162,13 +185,37 @@ describe('e2e/perf.baseline.json (AUD-Q8)', () => {
     }
   });
 
-  it('the ci entry is CI run 106 (QA-31: calib 11.5, level 50 14.3, title 17.6, shop 15.5 ms) until a CI log re-measures it', () => {
+  it('the ci entry is CI run 47476919403 (QA-58: 878a976, calib 19.1, level 50 22.9, title 4.2, shop 22.3 ms) until a CI log re-measures it', () => {
     const ci = BASELINE.hosts.ci!;
-    if (ci.sha !== 'b59785a') return; // re-measured from a CI log since: the shape test above still holds
-    expect(ci.calibMs).toBe(11.5);
-    expect(ci.scenes.level50!.workMs).toBe(14.3);
-    expect(ci.scenes.title!.workMs).toBe(17.6);
-    expect(ci.scenes.shop!.workMs).toBe(15.5);
+    if (ci.sha !== '878a976') return; // re-measured from a CI log since: the shape test above and the QA-58 pins below still hold
+    expect(ci.calibMs).toBe(19.1);
+    expect(ci.scenes.level50!.workMs).toBe(22.9);
+    expect(ci.scenes.title!.workMs).toBe(4.2);
+    expect(ci.scenes.shop!.workMs).toBe(22.3);
+  });
+
+  /*
+   * QA-58 (2026-12-13): the ci entry was CI run 106 (2026-10-29), measured before AUD-Q11's layered idle title:
+   * title norm 1.530 — more than level 50's 1.244 — while every CI run since read the title at 0.19–0.24, ×0.13 of
+   * it, so CI's title gate would have passed a 7× regression. Since AUD-Q11 an idle title frame costs about a fifth
+   * of a level-50 frame on every host (container 0.22–0.29 vs 1.2–1.3, CI 0.19–0.24 vs 1.05–1.25): an entry whose
+   * title is not well under half its level 50 predates the title the game ships.
+   */
+  it('every host entry measures the title the game ships: the idle title well under half of level 50 (QA-58)', () => {
+    for (const [name, host] of Object.entries(BASELINE.hosts)) {
+      expect(host.scenes.title!.norm, `${name}: title vs level 50 — re-measure the entry (npm run perf:baseline)`).toBeLessThan(host.scenes.level50!.norm / 2);
+    }
+  });
+
+  it('the title detection self-check (PERF_SELFTEST_TITLE_EXTRA_MS) is never set by CI or an npm script (QA-58)', () => {
+    expect(SPEC).toContain('const SELFTEST_TITLE_EXTRA_MS = Number(process.env.PERF_SELFTEST_TITLE_EXTRA_MS || 0);');
+    // the synthetic work is only installed when the knob is set, and the [perf] line then says so
+    expect(SPEC).toMatch(/if \(SELFTEST_TITLE_EXTRA_MS > 0\) \{\s*await page\.evaluate\(/);
+    expect(SPEC).toContain('SELFTEST +${SELFTEST_TITLE_EXTRA_MS} ms busy work per frame');
+    const pkg = readFileSync(join(ROOT, 'package.json'), 'utf8');
+    expect(pkg).not.toContain('PERF_SELFTEST');
+    const wf = join(ROOT, '../.github/workflows');
+    for (const f of readdirSync(wf)) expect(readFileSync(join(wf, f), 'utf8'), f).not.toContain('PERF_SELFTEST');
   });
 
   it('the level scene is the highest authored level, the one the spec samples', () => {

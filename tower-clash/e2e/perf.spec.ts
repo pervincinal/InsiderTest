@@ -86,6 +86,19 @@ import { expectToast, recordToasts, toastMark, toastsSeen } from './helpers/toas
  * so the new numbers are a reviewed diff. The calibration is the median of CALIBRATION_WINDOWS 1 s windows
  * (one 2 s mean read 20.1–24.9 ms over five runs of one build on this container, while the scenes moved
  * ±5 %; the 1 s windows of one page read 20.8–24.2, so their median is within ≈ 2 %).
+ *
+ * QA-58 (2026-12-13, docs/reviews/2026-12-13-qa58-perf-gate-variance.md; 2 × 30 + 10 + 10 runs on the container,
+ * chromium 1243, and 20 CI logs): (1) the norm depends on how busy the box is — `npm run e2e`'s two busy workers
+ * read the title at 0.28 (sd ≈ 4 %), a lone worker on an idle box at 0.20–0.32 (sd ≈ 16 %: the calibration swings
+ * 17–29 ms between workers while the title's own work holds 5.3–5.7 ms), and `npm run perf:baseline` measures
+ * lone, so the `container` entry (0.240) sat ×1.16 under the chain's title (11 / 30 WARN, 2 / 30 FAIL with
+ * another agent's run on the box; c87's ×1.39). It is now measured with a second run keeping the other worker
+ * busy (its `source` says how). (2) The `ci` entry predated AUD-Q11's layered title (title 1.530 against CI's
+ * 0.19–0.24: ×0.13, blind to a 7× title regression); re-derived from CI's own log. (3) A title / shop reading
+ * over the warn line is measured once more (fresh calibration, fresh sample) and gated on the geometric mean
+ * (`expectNoRegression`). (4) A ratio under ×1 / REGRESSION_FAIL_RATIO says LOW — a baseline so far above the
+ * scene that a ×1.35 regression would pass. `PERF_SELFTEST_TITLE_EXTRA_MS=<ms>` (never set by CI or an npm
+ * script) adds that much busy main-thread work to every title frame: the gate's own detection check.
  */
 
 /** BUG-47: main-thread work per frame, thread-CPU ms, mean over the sample — the old wall-clock interval budget's number. */
@@ -135,6 +148,10 @@ const CALIBRATION_WINDOW_FRAMES = 12;
  */
 const REGRESSION_FAIL_RATIO = 1.35;
 const REGRESSION_WARN_RATIO = 1.2;
+/** QA-58: a ratio below this reads LOW — the baseline sits so far above the scene that a × REGRESSION_FAIL_RATIO regression would pass. */
+const BASELINE_STALE_RATIO = 1 / REGRESSION_FAIL_RATIO;
+/** QA-58: the gate's detection self-check — busy main-thread ms added to every title frame (0 = off; no CI job or npm script sets it). */
+const SELFTEST_TITLE_EXTRA_MS = Number(process.env.PERF_SELFTEST_TITLE_EXTRA_MS || 0);
 const BASELINE_HOST = process.env.PERF_BASELINE_HOST || (process.env.CI ? 'ci' : 'container');
 interface SceneBaseline {
   workMs: number;
@@ -357,6 +374,24 @@ function hostFactor(ratio: number, ci: boolean): number {
 /** BUG-55: measures CALIBRATION_PAGE on `page` (before it navigates to the game) once per worker. */
 async function calibrateHost(page: Page): Promise<HostCalibration> {
   if (hostCalibration) return hostCalibration;
+  hostCalibration = await measureCalibration(page);
+  return hostCalibration;
+}
+
+/**
+ * QA-58: a second, independent calibration on a page of its own, so the sampled page stays on its screen —
+ * the re-measurement of a reading over the warn line (`expectNoRegression`). Not cached: it is the point.
+ */
+async function calibrateAgain(page: Page): Promise<HostCalibration> {
+  const own = await page.context().newPage();
+  try {
+    return await measureCalibration(own);
+  } finally {
+    await own.close();
+  }
+}
+
+async function measureCalibration(page: Page): Promise<HostCalibration> {
   await page.setContent(CALIBRATION_PAGE);
   // warm-up: the layer paint and the first frames' allocation are not part of the per-frame cost
   await page.evaluate(
@@ -375,8 +410,7 @@ async function calibrateHost(page: Page): Promise<HostCalibration> {
   expect(calibMs, 'the calibration page must have done measurable work').toBeGreaterThan(0);
   const ci = !!process.env.CI;
   const ratio = calibMs / CALIBRATION_REF_MS;
-  hostCalibration = { calibMs, frames, windows: windows.map((w) => w.work), ratio, factor: hostFactor(ratio, ci), ci };
-  return hostCalibration;
+  return { calibMs, frames, windows: windows.map((w) => w.work), ratio, factor: hostFactor(ratio, ci), ci };
 }
 
 function describeHost(h: HostCalibration): string {
@@ -431,12 +465,12 @@ interface GateRow {
   norm: number;
   base: number;
   ratio: number;
-  verdict: 'ok' | 'WARN' | 'FAIL';
+  verdict: 'ok' | 'WARN' | 'FAIL' | 'LOW';
 }
 const gateRows: GateRow[] = [];
 
 function regressionVerdict(ratio: number): GateRow['verdict'] {
-  return ratio > REGRESSION_FAIL_RATIO ? 'FAIL' : ratio > REGRESSION_WARN_RATIO ? 'WARN' : 'ok';
+  return ratio > REGRESSION_FAIL_RATIO ? 'FAIL' : ratio > REGRESSION_WARN_RATIO ? 'WARN' : ratio < BASELINE_STALE_RATIO ? 'LOW' : 'ok';
 }
 
 /**
@@ -444,23 +478,57 @@ function regressionVerdict(ratio: number): GateRow['verdict'] {
  * kind of host: fails over × REGRESSION_FAIL_RATIO, warns over × REGRESSION_WARN_RATIO. Called after the
  * absolute gate passed; the `perf-sample` annotation (what scripts/perfBaseline.mjs reads) is pushed first,
  * so a deliberate slowdown can be re-baselined from the same run that fails here.
+ *
+ * QA-58: one reading's norm carries the calibration's noise, and on this container that is the larger part (a
+ * lone worker on an idle box: calibration 17–29 ms between workers while the title's own work held 5.3–5.7 ms,
+ * norm sd ≈ 16 %; in `npm run e2e`'s two busy workers ≈ 4 %). Given `again` (a fresh calibration on its own page
+ * and a fresh sample of the same screen), a first reading over the warn line is measured once more and the gate
+ * takes the geometric mean of the two: one unlucky calibration no longer fails the gate (c87: ×1.39) nor hides a
+ * real 2× (a lone run read +5 ms/frame of synthetic title work as ×1.28 at calib 28.8 ms), while a real regression
+ * reads high twice. Only the first reading is the `perf-sample` (a re-measured one is a conditioned draw).
  */
-function expectNoRegression(scene: string, f: FrameSample, h: HostCalibration): void {
+type Remeasure = () => Promise<{ f: FrameSample; h: HostCalibration }>;
+
+/** QA-58: the second reading of a static screen (title, shop): a fresh calibration on its own page, then the screen sampled again. */
+function sampleScreenAgain(page: Page, label: string, screen: string): Remeasure {
+  return async () => {
+    const h = await calibrateAgain(page);
+    const f = await sampleFrames(page, SCREEN_SAMPLE_MS, MIN_FRAMES.screen, { stayOn: screen });
+    // `again: ` keeps the line out of scripts/perfBaseline.mjs's samples (the first reading is the sample)
+    const summary = `${describeSample(`again: ${label}`, f, h)}`;
+    console.log(`[perf] ${summary}; ${describeHost(h)}`);
+    test.info().annotations.push({ type: 'perf', description: `${summary}; ${describeHost(h)}` });
+    expect(f.left, `the screen stayed "${screen}" for the second reading — ${summary}`).toBeNull();
+    expect(f.frames, `must have sampled a meaningful number of frames — ${summary}`).toBeGreaterThanOrEqual(MIN_FRAMES.screen);
+    return { f, h };
+  };
+}
+async function expectNoRegression(scene: string, f: FrameSample, h: HostCalibration, again?: Remeasure): Promise<void> {
   const norm = f.work / h.calibMs;
   test.info().annotations.push({ type: 'perf-sample', description: JSON.stringify({ scene, workMs: f.work, calibMs: h.calibMs, norm, frames: f.frames }) });
   const host = BASELINE.hosts[BASELINE_HOST];
   const base = host?.scenes[scene];
   expect(base, `AUD-Q8: e2e/perf.baseline.json has no "${BASELINE_HOST}" baseline for "${scene}" — measure one with npm run perf:baseline`).toBeDefined();
-  const ratio = norm / base!.norm;
+  let reading = `${f.work.toFixed(1)} ms / calib ${h.calibMs.toFixed(1)} = ${norm.toFixed(3)}`;
+  let gated = norm;
+  if (again && norm / base!.norm > REGRESSION_WARN_RATIO) {
+    console.log(`[perf-gate] ${scene}: ${reading} → ×${(norm / base!.norm).toFixed(2)} over the warn line — measuring again: fresh calibration, fresh sample (QA-58)`);
+    const second = await again();
+    const norm2 = second.f.work / second.h.calibMs;
+    gated = Math.sqrt(norm * norm2);
+    reading += ` and again ${second.f.work.toFixed(1)} ms / calib ${second.h.calibMs.toFixed(1)} = ${norm2.toFixed(3)} → geometric mean ${gated.toFixed(3)}`;
+  }
+  const ratio = gated / base!.norm;
   const verdict = regressionVerdict(ratio);
-  gateRows.push({ scene, workMs: f.work, norm, base: base!.norm, ratio, verdict });
+  gateRows.push({ scene, workMs: f.work, norm: gated, base: base!.norm, ratio, verdict });
   const line =
-    `${scene}: ${f.work.toFixed(1)} ms / calib ${h.calibMs.toFixed(1)} = ${norm.toFixed(3)} vs the ${BASELINE_HOST} baseline ${base!.norm.toFixed(3)} ` +
-    `(${host!.sha}, ${host!.date}) → ×${ratio.toFixed(2)} ${verdict} (warn over ×${REGRESSION_WARN_RATIO}, fail over ×${REGRESSION_FAIL_RATIO})`;
+    `${scene}: ${reading} vs the ${BASELINE_HOST} baseline ${base!.norm.toFixed(3)} ` +
+    `(${host!.sha}, ${host!.date}) → ×${ratio.toFixed(2)} ${verdict} (warn over ×${REGRESSION_WARN_RATIO}, fail over ×${REGRESSION_FAIL_RATIO})` +
+    (verdict === 'LOW' ? ` — baseline stale: under ×${BASELINE_STALE_RATIO.toFixed(2)} a ×${REGRESSION_FAIL_RATIO} regression would pass; re-measure with npm run perf:baseline (QA-58)` : '');
   console.log(`[perf-gate] ${line}`);
-  // on GitHub Actions a WARN / FAIL is also a check-run annotation (readable without the job log)
+  // on GitHub Actions a WARN / FAIL / LOW is also a check-run annotation (readable without the job log)
   if (verdict !== 'ok' && process.env.GITHUB_ACTIONS) console.log(`::warning title=perf ${verdict} (AUD-Q8)::${line}`);
-  test.info().annotations.push({ type: verdict === 'ok' ? 'perf-gate' : 'perf-regression', description: line });
+  test.info().annotations.push({ type: verdict === 'ok' ? 'perf-gate' : verdict === 'LOW' ? 'perf-baseline-stale' : 'perf-regression', description: line });
   expect(ratio, `AUD-Q8 relative gate — ${line}`).toBeLessThanOrEqual(REGRESSION_FAIL_RATIO);
 }
 
@@ -525,7 +593,8 @@ test.describe('Tower Clash perf', () => {
     expect(screenAfter, `the match is still running after the sample — ${summary}`).toBe('play');
     expect(pageErrors).toEqual([]);
     expectFrameWork(f, MIN_FRAMES.play, summary, host);
-    expectNoRegression(`level${HIGHEST}`, f, host);
+    // one reading: a second would need a fresh match (QA-58 — its two-worker spread is ≈ 3–5 %)
+    await expectNoRegression(`level${HIGHEST}`, f, host);
   });
 
   test(`level ${GROUND_BUILD_LEVEL} ground image (ART-21 per-row warp, ?tilt=0.72) builds within ${GROUND_BUILD_MAX_RATIO}× the flat build (ceiling ${GROUND_BUILD_CEILING_MS} ms) at ${CPU_THROTTLE}x CPU`, async ({ page }) => {
@@ -566,15 +635,27 @@ test.describe('Tower Clash perf', () => {
     const host = await calibrateHost(page);
     skipIfHostTooSlow(host);
     const pageErrors = await gotoTitle(page);
+    // QA-58 self-check only: a synthetic per-frame cost (busy main thread in a rAF callback) the gate must catch
+    if (SELFTEST_TITLE_EXTRA_MS > 0) {
+      await page.evaluate((ms) => {
+        const spin = (): void => {
+          const t0 = performance.now();
+          while (performance.now() - t0 < ms);
+          requestAnimationFrame(spin);
+        };
+        requestAnimationFrame(spin);
+      }, SELFTEST_TITLE_EXTRA_MS);
+    }
     const f = await sampleFrames(page, SCREEN_SAMPLE_MS, MIN_FRAMES.screen, { stayOn: 'title' });
     const screenAfter = await page.evaluate(() => window.__towerclash.getScreen());
-    const summary = `${describeSample('title idle', f, host)}; screen after: ${screenAfter}`;
+    const selftest = SELFTEST_TITLE_EXTRA_MS > 0 ? `; SELFTEST +${SELFTEST_TITLE_EXTRA_MS} ms busy work per frame (PERF_SELFTEST_TITLE_EXTRA_MS)` : '';
+    const summary = `${describeSample('title idle', f, host)}; screen after: ${screenAfter}${selftest}`;
     report(summary, host);
 
     expect(screenAfter, 'nothing may navigate away from the title on its own').toBe('title');
     expect(pageErrors).toEqual([]);
     expectFrameWork(f, MIN_FRAMES.screen, summary, host);
-    expectNoRegression('title', f, host);
+    await expectNoRegression('title', f, host, sampleScreenAgain(page, `title idle${selftest}`, 'title'));
   });
 
   test(`shop screen: main-thread work <= ${FRAME_WORK_BUDGET_MS} ms per frame`, async ({ page }) => {
@@ -600,7 +681,7 @@ test.describe('Tower Clash perf', () => {
     expect(screenAfter, 'the shop must stay open while idle').toBe(shopScreen);
     expect(pageErrors).toEqual([]);
     expectFrameWork(f, MIN_FRAMES.screen, summary, host);
-    expectNoRegression('shop', f, host);
+    await expectNoRegression('shop', f, host, sampleScreenAgain(page, `shop (screen "${shopScreen}")`, shopScreen));
   });
 });
 
