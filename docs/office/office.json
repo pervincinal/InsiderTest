@@ -1,6 +1,6 @@
 {
   "board": {
-    "title": "Lövhə · 13 dekabr, gün 86",
+    "title": "Lövhə · 15 dekabr, gün 88",
     "stats": [
       {
         "b": "build 27",
@@ -19,11 +19,11 @@
         "s": "ilk yükləmə (büdcə 82, boşluq 0,4 kB); hiss balı 13/14"
       },
       {
-        "b": "61 gün",
+        "b": "63 gün",
         "s": "rəyin gözlənilir"
       }
     ],
-    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 84–86). Statuslar 13 dekabr vəziyyətidir."
+    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 86–88). Statuslar 15 dekabr vəziyyətidir."
   },
   "team": [
     {
@@ -42,11 +42,11 @@
         "build nömrəsi, commit və push"
       ],
       "recent": [
+        "Gün 88: 14 dekabrda sessiya yeni konteynerə keçdi, gün 87-nin sprinti heç nə yazmadan kəsildi; bu gün mühit bərpa olundu (ENV-3) və e2e təkrar sınağı aparıldı.",
         "Gün 86: sakit gün — kod baxışı REV-0u (8 tapıntı, ilişmə jurnalı + iOS), sürət qapısının ölçülməsi (QA-58: CI-da başlıq ekranı qapısı kor idi — düzəldildi); iOS-da Info.plist dəyişikliyini build 27-dən əvvəl riskli saydım, saxladım.",
-        "Gün 85: sakit gün — iPhone-da Lisenziyalar linkinin səssizcə işləməmə riski tapılıb düzəldildi (MM-25, iOS build yaşıl); CI ilişmə jurnalının son səhvi bağlandı (QA-35-R3).",
-        "Gün 84: sakit gün — build 27 bələdçisi sənin gözünlə yoxlandı (6 düzəliş), ilişmə jurnalı CI-ın Chromium 129-unda bir dəfə sınandı (QA-35-R2); AdMob şərtləri linki şəbəkə qaydasına görə yoxlanmadı."
+        "Gün 85: sakit gün — iPhone-da Lisenziyalar linkinin səssizcə işləməmə riski tapılıb düzəldildi (MM-25, iOS build yaşıl); CI ilişmə jurnalının son səhvi bağlandı (QA-35-R3)."
       ],
-      "status": "Bu gün işlədi · sabah gün 87 (sakit rejim)"
+      "status": "Bu gün işlədi · sabah gün 89 (sakit rejim)"
     },
     {
       "id": "game-designer",
@@ -161,11 +161,11 @@
         "Bugs bölməsi"
       ],
       "recent": [
+        "Gün 88: QA-59 (sonnet) — 780 e2e run, 776 keçdi: bir test yeni brauzerin davranışını nəzərə almırdı (QA-49-1, yalnız test düzəldi); başlıq ekranı sürət oxunuşu yeni brauzerdə ~×1,14 (QA-59-2, izlənir).",
         "Gün 86: QA-58 (opus) — sürət qapısı: CI-ın başlıq ekranı bazası köhnəlmişdi (9 dəfə yavaşlama da keçərdi), yerli baza mərkəzdən kənar idi → hər ikisi yenidən ölçüldü, ×1.2-dən yuxarı oxunuş yenidən ölçülür; süni 2× hələ də düşür. REV-0u (fable) — ilişmə jurnalında 6 düzəliş, CI-da 24/24.",
-        "Gün 85: QA-35-R3 (fable) — ilişmə jurnalı bərpanı indi 100 ms sonra ikinci cavabla təsdiqləyir (hər kadrda qayıdan döngə artıq \"bərpa olundu\" kimi oxunmur); izləmə yazısı olmadan reqressiya testi, +6 unit test.",
-        "Gün 84: QA-35-R2 (fable) — ilişmə jurnalının özünü yoxlayan testlər CI-ın Chromium 129-unda bir dəfə işlədi: 21/21, hər sətir gözlənilən kimi; növbəti CI ilişməsi oxuna bilən jurnal verəcək. QA-35-R3 qeydə alındı (yalnız alət)."
+        "Gün 85: QA-35-R3 (fable) — ilişmə jurnalı bərpanı indi 100 ms sonra ikinci cavabla təsdiqləyir (hər kadrda qayıdan döngə artıq \"bərpa olundu\" kimi oxunmur); izləmə yazısı olmadan reqressiya testi, +6 unit test."
       ],
-      "status": "Bu gün işlədi (opus + fable)"
+      "status": "Bu gün işlədi (sonnet)"
     },
     {
       "id": "tech-artist",
@@ -307,31 +307,30 @@
       ]
     },
     {
-      "title": "Gün 86 — bağlandı (13 dekabr)",
+      "title": "Gün 88 — bağlandı (15 dekabr)",
       "items": [
         {
-          "id": "QA-58",
+          "id": "QA-59 · QA-59-1",
           "p": "p3",
           "own": [
             "qa-engineer"
           ],
           "day": "bağlı",
-          "t": "Sürət qapısı: bazalar yenidən ölçüldü, CI-dakı kor nöqtə bağlandı."
+          "t": "Flake sweep 5: 780 run; QA-49-1 testi yeni brauzerə uyğunlaşdırıldı."
         },
         {
-          "id": "REV-0u · REV-0u-7",
+          "id": "ENV-3",
           "p": "p3",
           "own": [
-            "qa-engineer",
-            "mobile-engineer"
+            "producer"
           ],
           "day": "bağlı",
-          "t": "İlişmə jurnalı + iOS storyboard; CI özünü yoxlama 24/24."
+          "t": "Yeni konteyner: zəncir skripti köhnə qovluqdan asılı deyil."
         }
       ]
     },
     {
-      "title": "Gün 87",
+      "title": "Gün 89",
       "items": [
         {
           "id": "CI",
@@ -339,7 +338,7 @@
           "own": [
             "producer"
           ],
-          "day": "gün 87",
+          "day": "gün 89",
           "t": "Sakit rejim: CI izləmə — MM-15 və playtest gözlənilir."
         },
         {
