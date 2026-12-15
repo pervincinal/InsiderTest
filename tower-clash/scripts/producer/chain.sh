@@ -7,7 +7,8 @@
 # while another run is serving dist/). Each step prints "<step>-exit <code>"; the caller greps those.
 set -o pipefail
 TAG=${1:?tag}; shift
-S=${PW_SCRATCH:-/tmp/claude-0/-home-user-InsiderTest/27ff3ffe-c8bd-51f2-b6a9-550752bc37bb/scratchpad}
+# PW_SCRATCH: the session scratchpad (it changes when the session gets a new container); the fallback is a fixed temp dir.
+S=${PW_SCRATCH:-${TMPDIR:-/tmp}/tower-clash-producer}; mkdir -p "$S"
 BUILD=1; E2E=0
 for a in "$@"; do case $a in --no-build) BUILD=0;; --e2e) E2E=1;; esac; done
 cd "$(dirname "$0")/../.."
