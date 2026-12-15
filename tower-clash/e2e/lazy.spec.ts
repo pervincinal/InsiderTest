@@ -519,14 +519,29 @@ test.describe('QA-49: lazy chunk retries', () => {
     expect(aborted.length).toBeGreaterThanOrEqual(1);
     expect(await page.evaluate((k) => sessionStorage.getItem(k), RELOAD_FLAG)).toBeNull();
     // PLAY: the `?r=` re-fetch of the map chunk fails again on the pinned dependency without a request for it (the network is
-    // back); the chunk itself is reachable → the load-failed toast, then one reload
-    const reloaded = page.waitForEvent('load', { timeout: 15_000 });
+    // back); the chunk itself is reachable → the load-failed toast, then one reload.
+    // QA-59: Chrome 158 (headless shell 1243 image of 2026-12-15) no longer pins a failed static dependency in the module map:
+    // the `?r=` re-fetch requests the dependency again, gets it, and the map opens with no reload. Chromium 129 (CI) still pins
+    // it. The test follows whichever the browser does and fails when neither happens (map never opens = the QA-49-1 strand).
+    const reloaded = page.waitForEvent('load', { timeout: 15_000 }).then(() => 'reload' as const, () => 'none' as const);
     await tapRect(page, TITLE_PLAY);
-    await reloaded;
-    expect(await page.evaluate(() => performance.getEntriesByType('navigation').map((e) => (e as PerformanceNavigationTiming).type))).toEqual(['reload']);
-    await page.waitForFunction(() => typeof window.__towerclash?.loadLevel === 'function', undefined, { timeout: 10_000 });
-    await expectScreen(page, 'title');
-    expect(await page.evaluate((k) => sessionStorage.getItem(k), RELOAD_FLAG), 'the one reload of this session is spent').toBe('1');
+    const opened = page
+      .waitForFunction(() => window.__towerclash.getScreen() === 'levelSelect', undefined, { timeout: 15_000 })
+      .then(() => 'map' as const, () => 'none' as const); // a reload destroys this wait: the other branch won
+    const first = await Promise.race([reloaded, opened]);
+    expect(first, 'PLAY neither reloaded the page nor opened the level map').not.toBe('none');
+    if (first === 'reload') {
+      expect(await page.evaluate(() => performance.getEntriesByType('navigation').map((e) => (e as PerformanceNavigationTiming).type))).toEqual(['reload']);
+      await page.waitForFunction(() => typeof window.__towerclash?.loadLevel === 'function', undefined, { timeout: 10_000 });
+      await expectScreen(page, 'title');
+      expect(await page.evaluate((k) => sessionStorage.getItem(k), RELOAD_FLAG), 'the one reload of this session is spent').toBe('1');
+    } else {
+      test.info().annotations.push({ type: 'browser-does-not-pin', description: 'a failed static dependency is re-fetched by the `?r=` retry: the map opened without a reload' });
+      expect(await page.evaluate(() => performance.getEntriesByType('navigation').map((e) => (e as PerformanceNavigationTiming).type))).toEqual(['navigate']);
+      expect(served.length, 'the dependency was fetched again once the network was back').toBeGreaterThanOrEqual(1);
+      expect(errors).toEqual([]);
+      return;
+    }
     // the fresh document fetches the dependency again, and PLAY opens the map
     await tapRect(page, TITLE_PLAY);
     await expectScreen(page, 'levelSelect', { timeout: 10_000 });
