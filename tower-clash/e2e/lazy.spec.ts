@@ -526,7 +526,7 @@ test.describe('QA-49: lazy chunk retries', () => {
     const reloaded = page.waitForEvent('load', { timeout: 15_000 }).then(() => 'reload' as const, () => 'none' as const);
     await tapRect(page, TITLE_PLAY);
     const opened = page
-      .waitForFunction(() => window.__towerclash.getScreen() === 'levelSelect', undefined, { timeout: 15_000 })
+      .waitForFunction(() => window.__towerclash?.getScreen?.() === 'levelSelect', undefined, { timeout: 15_000 }) // `?.`: after a reload the poll runs in the new document before the game exists (run 1388140: a TypeError in `errors`)
       .then(() => 'map' as const, () => 'none' as const); // a reload destroys this wait: the other branch won
     const first = await Promise.race([reloaded, opened]);
     expect(first, 'PLAY neither reloaded the page nor opened the level map').not.toBe('none');
