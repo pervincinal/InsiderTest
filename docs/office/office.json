@@ -1,6 +1,6 @@
 {
   "board": {
-    "title": "Lövhə · 15 dekabr, gün 88",
+    "title": "Lövhə · 16 dekabr, gün 89",
     "stats": [
       {
         "b": "build 27",
@@ -11,7 +11,7 @@
         "s": "səviyyə bot ilə keçir"
       },
       {
-        "b": "3136",
+        "b": "3147",
         "s": "unit test, e2e 199 + 4 + 7 + WebKit + soak"
       },
       {
@@ -19,11 +19,11 @@
         "s": "ilk yükləmə (büdcə 82, boşluq 0,4 kB); hiss balı 13/14"
       },
       {
-        "b": "63 gün",
+        "b": "64 gün",
         "s": "rəyin gözlənilir"
       }
     ],
-    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 86–88). Statuslar 15 dekabr vəziyyətidir."
+    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 87–89). Statuslar 16 dekabr vəziyyətidir."
   },
   "team": [
     {
@@ -42,11 +42,11 @@
         "build nömrəsi, commit və push"
       ],
       "recent": [
+        "Gün 89: sürət qapısının kod baxışını (REV-0v) təyin etdi, nəticəni birləşdirdi; QA-59-2 default ilə bağlandı (yerli baza yeni hosta uyğunlaşdırıldı).",
         "Gün 88: 14 dekabrda sessiya yeni konteynerə keçdi, gün 87-nin sprinti heç nə yazmadan kəsildi; bu gün mühit bərpa olundu (ENV-3) və e2e təkrar sınağı aparıldı.",
-        "Gün 86: sakit gün — kod baxışı REV-0u (8 tapıntı, ilişmə jurnalı + iOS), sürət qapısının ölçülməsi (QA-58: CI-da başlıq ekranı qapısı kor idi — düzəldildi); iOS-da Info.plist dəyişikliyini build 27-dən əvvəl riskli saydım, saxladım.",
-        "Gün 85: sakit gün — iPhone-da Lisenziyalar linkinin səssizcə işləməmə riski tapılıb düzəldildi (MM-25, iOS build yaşıl); CI ilişmə jurnalının son səhvi bağlandı (QA-35-R3)."
+        "Gün 86: sakit gün — kod baxışı REV-0u (8 tapıntı, ilişmə jurnalı + iOS), sürət qapısının ölçülməsi (QA-58: CI-da başlıq ekranı qapısı kor idi — düzəldildi); iOS-da Info.plist dəyişikliyini build 27-dən əvvəl riskli saydım, saxladım."
       ],
-      "status": "Bu gün işlədi · sabah gün 89 (sakit rejim)"
+      "status": "Bu gün işlədi · sabah gün 90 (sakit rejim)"
     },
     {
       "id": "game-designer",
@@ -161,11 +161,11 @@
         "Bugs bölməsi"
       ],
       "recent": [
+        "Gün 89: REV-0v (opus) — sürət qapısında 3 tapıntı təsdiqləndi və düzəldildi; konteyner yeni hosta keçdiyi üçün yerli sürət bazası yenidən ölçüldü; +11 test.",
         "Gün 88: QA-59 (sonnet) — 780 e2e run, 776 keçdi: bir test yeni brauzerin davranışını nəzərə almırdı (QA-49-1, yalnız test düzəldi); başlıq ekranı sürət oxunuşu yeni brauzerdə ~×1,14 (QA-59-2, izlənir).",
-        "Gün 86: QA-58 (opus) — sürət qapısı: CI-ın başlıq ekranı bazası köhnəlmişdi (9 dəfə yavaşlama da keçərdi), yerli baza mərkəzdən kənar idi → hər ikisi yenidən ölçüldü, ×1.2-dən yuxarı oxunuş yenidən ölçülür; süni 2× hələ də düşür. REV-0u (fable) — ilişmə jurnalında 6 düzəliş, CI-da 24/24.",
-        "Gün 85: QA-35-R3 (fable) — ilişmə jurnalı bərpanı indi 100 ms sonra ikinci cavabla təsdiqləyir (hər kadrda qayıdan döngə artıq \"bərpa olundu\" kimi oxunmur); izləmə yazısı olmadan reqressiya testi, +6 unit test."
+        "Gün 86: QA-58 (opus) — sürət qapısı: CI-ın başlıq ekranı bazası köhnəlmişdi (9 dəfə yavaşlama da keçərdi), yerli baza mərkəzdən kənar idi → hər ikisi yenidən ölçüldü, ×1.2-dən yuxarı oxunuş yenidən ölçülür; süni 2× hələ də düşür. REV-0u (fable) — ilişmə jurnalında 6 düzəliş, CI-da 24/24."
       ],
-      "status": "Bu gün işlədi (sonnet)"
+      "status": "Bu gün işlədi (opus)"
     },
     {
       "id": "tech-artist",
@@ -307,30 +307,31 @@
       ]
     },
     {
-      "title": "Gün 88 — bağlandı (15 dekabr)",
+      "title": "Gün 89 — bağlandı (16 dekabr)",
       "items": [
         {
-          "id": "QA-59 · QA-59-1",
+          "id": "REV-0v",
           "p": "p3",
           "own": [
             "qa-engineer"
           ],
           "day": "bağlı",
-          "t": "Flake sweep 5: 780 run; QA-49-1 testi yeni brauzerə uyğunlaşdırıldı."
+          "t": "Sürət qapısının baxışı: 3 tapıntı düzəldi (təmiz səhifədə təkrar ölçmə, özünüyoxlama bazaya düşmür, ×1,55 sərt hədd)."
         },
         {
-          "id": "ENV-3",
+          "id": "QA-59-2",
           "p": "p3",
           "own": [
+            "qa-engineer",
             "producer"
           ],
           "day": "bağlı",
-          "t": "Yeni konteyner: zəncir skripti köhnə qovluqdan asılı deyil."
+          "t": "Yerli sürət bazası yeni host üçün yenidən ölçüldü; CI bazası dəyişmədi."
         }
       ]
     },
     {
-      "title": "Gün 89",
+      "title": "Gün 90",
       "items": [
         {
           "id": "CI",
@@ -338,7 +339,7 @@
           "own": [
             "producer"
           ],
-          "day": "gün 89",
+          "day": "gün 90",
           "t": "Sakit rejim: CI izləmə — MM-15 və playtest gözlənilir."
         },
         {
