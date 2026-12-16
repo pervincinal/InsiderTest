@@ -22,6 +22,9 @@
  * A run whose test failed for any reason other than the relative gate itself (an `AUD-Q8` message) is not
  * a measurement: it is dropped whole and measured again, at most MAX_REJECTED times, then the script stops
  * and names it. Exit 0 written, 1 measurement failed, 2 bad arguments.
+ * REV-0v: refuses (exit 2) while PERF_SELFTEST_TITLE_EXTRA_MS is set — the spec's detection self-check adds synthetic
+ * work to every title frame, so such a run is never a baseline; the spec also heads a self-check reading `SELFTEST`
+ * (not `title idle`) and records it as a `perf-selftest` annotation, which neither reader below takes.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -50,6 +53,10 @@ const SCENES = ['title', 'shop']; // + `level<highest>` (named by the spec)
 const GREP = 'main-thread work <=';
 /** Runs dropped for failing for another reason than the relative gate (a boot timeout on a loaded host) before giving up. */
 const MAX_REJECTED = 3;
+
+// REV-0v: the title self-check's synthetic work must never become the baseline (every mode: a log of such a run is no sample either)
+const selftest = process.env.PERF_SELFTEST_TITLE_EXTRA_MS;
+if (selftest !== undefined && selftest !== '') fail(2, `PERF_SELFTEST_TITLE_EXTRA_MS is set (${JSON.stringify(selftest)}): the title would carry the perf self-check's synthetic work — unset it to measure a baseline`);
 
 const baselinePath = resolve(process.cwd(), opt('--baseline', join(root, 'e2e/perf.baseline.json')));
 const host = opt('--host', 'container');

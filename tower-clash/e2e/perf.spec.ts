@@ -3,6 +3,8 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { settled, tapAt, tapRect } from './helpers/tap';
 import { expectToast, recordToasts, toastMark, toastsSeen } from './helpers/toasts';
+import { BASELINE_STALE_RATIO, REGRESSION_FAIL_RATIO, REGRESSION_HARD_RATIO, REGRESSION_WARN_RATIO, gateDecision, wantsSecondReading } from './tools/perfGate';
+import type { Verdict } from './tools/perfGate';
 
 /*
  * Frame-cost guard on the headless shell. Three samples:
@@ -99,6 +101,13 @@ import { expectToast, recordToasts, toastMark, toastsSeen } from './helpers/toas
  * (`expectNoRegression`). (4) A ratio under ×1 / REGRESSION_FAIL_RATIO says LOW — a baseline so far above the
  * scene that a ×1.35 regression would pass. `PERF_SELFTEST_TITLE_EXTRA_MS=<ms>` (never set by CI or an npm
  * script) adds that much busy main-thread work to every title frame: the gate's own detection check.
+ *
+ * REV-0v (2026-12-16, docs/reviews/2026-12-16-rev0v-perf-gate.md): (1) the second calibration ran on a second page
+ * while the sampled screen (and the self-check's busy loop) kept drawing; the sampled page now goes to about:blank
+ * first and its screen is booted again for the second sample, as for the first. (2) A self-check reading is
+ * labelled SELFTEST and is never a `perf-sample` (scripts/perfBaseline.mjs also refuses to run with the knob set).
+ * (3) The decision rule lives in e2e/tools/perfGate.ts (`gateDecision`, unit-tested): a first reading over
+ * ×REGRESSION_HARD_RATIO fails whatever the second reads.
  */
 
 /** BUG-47: main-thread work per frame, thread-CPU ms, mean over the sample — the old wall-clock interval budget's number. */
@@ -141,15 +150,12 @@ const CALIBRATION_WINDOWS = 5;
 const CALIBRATION_WINDOW_MS = 1_000;
 const CALIBRATION_WINDOW_FRAMES = 12;
 
-/**
+/*
  * AUD-Q8: the relative regression gate. A scene's `norm` (main-thread work per frame / this worker's calibMs)
- * over the baseline's × REGRESSION_FAIL_RATIO fails, over × REGRESSION_WARN_RATIO warns. The baseline file is
- * written by scripts/perfBaseline.mjs (`npm run perf:baseline`); never edit its numbers by hand.
+ * over the baseline's × REGRESSION_FAIL_RATIO fails, over × REGRESSION_WARN_RATIO warns; the thresholds and the
+ * rule are in e2e/tools/perfGate.ts. The baseline file is written by scripts/perfBaseline.mjs
+ * (`npm run perf:baseline`); never edit its numbers by hand.
  */
-const REGRESSION_FAIL_RATIO = 1.35;
-const REGRESSION_WARN_RATIO = 1.2;
-/** QA-58: a ratio below this reads LOW — the baseline sits so far above the scene that a × REGRESSION_FAIL_RATIO regression would pass. */
-const BASELINE_STALE_RATIO = 1 / REGRESSION_FAIL_RATIO;
 /** QA-58: the gate's detection self-check — busy main-thread ms added to every title frame (0 = off; no CI job or npm script sets it). */
 const SELFTEST_TITLE_EXTRA_MS = Number(process.env.PERF_SELFTEST_TITLE_EXTRA_MS || 0);
 const BASELINE_HOST = process.env.PERF_BASELINE_HOST || (process.env.CI ? 'ci' : 'container');
@@ -465,13 +471,9 @@ interface GateRow {
   norm: number;
   base: number;
   ratio: number;
-  verdict: 'ok' | 'WARN' | 'FAIL' | 'LOW';
+  verdict: Verdict;
 }
 const gateRows: GateRow[] = [];
-
-function regressionVerdict(ratio: number): GateRow['verdict'] {
-  return ratio > REGRESSION_FAIL_RATIO ? 'FAIL' : ratio > REGRESSION_WARN_RATIO ? 'WARN' : ratio < BASELINE_STALE_RATIO ? 'LOW' : 'ok';
-}
 
 /**
  * AUD-Q8: the sample's work per frame over the calibration (`norm`) against the committed baseline of this
@@ -481,18 +483,29 @@ function regressionVerdict(ratio: number): GateRow['verdict'] {
  *
  * QA-58: one reading's norm carries the calibration's noise, and on this container that is the larger part (a
  * lone worker on an idle box: calibration 17–29 ms between workers while the title's own work held 5.3–5.7 ms,
- * norm sd ≈ 16 %; in `npm run e2e`'s two busy workers ≈ 4 %). Given `again` (a fresh calibration on its own page
- * and a fresh sample of the same screen), a first reading over the warn line is measured once more and the gate
- * takes the geometric mean of the two: one unlucky calibration no longer fails the gate (c87: ×1.39) nor hides a
- * real 2× (a lone run read +5 ms/frame of synthetic title work as ×1.28 at calib 28.8 ms), while a real regression
- * reads high twice. Only the first reading is the `perf-sample` (a re-measured one is a conditioned draw).
+ * norm sd ≈ 16 %; in `npm run e2e`'s two busy workers ≈ 4 %). Given `again` (a fresh calibration and a fresh
+ * sample of the same screen), a first reading over the warn line is measured once more and the gate takes the
+ * geometric mean of the two: one unlucky calibration no longer fails the gate (c87: ×1.39) nor hides a real 2×
+ * (a lone run read +5 ms/frame of synthetic title work as ×1.28 at calib 28.8 ms), while a real regression reads
+ * high twice. Only the first reading is the `perf-sample` (a re-measured one is a conditioned draw).
+ * REV-0v: a first reading over × REGRESSION_HARD_RATIO fails whatever the second reads (e2e/tools/perfGate.ts
+ * `gateDecision`), and a self-check reading (`selftest`, PERF_SELFTEST_TITLE_EXTRA_MS) is never a `perf-sample`.
  */
 type Remeasure = () => Promise<{ f: FrameSample; h: HostCalibration }>;
+/** A screen booted on the sampled page: its name (what `sampleFrames` stays on) and the boot's page errors. */
+type OpenScreen = () => Promise<{ screen: string; pageErrors: string[] }>;
 
-/** QA-58: the second reading of a static screen (title, shop): a fresh calibration on its own page, then the screen sampled again. */
-function sampleScreenAgain(page: Page, label: string, screen: string): Remeasure {
+/**
+ * QA-58: the second reading of a static screen (title, shop): a fresh calibration, then the screen sampled again.
+ * REV-0v: the first calibration runs before any game page is up, so the second does too — the sampled page goes to
+ * about:blank (its rAF loop and the self-check's busy work stop), the calibration runs on a page of its own, then
+ * `open` boots the screen again on the sampled page and it is sampled as the first time.
+ */
+function sampleScreenAgain(page: Page, label: string, open: OpenScreen): Remeasure {
   return async () => {
+    await page.goto('about:blank');
     const h = await calibrateAgain(page);
+    const { screen, pageErrors } = await open();
     const f = await sampleFrames(page, SCREEN_SAMPLE_MS, MIN_FRAMES.screen, { stayOn: screen });
     // `again: ` keeps the line out of scripts/perfBaseline.mjs's samples (the first reading is the sample)
     const summary = `${describeSample(`again: ${label}`, f, h)}`;
@@ -500,30 +513,36 @@ function sampleScreenAgain(page: Page, label: string, screen: string): Remeasure
     test.info().annotations.push({ type: 'perf', description: `${summary}; ${describeHost(h)}` });
     expect(f.left, `the screen stayed "${screen}" for the second reading — ${summary}`).toBeNull();
     expect(f.frames, `must have sampled a meaningful number of frames — ${summary}`).toBeGreaterThanOrEqual(MIN_FRAMES.screen);
+    expect(pageErrors, `the screen booted again without page errors — ${summary}`).toEqual([]);
     return { f, h };
   };
 }
-async function expectNoRegression(scene: string, f: FrameSample, h: HostCalibration, again?: Remeasure): Promise<void> {
+async function expectNoRegression(scene: string, f: FrameSample, h: HostCalibration, again?: Remeasure, selftest = ''): Promise<void> {
   const norm = f.work / h.calibMs;
-  test.info().annotations.push({ type: 'perf-sample', description: JSON.stringify({ scene, workMs: f.work, calibMs: h.calibMs, norm, frames: f.frames }) });
+  // REV-0v: a self-check reading carries synthetic work — recorded under its own type, never as a baseline sample
+  const sample = JSON.stringify({ scene, workMs: f.work, calibMs: h.calibMs, norm, frames: f.frames, ...(selftest ? { selftest } : {}) });
+  test.info().annotations.push({ type: selftest ? 'perf-selftest' : 'perf-sample', description: sample });
+  const label = selftest ? `${selftest} ${scene}` : scene;
   const host = BASELINE.hosts[BASELINE_HOST];
   const base = host?.scenes[scene];
   expect(base, `AUD-Q8: e2e/perf.baseline.json has no "${BASELINE_HOST}" baseline for "${scene}" — measure one with npm run perf:baseline`).toBeDefined();
+  const first = norm / base!.norm;
   let reading = `${f.work.toFixed(1)} ms / calib ${h.calibMs.toFixed(1)} = ${norm.toFixed(3)}`;
-  let gated = norm;
-  if (again && norm / base!.norm > REGRESSION_WARN_RATIO) {
-    console.log(`[perf-gate] ${scene}: ${reading} → ×${(norm / base!.norm).toFixed(2)} over the warn line — measuring again: fresh calibration, fresh sample (QA-58)`);
-    const second = await again();
-    const norm2 = second.f.work / second.h.calibMs;
-    gated = Math.sqrt(norm * norm2);
-    reading += ` and again ${second.f.work.toFixed(1)} ms / calib ${second.h.calibMs.toFixed(1)} = ${norm2.toFixed(3)} → geometric mean ${gated.toFixed(3)}`;
+  let second: number | undefined;
+  if (again && wantsSecondReading(first)) {
+    console.log(`[perf-gate] ${label}: ${reading} → ×${first.toFixed(2)} over the warn line — measuring again: fresh calibration, fresh sample (QA-58)`);
+    const r2 = await again();
+    const norm2 = r2.f.work / r2.h.calibMs;
+    second = norm2 / base!.norm;
+    reading += ` and again ${r2.f.work.toFixed(1)} ms / calib ${r2.h.calibMs.toFixed(1)} = ${norm2.toFixed(3)} (×${second.toFixed(2)})`;
   }
-  const ratio = gated / base!.norm;
-  const verdict = regressionVerdict(ratio);
-  gateRows.push({ scene, workMs: f.work, norm: gated, base: base!.norm, ratio, verdict });
+  const { ratio, verdict, rule } = gateDecision(first, second);
+  if (rule === 'mean') reading += ` → geometric mean ${(ratio * base!.norm).toFixed(3)}`;
+  gateRows.push({ scene: label, workMs: f.work, norm: ratio * base!.norm, base: base!.norm, ratio, verdict });
   const line =
-    `${scene}: ${reading} vs the ${BASELINE_HOST} baseline ${base!.norm.toFixed(3)} ` +
-    `(${host!.sha}, ${host!.date}) → ×${ratio.toFixed(2)} ${verdict} (warn over ×${REGRESSION_WARN_RATIO}, fail over ×${REGRESSION_FAIL_RATIO})` +
+    `${label}: ${reading} vs the ${BASELINE_HOST} baseline ${base!.norm.toFixed(3)} ` +
+    `(${host!.sha}, ${host!.date}) → ×${ratio.toFixed(2)} ${verdict} (warn over ×${REGRESSION_WARN_RATIO}, fail over ×${REGRESSION_FAIL_RATIO}, or a first reading over ×${REGRESSION_HARD_RATIO})` +
+    (rule === 'hard' ? ` — the first reading alone is over ×${REGRESSION_HARD_RATIO}: no second reading clears it (REV-0v)` : '') +
     (verdict === 'LOW' ? ` — baseline stale: under ×${BASELINE_STALE_RATIO.toFixed(2)} a ×${REGRESSION_FAIL_RATIO} regression would pass; re-measure with npm run perf:baseline (QA-58)` : '');
   console.log(`[perf-gate] ${line}`);
   // on GitHub Actions a WARN / FAIL / LOW is also a check-run annotation (readable without the job log)
@@ -539,6 +558,36 @@ async function gotoTitle(page: Page, query = ''): Promise<string[]> {
   await page.waitForFunction(() => typeof window.__towerclash?.loadLevel === 'function');
   await expect.poll(() => page.evaluate(() => window.__towerclash.getScreen())).toBe('title');
   return pageErrors;
+}
+
+/**
+ * REV-0v: the self-check's tag — it heads the title's `[perf]` line, its `[perf-gate]` line and its `[perf-table]` cell
+ * ('' when off), so neither scripts/perfBaseline.mjs's log parser nor its report reader takes the reading as a sample.
+ */
+const SELFTEST_TAG = SELFTEST_TITLE_EXTRA_MS > 0 ? `SELFTEST +${SELFTEST_TITLE_EXTRA_MS} ms busy work per frame (PERF_SELFTEST_TITLE_EXTRA_MS)` : '';
+
+/** The title as the title test samples it, booted on `page` — with the self-check's busy work when PERF_SELFTEST_TITLE_EXTRA_MS is set. */
+async function openTitle(page: Page): Promise<{ screen: string; pageErrors: string[] }> {
+  const pageErrors = await gotoTitle(page);
+  // QA-58 self-check only: a synthetic per-frame cost (busy main thread in a rAF callback) the gate must catch
+  if (SELFTEST_TITLE_EXTRA_MS > 0) {
+    await page.evaluate((ms) => {
+      const spin = (): void => {
+        const t0 = performance.now();
+        while (performance.now() - t0 < ms);
+        requestAnimationFrame(spin);
+      };
+      requestAnimationFrame(spin);
+    }, SELFTEST_TITLE_EXTRA_MS);
+  }
+  return { screen: 'title', pageErrors };
+}
+
+/** Opens the shop from the title (`window.__towerclash.openShop`) and names the screen it opened. */
+async function openShopFromTitle(page: Page): Promise<string> {
+  await page.evaluate(() => (window.__towerclash as OptionalDebug).openShop!());
+  await expect.poll(() => page.evaluate(() => window.__towerclash.getScreen())).not.toBe('title');
+  return page.evaluate(() => window.__towerclash.getScreen());
 }
 
 test.describe('Tower Clash perf', () => {
@@ -634,28 +683,18 @@ test.describe('Tower Clash perf', () => {
   test(`title screen idle: main-thread work <= ${FRAME_WORK_BUDGET_MS} ms per frame`, async ({ page }) => {
     const host = await calibrateHost(page);
     skipIfHostTooSlow(host);
-    const pageErrors = await gotoTitle(page);
-    // QA-58 self-check only: a synthetic per-frame cost (busy main thread in a rAF callback) the gate must catch
-    if (SELFTEST_TITLE_EXTRA_MS > 0) {
-      await page.evaluate((ms) => {
-        const spin = (): void => {
-          const t0 = performance.now();
-          while (performance.now() - t0 < ms);
-          requestAnimationFrame(spin);
-        };
-        requestAnimationFrame(spin);
-      }, SELFTEST_TITLE_EXTRA_MS);
-    }
+    const { pageErrors } = await openTitle(page);
     const f = await sampleFrames(page, SCREEN_SAMPLE_MS, MIN_FRAMES.screen, { stayOn: 'title' });
     const screenAfter = await page.evaluate(() => window.__towerclash.getScreen());
-    const selftest = SELFTEST_TITLE_EXTRA_MS > 0 ? `; SELFTEST +${SELFTEST_TITLE_EXTRA_MS} ms busy work per frame (PERF_SELFTEST_TITLE_EXTRA_MS)` : '';
-    const summary = `${describeSample('title idle', f, host)}; screen after: ${screenAfter}${selftest}`;
+    // REV-0v: a self-check reading is headed SELFTEST, never `title idle:` (the baseline script's sample line)
+    const label = SELFTEST_TAG ? `${SELFTEST_TAG} — title idle` : 'title idle';
+    const summary = `${describeSample(label, f, host)}; screen after: ${screenAfter}`;
     report(summary, host);
 
     expect(screenAfter, 'nothing may navigate away from the title on its own').toBe('title');
     expect(pageErrors).toEqual([]);
     expectFrameWork(f, MIN_FRAMES.screen, summary, host);
-    await expectNoRegression('title', f, host, sampleScreenAgain(page, `title idle${selftest}`, 'title'));
+    await expectNoRegression('title', f, host, sampleScreenAgain(page, label, () => openTitle(page)), SELFTEST_TAG);
   });
 
   test(`shop screen: main-thread work <= ${FRAME_WORK_BUDGET_MS} ms per frame`, async ({ page }) => {
@@ -670,9 +709,7 @@ test.describe('Tower Clash perf', () => {
       test.skip(true, why);
     }
 
-    await page.evaluate(() => (window.__towerclash as OptionalDebug).openShop!());
-    await expect.poll(() => page.evaluate(() => window.__towerclash.getScreen())).not.toBe('title');
-    const shopScreen = await page.evaluate(() => window.__towerclash.getScreen());
+    const shopScreen = await openShopFromTitle(page);
     const f = await sampleFrames(page, SCREEN_SAMPLE_MS, MIN_FRAMES.screen, { stayOn: shopScreen });
     const screenAfter = await page.evaluate(() => window.__towerclash.getScreen());
     const summary = `${describeSample(`shop (screen "${shopScreen}")`, f, host)}; screen after: ${screenAfter}`;
@@ -681,7 +718,10 @@ test.describe('Tower Clash perf', () => {
     expect(screenAfter, 'the shop must stay open while idle').toBe(shopScreen);
     expect(pageErrors).toEqual([]);
     expectFrameWork(f, MIN_FRAMES.screen, summary, host);
-    await expectNoRegression('shop', f, host, sampleScreenAgain(page, `shop (screen "${shopScreen}")`, shopScreen));
+    await expectNoRegression('shop', f, host, sampleScreenAgain(page, `shop (screen "${shopScreen}")`, async () => {
+      const again = await gotoTitle(page);
+      return { screen: await openShopFromTitle(page), pageErrors: again };
+    }));
   });
 });
 

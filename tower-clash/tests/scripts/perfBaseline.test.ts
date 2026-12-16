@@ -17,6 +17,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SCRIPT = join(ROOT, 'scripts/perfBaseline.mjs');
 const SPEC = readFileSync(join(ROOT, 'e2e/perf.spec.ts'), 'utf8');
+const GATE = readFileSync(join(ROOT, 'e2e/tools/perfGate.ts'), 'utf8');
 const BASELINE = JSON.parse(readFileSync(join(ROOT, 'e2e/perf.baseline.json'), 'utf8')) as {
   about: string;
   hosts: Record<string, { sha: string; date: string; source: string; runs: number; calibMs: number; scenes: Record<string, { workMs: number; norm: number; samples: number[] }> }>;
@@ -31,8 +32,10 @@ function tmp(): string {
   dirs.push(d);
   return d;
 }
-function run(args: string[]): { status: number | null; out: string } {
-  const r = spawnSync(process.execPath, [SCRIPT, ...args], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, CI: '' } });
+function run(args: string[], env: Record<string, string | undefined> = {}): { status: number | null; out: string } {
+  const base: Record<string, string | undefined> = { ...process.env, CI: '' };
+  delete base.PERF_SELFTEST_TITLE_EXTRA_MS;
+  const r = spawnSync(process.execPath, [SCRIPT, ...args], { cwd: ROOT, encoding: 'utf8', env: { ...base, ...env } as NodeJS.ProcessEnv });
   return { status: r.status, out: `${r.stdout}${r.stderr}` };
 }
 
@@ -116,6 +119,53 @@ describe('scripts/perfBaseline.mjs (AUD-Q8)', () => {
     expect(nobuild.out).toContain('build first');
   });
 
+  /*
+   * REV-0v (2026-12-16): with PERF_SELFTEST_TITLE_EXTRA_MS set, the title reading (synthetic busy work included) was
+   * pushed as a `perf-sample` annotation and printed as `[perf] title idle: …`, both of which this script reads — a
+   * baseline measured with the knob set would have taken a ≈ 1.5–2× title as the norm. The script now refuses to
+   * run with the knob set, and the spec heads a self-check reading SELFTEST (line, gate row) and records it as
+   * `perf-selftest`, so neither the log parser nor the report reader can take it.
+   */
+  it('refuses to run while the title self-check knob is set, in every mode (REV-0v)', () => {
+    const d = tmp();
+    writeFileSync(join(d, 'ci.log'), LOG);
+    const file = join(d, 'baseline.json');
+    for (const v of ['5', '2.5', '0']) {
+      const fromLog = run(['--host', 'ci', '--from-log', join(d, 'ci.log'), '--baseline', file], { PERF_SELFTEST_TITLE_EXTRA_MS: v });
+      expect(fromLog.status, fromLog.out).toBe(2);
+      expect(fromLog.out).toContain('PERF_SELFTEST_TITLE_EXTRA_MS is set');
+      // the measuring mode stops before it looks for a build or starts Playwright
+      const measure = run(['--dist', join(d, 'nothing-here'), '--baseline', file], { PERF_SELFTEST_TITLE_EXTRA_MS: v });
+      expect(measure.status, measure.out).toBe(2);
+      expect(measure.out).toContain('PERF_SELFTEST_TITLE_EXTRA_MS is set');
+      expect(measure.out).not.toContain('build first');
+    }
+    expect(() => readFileSync(file, 'utf8')).toThrow();
+    // unset or empty: the same log is written as usual
+    expect(run(['--host', 'ci', '--from-log', join(d, 'ci.log'), '--baseline', file], { PERF_SELFTEST_TITLE_EXTRA_MS: '' }).status).toBe(0);
+  });
+
+  it('never reads a self-check reading as a title sample: neither its [perf] line nor its [perf-table] cell (REV-0v)', () => {
+    const d = tmp();
+    // the lines the spec prints for a self-check run (shortened as LOG is): the first reading, the re-measure, the table
+    const selftest = [
+      LOG.split('\n').filter((l) => !l.includes('title idle')).join('\n'),
+      '[perf] SELFTEST +5 ms busy work per frame (PERF_SELFTEST_TITLE_EXTRA_MS) — title idle: main-thread work 9.6 ms / frame (script 5.2, …); screen after: title; host calib 11.5 ms / frame over 99 frames, ref 20',
+      '[perf] again: SELFTEST +5 ms busy work per frame (PERF_SELFTEST_TITLE_EXTRA_MS) — title idle: main-thread work 9.7 ms / frame (…); host calib 11.6 ms / frame over 99 frames, ref 20',
+      '[perf-table] container baseline (30e84b1), calib 11.5 ms | level50 14.3 ms → 1.243 / 1.261 ×0.99 ok | SELFTEST +5 ms busy work per frame (PERF_SELFTEST_TITLE_EXTRA_MS) title 9.6 ms → 0.835 / 0.283 ×2.95 FAIL | shop 15.5 ms → 1.348 / 1.104 ×1.22 WARN',
+    ].join('\n');
+    writeFileSync(join(d, 'selftest.log'), selftest);
+    const file = join(d, 'baseline.json');
+    const r = run(['--host', 'ci', '--from-log', join(d, 'selftest.log'), '--baseline', file]);
+    expect(r.status, r.out).toBe(1);
+    expect(r.out).toContain('no sample for "title"');
+    // the same log with an ordinary title line is a full entry, and its title is that line's
+    writeFileSync(join(d, 'mixed.log'), `${selftest}\n${LOG.split('\n').find((l) => l.includes('title idle'))!}`);
+    const ok = run(['--host', 'ci', '--from-log', join(d, 'mixed.log'), '--baseline', file]);
+    expect(ok.status, ok.out).toBe(0);
+    expect(JSON.parse(readFileSync(file, 'utf8')).hosts.ci.scenes.title.workMs).toBe(17.6);
+  });
+
   it('is `npm run perf:baseline`', () => {
     const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { scripts: Record<string, string> };
     expect(pkg.scripts['perf:baseline']).toBe('node scripts/perfBaseline.mjs');
@@ -124,22 +174,27 @@ describe('scripts/perfBaseline.mjs (AUD-Q8)', () => {
 
 describe('e2e/perf.spec.ts relative gate (AUD-Q8)', () => {
   it('fails over ×1.35 and warns over ×1.2 of the baseline norm, per kind of host, next to the absolute 50 ms', () => {
-    expect(SPEC).toMatch(/\nconst REGRESSION_FAIL_RATIO = 1\.35;/);
-    expect(SPEC).toMatch(/\nconst REGRESSION_WARN_RATIO = 1\.2;/);
+    // REV-0v: the thresholds and the rule live in e2e/tools/perfGate.ts (unit-tested in tests/scripts/perfGate.test.ts)
+    expect(GATE).toMatch(/\nexport const REGRESSION_FAIL_RATIO = 1\.35;/);
+    expect(GATE).toMatch(/\nexport const REGRESSION_WARN_RATIO = 1\.2;/);
+    expect(SPEC).toContain("from './tools/perfGate';");
+    expect(SPEC).not.toMatch(/\nconst REGRESSION_\w+ =|function regressionVerdict/);
     expect(SPEC).toMatch(/\nconst FRAME_WORK_BUDGET_MS = 50;/);
     expect(SPEC).toContain("const BASELINE_HOST = process.env.PERF_BASELINE_HOST || (process.env.CI ? 'ci' : 'container');");
     expect(SPEC).toContain("new URL('./perf.baseline.json', import.meta.url)");
     // QA-58: under ×1 / 1.35 the baseline is stale (a ×1.35 regression would pass): LOW, a warning, never a failure
-    expect(SPEC).toMatch(/\nconst BASELINE_STALE_RATIO = 1 \/ REGRESSION_FAIL_RATIO;/);
-    expect(SPEC).toMatch(/function regressionVerdict\(ratio: number\): GateRow\['verdict'\] \{\s*return ratio > REGRESSION_FAIL_RATIO \? 'FAIL' : ratio > REGRESSION_WARN_RATIO \? 'WARN' : ratio < BASELINE_STALE_RATIO \? 'LOW' : 'ok';\s*\}/);
+    expect(GATE).toMatch(/\nexport const BASELINE_STALE_RATIO = 1 \/ REGRESSION_FAIL_RATIO;/);
+    expect(GATE).toMatch(/export function regressionVerdict\(ratio: number\): Verdict \{\s*return ratio > REGRESSION_FAIL_RATIO \? 'FAIL' : ratio > REGRESSION_WARN_RATIO \? 'WARN' : ratio < BASELINE_STALE_RATIO \? 'LOW' : 'ok';\s*\}/);
     expect(SPEC).toContain('const norm = f.work / h.calibMs;');
     expect(SPEC).toContain('expect(ratio, `AUD-Q8 relative gate — ${line}`).toBeLessThanOrEqual(REGRESSION_FAIL_RATIO);');
     // every frame sample: the absolute gate, then the relative one, on the scene names the baseline uses
     expect(
-      [...SPEC.matchAll(/expectFrameWork\(f, MIN_FRAMES\.(?:play|screen), summary, host\);\n(?:\s*\/\/[^\n]*\n)?\s*await expectNoRegression\((`level\$\{HIGHEST\}`|'title'|'shop'), f, host(, sampleScreenAgain\(page, [^\n]+\))?\);/g)].map((m) => `${m[1]}${m[2] ? ' again' : ''}`),
+      [...SPEC.matchAll(/expectFrameWork\(f, MIN_FRAMES\.(?:play|screen), summary, host\);\n(?:\s*\/\/[^\n]*\n)?\s*await expectNoRegression\((`level\$\{HIGHEST\}`|'title'|'shop'), f, host(, sampleScreenAgain\(page, )?/g)].map((m) => `${m[1]}${m[2] ? ' again' : ''}`),
     ).toEqual(['`level${HIGHEST}`', "'title' again", "'shop' again"]);
     // the sample annotation the script reads is pushed before the gate can fail
-    expect(SPEC.indexOf("type: 'perf-sample'")).toBeLessThan(SPEC.indexOf('expect(ratio, `AUD-Q8 relative gate'));
+    const sampleAt = SPEC.indexOf("type: selftest ? 'perf-selftest' : 'perf-sample'");
+    expect(sampleAt).toBeGreaterThan(0);
+    expect(sampleAt).toBeLessThan(SPEC.indexOf('expect(ratio, `AUD-Q8 relative gate'));
     // the one-line table, and on GitHub Actions the table / a WARN or FAIL as check-run annotations
     expect(SPEC).toContain('const table = `[perf-table] ${BASELINE_HOST} baseline');
     expect(SPEC).toContain('if (process.env.GITHUB_ACTIONS) console.log(`::notice title=perf table (AUD-Q8)::${table}`);');
@@ -157,15 +212,38 @@ describe('e2e/perf.spec.ts relative gate (AUD-Q8)', () => {
    * geometric mean; the first reading alone stays the `perf-sample` the baseline script reads.
    */
   it('re-measures a title / shop reading over the warn line with a fresh calibration and gates the geometric mean (QA-58)', () => {
-    expect(SPEC).toMatch(/if \(again && norm \/ base!\.norm > REGRESSION_WARN_RATIO\) \{/);
-    expect(SPEC).toContain('gated = Math.sqrt(norm * norm2);');
-    expect(SPEC).toContain('const ratio = gated / base!.norm;');
-    // the second calibration is not the worker's cached one, and runs on its own page (the sampled page keeps its screen)
+    expect(SPEC).toMatch(/if \(again && wantsSecondReading\(first\)\) \{/);
+    expect(SPEC).toContain('const { ratio, verdict, rule } = gateDecision(first, second);');
+    expect(GATE).toContain('const mean = Math.sqrt(first * second);');
+    // the second calibration is not the worker's cached one, and runs on its own page
     expect(SPEC).toMatch(/async function calibrateAgain\(page: Page\): Promise<HostCalibration> \{\s*const own = await page\.context\(\)\.newPage\(\);\s*try \{\s*return await measureCalibration\(own\);/);
-    expect(SPEC).toMatch(/function sampleScreenAgain\([^)]*\): Remeasure \{\s*return async \(\) => \{\s*const h = await calibrateAgain\(page\);\s*const f = await sampleFrames\(page, SCREEN_SAMPLE_MS, MIN_FRAMES\.screen, \{ stayOn: screen \}\);/);
     // the perf-sample annotation is the first reading's (pushed before any re-measure), and the second [perf] line is not a baseline sample
-    expect(SPEC.indexOf("type: 'perf-sample'")).toBeLessThan(SPEC.indexOf('const second = await again();'));
+    expect(SPEC.indexOf("type: selftest ? 'perf-selftest' : 'perf-sample'")).toBeLessThan(SPEC.indexOf('const r2 = await again();'));
     expect(SPEC).toContain('describeSample(`again: ${label}`, f, h)');
+  });
+
+  /*
+   * REV-0v (2026-12-16): the second calibration ran on a new page while the sampled screen kept drawing (and, in the
+   * self-check, kept its busy loop), where the first one runs before any game page is up. Measured on the container
+   * (2 workers, 38 pairs): the second page read 1–4.5 % slower beside a live title than beside an about:blank one.
+   * Calibrating on the sampled page itself without a real navigation is worse: setContent keeps the window, so the
+   * old document's rAF loops run on (a calibration after the self-check's title read ×1.16–1.54).
+   */
+  it('takes the second calibration with the sampled screen gone (about:blank), then boots the screen again for the second sample (REV-0v)', () => {
+    expect(SPEC).toMatch(
+      /function sampleScreenAgain\(page: Page, label: string, open: OpenScreen\): Remeasure \{\s*return async \(\) => \{\s*await page\.goto\('about:blank'\);\s*const h = await calibrateAgain\(page\);\s*const \{ screen, pageErrors \} = await open\(\);\s*const f = await sampleFrames\(page, SCREEN_SAMPLE_MS, MIN_FRAMES\.screen, \{ stayOn: screen \}\);/,
+    );
+    // the title is re-opened exactly as the first time (self-check included), the shop from a fresh title
+    expect(SPEC).toContain("await expectNoRegression('title', f, host, sampleScreenAgain(page, label, () => openTitle(page)), SELFTEST_TAG);");
+    expect(SPEC).toMatch(/const \{ pageErrors \} = await openTitle\(page\);\s*const f = await sampleFrames\(page, SCREEN_SAMPLE_MS, MIN_FRAMES\.screen, \{ stayOn: 'title' \}\);/);
+    expect(SPEC).toMatch(/sampleScreenAgain\(page, `shop \(screen "\$\{shopScreen\}"\)`, async \(\) => \{\s*const again = await gotoTitle\(page\);\s*return \{ screen: await openShopFromTitle\(page\), pageErrors: again \};/);
+  });
+
+  it('a self-check reading is headed SELFTEST and is never a perf-sample (REV-0v)', () => {
+    expect(SPEC).toContain("const label = SELFTEST_TAG ? `${SELFTEST_TAG} — title idle` : 'title idle';");
+    expect(SPEC).toContain('const label = selftest ? `${selftest} ${scene}` : scene;');
+    expect(SPEC).toContain('gateRows.push({ scene: label,');
+    // what the script makes of those lines: 'never reads a self-check reading as a title sample' above
   });
 });
 

@@ -32,55 +32,55 @@
       }
     },
     "container": {
-      "sha": "30e84b1",
-      "date": "2026-12-13",
-      "source": "npm run perf:baseline -- --runs 9 (QA-58, 2026-12-13) while a second Playwright run kept one more worker busy on another port (PW_PORT=4194 npx playwright test e2e/perf.spec.ts --workers 1 --repeat-each 8): the condition npm run e2e gates in, perf.spec.ts in one worker and another spec in the other. 9 runs of the frame tests, median per scene, on the agents' 4-core container, chromium_headless_shell-1243 (Chrome 153.0.8010.12), no other agent's run on the box. Measured alone (one worker, idle box) the same tree reads title 0.242 / level 50 1.241 / shop 1.110 with a calibration that swings 17-27 ms; docs/reviews/2026-12-13-qa58-perf-gate-variance.md",
+      "sha": "d03403c",
+      "date": "2026-12-16",
+      "source": "REV-0v (2026-12-16): npm run perf:baseline -- --runs 9 while a second Playwright run kept one more worker busy on another port (PW_PORT=4194 npx playwright test e2e/perf.spec.ts --workers 1 --repeat-each 30), the condition npm run e2e gates in (QA-58's method). The container moved to another host at its 2026-12-16 04:01 restart (Intel Xeon @ 2.30GHz, 4 vCPU, chromium_headless_shell-1243): the title's own work went from 4.3-6.1 ms (QA-59, c89) to 6.6-8.4 ms per frame while the calibration went from 13-18 to 18-24 ms, so the 30e84b1 entry read the title at x1.04-1.44 (median x1.33; level 50 x0.86, shop x0.88). No other agent's run on the box. docs/reviews/2026-12-16-rev0v-perf-gate.md",
       "runs": 9,
-      "calibMs": 19.08,
+      "calibMs": 19.81,
       "scenes": {
         "level50": {
-          "workMs": 24.75,
-          "norm": 1.2608,
+          "workMs": 21.63,
+          "norm": 1.0819,
           "samples": [
-            1.4115,
-            1.1733,
-            1.2608,
-            1.3876,
-            1.2528,
-            1.0533,
-            1.2646,
-            1.2776,
-            1.25
+            1.1338,
+            1.1431,
+            1.0922,
+            1.0261,
+            1.0523,
+            1.0819,
+            0.969,
+            1.0427,
+            1.1429
           ]
         },
         "title": {
-          "workMs": 5.34,
-          "norm": 0.2832,
+          "workMs": 6.94,
+          "norm": 0.3475,
           "samples": [
-            0.2987,
-            0.2375,
-            0.2774,
-            0.2839,
-            0.253,
-            0.2439,
-            0.294,
-            0.2869,
-            0.2832
+            0.3724,
+            0.3748,
+            0.3303,
+            0.3064,
+            0.3542,
+            0.3983,
+            0.3393,
+            0.3375,
+            0.3475
           ]
         },
         "shop": {
-          "workMs": 20.53,
-          "norm": 1.1038,
+          "workMs": 18.81,
+          "norm": 0.9612,
           "samples": [
-            1.2334,
-            0.8993,
-            1.2855,
-            1.3149,
-            1.0017,
-            0.9373,
-            1.065,
-            1.1038,
-            1.1687
+            1.0426,
+            1.0143,
+            0.9782,
+            0.8679,
+            0.9612,
+            0.9598,
+            0.9466,
+            0.8955,
+            1.0372
           ]
         }
       }
