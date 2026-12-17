@@ -132,8 +132,10 @@ test.describe('lazy chunks under a failing network', () => {
 
   test('menu chunk (lazyScreens): PLAY returns to the title with a toast when the download fails, no throw; opens once the network is back', async ({ page }) => {
     const aborted: string[] = [];
+    const probes: string[] = []; // QA-60: aborted requests that carried the reachability probe header (REV-87)
     await page.route(MENU_CHUNK, (route) => {
       aborted.push(route.request().url());
+      if (route.request().headers()['x-chunk-probe'] === '1') probes.push(route.request().url());
       void route.abort('failed');
     });
     const errors = await boot(page);
@@ -146,6 +148,7 @@ test.describe('lazy chunks under a failing network', () => {
     // the debug openShop goes through the same path and resolves (does not hang) on failure;
     // wait out the chunk back-off first so this attempt really issues a `?r=` re-fetch
     await page.waitForTimeout(3_300); // ok: src/lazyChunk.ts RETRY_AFTER_MS = 3000 is a Date.now() back-off, nothing to poll
+    const probesBefore = probes.length;
     await page.evaluate(() => window.__towerclash.openShop());
     expect(await screen(page)).toBe('title');
     // the idle preload failed first, so every user attempt since is a `?r=` re-fetch, aborted here
@@ -154,6 +157,13 @@ test.describe('lazy chunks under a failing network', () => {
     // may or may not have fired before the taps, so only the user-driven `?r=` re-fetch is asserted
     await expect.poll(() => aborted.length, { timeout: 5_000 }).toBeGreaterThanOrEqual(2);
     await expect.poll(() => aborted.filter((u) => u.includes('?r=')).length, { timeout: 5_000 }).toBeGreaterThanOrEqual(1);
+    // QA-60: the openShop failure (not the page's first, online, on the idle title) fires src/lazyChunk.ts recoverChunk's
+    // reachability probe after openShop resolved; a probe that reaches the network after the unroute below reads
+    // "reachable" and reloads the page under the next tap (c91: `page.evaluate: Execution context was destroyed` in
+    // tapRect). Let it be aborted first, as the level chunk test does.
+    await expect
+      .poll(() => probes.length, { timeout: 5_000, message: 'the openShop failure\'s reachability probe (x-chunk-probe) reached the network layer' })
+      .toBeGreaterThan(probesBefore);
     expect(errors).toEqual([]);
 
     await page.unroute(MENU_CHUNK);
