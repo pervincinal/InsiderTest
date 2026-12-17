@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 /*
@@ -84,6 +84,26 @@ describe('public/licenses.html lists every shipped package (QA-57-1)', () => {
     expect(PAGE).not.toMatch(/<(?:iframe|img|link)\b[^>]*\b(?:src|href)="(?:https?:)?\/\//i);
     expect(PAGE).not.toMatch(/@import|url\(/i);
     for (const m of PAGE.matchAll(/\bhref="([^"]+)"/g)) expect(m[1], 'links stay on the site').toMatch(/^(?:\.\/|#)/);
+  });
+
+  it('REV-0w: names the Apache-2.0 code inside the Capacitor shells — iOS Cordova (CapacitorCordova) and the Apache files of @capacitor/android', () => {
+    const apache = /<article class="card" id="android"[\s\S]*?<\/article>/.exec(PAGE)?.[0] ?? '';
+    expect(apache).toContain('Apache License, Version 2.0');
+    // the iOS app links capacitor-swift-pm's `Cordova` product, built from @capacitor/ios's CapacitorCordova (cordova-ios, ASF headers)
+    expect(read('ios/App/CapApp-SPM/Package.swift')).toMatch(/\.product\(name: "Cordova"/);
+    const cordova = 'node_modules/@capacitor/ios/CapacitorCordova/CapacitorCordova/Classes/Public/CDVViewController.m';
+    expect(read(cordova)).toContain('under the Apache License, Version 2.0');
+    expect(apache, 'the iOS Cordova framework has its line').toMatch(/<code>CapacitorCordova<\/code>[^<]*\(iOS/);
+    // every Apache-licensed source file of the Android shell is named, with its own copyright line
+    const src = new URL('../../node_modules/@capacitor/android/capacitor/src/main/java/', import.meta.url);
+    const files = (readdirSync(src, { recursive: true }) as string[]).filter((f) => f.endsWith('.java') && readFileSync(new URL(f, src), 'utf8').includes('Apache License, Version 2.0'));
+    expect(files.length).toBeGreaterThan(0);
+    for (const f of files) {
+      const name = f.slice(f.lastIndexOf('/') + 1, -'.java'.length);
+      const copyright = /Copyright[^\n]*/.exec(readFileSync(new URL(f, src), 'utf8'))![0].replace(/\s*All rights reserved\.?/, '').trim();
+      expect(apache, `${name} (@capacitor/android) is named`).toContain(`<code>${name}</code>`);
+      expect(apache, `${name}: its copyright line`).toContain(copyright);
+    }
   });
 
   it('is linked from the support page', () => {
