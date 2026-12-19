@@ -4,8 +4,9 @@ import { webkit } from '@playwright/test';
 /*
  * AUD-Q5 (2026-10-31): the `webkit-iphone` Playwright project (playwright.config.ts) runs e2e/webkit.spec.ts
  * on Playwright's WebKit. This container only has Chromium (/opt/pw-browsers, no `playwright install`
- * allowed), so the project must stay listable here and skip instead of failing; CI installs WebKit in the
- * `e2e (webkit)` job (.github/workflows/tower-clash-ci.yml) and sets `PW_WEBKIT=1`.
+ * allowed), so the project must stay listable here and skip instead of failing; CI runs it in the
+ * `e2e (webkit)` job (.github/workflows/tower-clash-ci.yml), inside the `mcr.microsoft.com/playwright` image
+ * that ships WebKit (QA-61-1; until then the job installed it), and sets `PW_WEBKIT=1`.
  *
  * Gate, one place for the config and the spec:
  *   - `PW_WEBKIT=1` — WebKit is REQUIRED: the tests always run, and a missing browser fails each of them

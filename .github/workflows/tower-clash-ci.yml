@@ -20,8 +20,9 @@ jobs:
   # QA-53-1 (2026-12-06): `verify` runs inside the Playwright image like the chromium shards and the soak (the
   # note above job `e2e` has the image rules: the tag equals the pinned `@playwright/test` version, steps run as
   # root, `shell: bash`, setup-node 22 first on PATH). Moved after two green container runs (179, 180: 9/9);
-  # its `npx playwright install --with-deps chromium` step is gone, so no job but `e2e-webkit` touches an apt
-  # mirror any more. What every step needs, checked against the image (Ubuntu 22.04 + curl / wget / gpg / git /
+  # its `npx playwright install --with-deps chromium` step is gone, so no job but `e2e-webkit` touched an apt
+  # mirror any more — and since QA-61-1 (2026-12-19) that one runs in the image too: no job installs a browser
+  # or touches an apt mirror. What every step needs, checked against the image (Ubuntu 22.04 + curl / wget / gpg / git /
   # openssh-client + Node 20 + the browsers and their packages — per its Dockerfile, not inspected from here):
   # - check / version:check / playtest gates / build / bundle check: Node 22 (setup-node) and npm only. The unit
   #   tests spawn `node` (tsx, the Playwright CLI with `--list`, the scripts) and `bash` (surfaceHelper: grep,
@@ -230,9 +231,11 @@ jobs:
   # - `shell: bash` is explicit: a container job's default shell is `sh`, the runner's is bash.
   # - setup-node stays at 22 (it is put first on PATH, ahead of the image's own Node), so `npm ci` and the
   #   build are the ones every other job runs.
-  # Never add `playwright install` to a container job; the one job that still installs a browser
-  # (`e2e-webkit`) carries `timeout-minutes: 12` on that step so a crawl fails fast and names itself.
+  # Never add `playwright install` to any job: every job of this workflow runs in the image. (Until QA-61-1 the
+  # one job that still installed a browser, `e2e-webkit`, carried `timeout-minutes: 12` on that step.)
   # QA-53-1 (2026-12-06): `verify` runs in the same image (its own note sits above that job).
+  # QA-61-1 (2026-12-19): `e2e-webkit` runs in the same image too — the image ships WebKit and its system
+  # packages for this Playwright version (its own note sits above that job).
   e2e:
     name: e2e (shard ${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
@@ -293,20 +296,41 @@ jobs:
   # (no `needs:`), on its own build, port and output dir like a shard. `PW_WEBKIT=1` makes WebKit required:
   # without it e2e/tools/webkit.ts skips the tests when WebKit is not installed (the agents' container has
   # Chromium only and must never `playwright install`), so this job can never go green on a skipped run.
-  # WebKit is installed here only. Required with the CI group in scripts/ciStatus.mjs (REQUIRED_TOGETHER).
+  # The only job that runs the webkit-iphone project. Required with the CI group in scripts/ciStatus.mjs (REQUIRED_TOGETHER).
   # Linux WebKit is not iOS WKWebView (no WebGL, GStreamer audio): the game's AudioContext guard
   # (src/audio/synth.ts) must hold, media-backend console lines are annotations (webkit.spec.ts AUDIO_BACKEND).
   # The same 5 tests pass on Chromium with the same metrics, 31 s (2026-10-31, scratch run); WebKit itself first runs here.
+  # (6 tests since SIM-R1, 2026-11-09: the replay fixture re-run on WebKit.)
+  #
+  # QA-61-1 (2026-12-19): in the Playwright image like the chromium shards (the QA-53 note above job `e2e`: the
+  # tag equals the pinned `@playwright/test` version, root, `shell: bash`, setup-node 22 first on PATH), with no
+  # browser install step. Until now it ran `npx playwright install --with-deps webkit` on a bare runner, the last
+  # apt download of the workflow: run 46810092771 (aa37a24, 2026-12-02) spent 18.2 of its 19.8 min in that step
+  # against the 20-min job timeout (docs/reviews/2026-12-18-qa61-ci-health.md); healthy runs took ≤ 2.8 min.
+  # - The image carries Playwright 1.47.2's WebKit build for Ubuntu 22.04 (jammy) with its system packages
+  #   (GStreamer, libsoup, ICU, fonts) under /ms-playwright, per its Dockerfile — not inspected from here.
+  #   The runner job got the 24.04 build of the same WebKit revision: same engine, other distro libraries
+  #   (GStreamer 1.20 instead of 1.24, the image's font set). The spec compares no pixels and no text widths;
+  #   console lines of another media backend fall under AUDIO_BACKEND (annotations, not failures).
+  # - Root is fine for WebKit (Playwright's docs ask for `--user 1001` for Firefox only); `--ipc=host` is the
+  #   docs' advice against Chromium running out of /dev/shm and is not used by the shards either.
+  # - `runs-on: ubuntu-latest`: the ubuntu-24.04 pin existed only for the apt step (on 2026-11-02 ubuntu-latest
+  #   moved to 26.04, where Playwright 1.47's WebKit deps libicu74 / libvpx9 / libx264-164 have no candidate and
+  #   `--with-deps webkit` exited 100); in the container the host's Ubuntu release no longer matters.
+  # - Job timeout 20 → 15 min: the 20 held a 12-min install step plus the run. What is left is the 10-min test
+  #   step plus ≈ 1.5 min of container start, `npm ci` and build (the shards' measure): 15 keeps 5 min over the
+  #   test step (> 3× that setup; the shards keep 10 over a 15-min step) and a hang ends 5 min sooner.
   e2e-webkit:
     name: e2e (webkit)
-    # ubuntu-24.04 pinned: on 2026-11-02 ubuntu-latest moved to 26.04 (resolute), where Playwright 1.47's WebKit
-    # apt deps (libicu74, libvpx9, libx264-164) have no candidate and `playwright install --with-deps webkit` exits 100.
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.47.2-jammy
+    timeout-minutes: 15
     env:
       CI: true
     defaults:
       run:
+        shell: bash
         working-directory: tower-clash
     steps:
       - uses: actions/checkout@v4
@@ -323,12 +347,7 @@ jobs:
       - name: Build
         run: npm run build
 
-      # QA-53: not moved into the Playwright container (the note above: this job is pinned to ubuntu-24.04 for
-      # WebKit's apt packages); the step timeout makes a crawling mirror fail here at 12 min, not at the job's 20.
-      - name: Install WebKit for Playwright
-        timeout-minutes: 12
-        run: npx playwright install --with-deps webkit
-
+      # WebKit comes with the image (QA-61-1): no install step.
       - name: Browser e2e (WebKit, iPhone-class screen)
         timeout-minutes: 10
         run: PW_WEBKIT=1 PW_PORT=4194 PW_OUTPUT=test-results/webkit npx playwright test --project=webkit-iphone
@@ -356,8 +375,8 @@ jobs:
   # with the CI group in scripts/ciStatus.mjs (REQUIRED_TOGETHER). Measured 2026-11-02 locally (4 cores): levels
   # 1–50 + MM-4 in 5.4 min at load ≈ 1–3; with lap 2, 8.4 min at load 23–31 (other agents' runs) — ≈ 6.5 min
   # expected on an idle runner, inside the 15-minute step (docs/BACKLOG.md AUD-Q12 has the table).
-  # QA-53: in the Playwright container like the chromium shards (see the note above job `e2e`): same steps,
-  # no browser install, the image tag equals the pinned Playwright version.
+  # QA-53: in the Playwright container like the chromium shards and (QA-61-1) the WebKit job (see the note above
+  # job `e2e`): same steps, no browser install, the image tag equals the pinned Playwright version.
   e2e-soak:
     name: e2e (soak)
     runs-on: ubuntu-latest

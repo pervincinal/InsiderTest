@@ -14,7 +14,8 @@ import { IPHONE_UA } from './e2e/tools/webkit';
  * `chrome-linux/headless_shell` up to 1194, `chrome-headless-shell-linux64/chrome-headless-shell` from 1243).
  * In CI the directory does not exist: the chromium shards and the soak run in the
  * `mcr.microsoft.com/playwright:v1.47.2-jammy` container with the matching browser preinstalled (QA-53),
- * and so does the `verify` job (QA-53-1); only e2e-webkit still installs a browser.
+ * and so do the `verify` job (QA-53-1) and the `e2e-webkit` job (QA-61-1, WebKit from the image); no CI job
+ * installs a browser.
  */
 function localHeadlessShell(): string | undefined {
   const root = '/opt/pw-browsers';
@@ -204,9 +205,9 @@ export default defineConfig({
        * iOS Safari UA; the spec simulates the safe-area insets) — runs the WebKit subset in
        * e2e/webkit.spec.ts only: boot + PWA manifest, level 1 by touch to a win, the lesson-card hold,
        * Settings → Text size, the share card. `launchOptions: {}`: WebKit must never get the local
-       * Chromium headless-shell `executablePath` above. CI-only: job `e2e (webkit)` installs WebKit and
-       * sets `PW_WEBKIT=1`; elsewhere the tests are listed and skipped unless WebKit is installed
-       * (e2e/tools/webkit.ts). `npm run e2e:webkit` where WebKit exists.
+       * Chromium headless-shell `executablePath` above. CI-only: job `e2e (webkit)` runs in the Playwright
+       * image, which ships WebKit (QA-61-1), and sets `PW_WEBKIT=1`; elsewhere the tests are listed and
+       * skipped unless WebKit is installed (e2e/tools/webkit.ts). `npm run e2e:webkit` where WebKit exists.
        */
       name: 'webkit-iphone',
       use: {

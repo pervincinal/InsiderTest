@@ -607,8 +607,10 @@ describe('.github/workflows/tower-clash-ci.yml e2e shards (QA-26)', () => {
  *   the local Chromium headless-shell `executablePath`; chromium ignores the spec;
  * - the gate (e2e/tools/webkit.ts): the tests run when `PW_WEBKIT=1` or WebKit is installed, else they are
  *   skipped — and `--list --project=webkit-iphone` lists them in this container, where WebKit is absent;
- * - CI: job `e2e (webkit)` installs WebKit (the only `install … webkit`), builds its own dist/, runs the project
- *   with `PW_WEBKIT=1` on its own port / output dir, uploads artefacts on failure, parallel to `verify`;
+ * - CI: job `e2e (webkit)` builds its own dist/, runs the project with `PW_WEBKIT=1` on its own port / output
+ *   dir, uploads artefacts on failure, parallel to `verify`; it is the only job that runs the project. Since
+ *   QA-61-1 (2026-12-19) WebKit comes with the job's Playwright image (QA-53 block below), no install step;
+ *   until then the job ran the workflow's only `npx playwright install --with-deps webkit`;
  * - tower-clash-ios.yml boots the built app once (boot, install, launch, 8 s, screenshot, terminate) after
  *   the build and keeps the screenshot; only the screenshot may fail quietly.
  */
@@ -657,23 +659,25 @@ describe('WebKit project and iOS simulator boot (AUD-Q5)', () => {
     expect(new Set(listed)).toEqual(new Set(['webkit.spec.ts']));
   }, 30_000);
 
-  it('CI job `e2e (webkit)`: own build, installs WebKit (only here), runs the project with PW_WEBKIT=1 on port 4194, artefacts on failure', () => {
+  it('CI job `e2e (webkit)`: own build, WebKit from the image (no install), runs the project with PW_WEBKIT=1 on port 4194, artefacts on failure', () => {
     const wk = job(CI, 'e2e-webkit');
     expect(wk).toContain('    name: e2e (webkit)\n');
     expect(wk).not.toMatch(/\n    needs:/);
-    const r = runBlocks(wk).map((b) => b.run.trim());
-    const at = (cmd: string) => r.indexOf(cmd);
+    // named steps only (the job's `defaults: run:` key reads as an empty, unnamed run block)
+    const r = runBlocks(wk)
+      .filter((b) => b.step !== '')
+      .map((b) => b.run.trim());
     const RUN = 'PW_WEBKIT=1 PW_PORT=4194 PW_OUTPUT=test-results/webkit npx playwright test --project=webkit-iphone';
-    expect(at('npm ci')).toBeGreaterThanOrEqual(0);
-    expect(at('npm run build')).toBeGreaterThan(at('npm ci'));
-    expect(at('npx playwright install --with-deps webkit')).toBeGreaterThan(at('npm run build'));
-    expect(at(RUN)).toBeGreaterThan(at('npx playwright install --with-deps webkit'));
-    expect(stepText(wk, 'Browser e2e (WebKit, iPhone-class screen)')).not.toMatch(/continue-on-error/);
+    // QA-61-1: exactly these commands, in this order — WebKit comes with the Playwright image, nothing installs it
+    expect(r).toEqual(['npm ci', 'npm run build', RUN]);
+    const e2e = stepText(wk, 'Browser e2e (WebKit, iPhone-class screen)');
+    expect(e2e).not.toMatch(/continue-on-error/);
+    expect(e2e).toMatch(/\n {8}timeout-minutes: 10\n/);
     expect(stepText(wk, 'Upload Playwright report, traces and screenshots')).toMatch(/\n {8}if: failure\(\)\n[\s\S]*name: playwright-report-e2e-webkit\n/);
-    // WebKit is installed and the project run in this job only
+    // the project runs in this job only, and no step of the workflow installs WebKit (or any browser)
     const all = runBlocks(CI).map((b) => b.run.trim());
-    expect(all.filter((x) => /playwright install .*webkit/.test(x))).toEqual(['npx playwright install --with-deps webkit']);
     expect(all.filter((x) => x.includes('webkit-iphone'))).toEqual([RUN]);
+    expect(all.filter((x) => /playwright install/.test(x))).toEqual([]);
   });
 
   it('tower-clash-ios.yml boots the built app once: boot, install, launch, 8 s, screenshot, terminate — only the screenshot may fail quietly', () => {
@@ -1224,6 +1228,12 @@ describe('native store build: no source maps, no debug surface (AUD-Q17, AUD-Q18
  * to work ("dubious ownership"): its first step after checkout registers the workspace as a safe directory,
  * before anything that can spawn git (`npm run check`: scripts/ciStatus.mjs and scripts/perfBaseline.mjs under
  * test). `shell: bash` adds `pipefail` to this job's steps, so they stay free of pipes that rely on its absence.
+ * QA-61-1 (2026-12-19): `e2e-webkit` — the last job on a bare runner (ubuntu-24.04, pinned only for its apt
+ * packages) and the last `playwright install` (`--with-deps webkit`: 18.2 min of one 19.8-min run on 2026-12-02,
+ * job timeout 20) — moved into the same image, which ships WebKit and its system packages for the pinned
+ * version. Now every job runs in the image of exactly that version on ubuntu-latest, and no line of the
+ * workflow installs a browser or calls apt; the bounded-install-step rule above has nothing left to bound and
+ * became "no install at all". Each job's Playwright step keeps its own timeout under the job's.
  */
 describe('.github/workflows/tower-clash-ci.yml browser provisioning (QA-53)', () => {
   const CI = readWorkflow('tower-clash-ci.yml');
@@ -1245,8 +1255,8 @@ describe('.github/workflows/tower-clash-ci.yml browser provisioning (QA-53)', ()
   const steps = (job: string): string[] => job.slice(job.indexOf('\n    steps:\n')).split(/\n(?= {6}- )/).slice(1);
   const image = (job: string): string | undefined => /\n {4}container:\n {6}image: (\S+)\n/.exec(job)?.[1];
   const VERSION = PKG.devDependencies['@playwright/test'] ?? '';
-  /** The jobs that run inside the Playwright image (QA-53: e2e, e2e-soak; QA-53-1: verify), in file order. */
-  const CONTAINER_JOBS = ['verify', 'e2e', 'e2e-soak'];
+  /** The jobs that run inside the Playwright image (QA-53: e2e, e2e-soak; QA-53-1: verify; QA-61-1: e2e-webkit), in file order — all of them. */
+  const CONTAINER_JOBS = ['verify', 'e2e', 'e2e-webkit', 'e2e-soak'];
 
   it('the Playwright dependency is one exact version, the one the lock file installs', () => {
     expect(VERSION).toMatch(/^\d+\.\d+\.\d+$/);
@@ -1254,13 +1264,14 @@ describe('.github/workflows/tower-clash-ci.yml browser provisioning (QA-53)', ()
     expect(LOCK.packages['node_modules/playwright-core']?.version).toBe(VERSION);
   });
 
-  it('verify, the chromium shards and the soak job run in the Playwright image of exactly that version; webkit stays on the runner', () => {
-    expect([...jobs.keys()]).toEqual(['verify', 'e2e', 'e2e-webkit', 'e2e-soak']);
-    for (const id of CONTAINER_JOBS) expect(image(jobs.get(id)!), id).toBe(`mcr.microsoft.com/playwright:v${VERSION}-jammy`);
-    expect([...jobs.keys()].filter((id) => /\n {4}container:/.test(jobs.get(id)!))).toEqual(CONTAINER_JOBS);
-    for (const id of jobs.keys()) expect(jobs.get(id), id).toMatch(id === 'e2e-webkit' ? /\n {4}runs-on: ubuntu-24\.04\n/ : /\n {4}runs-on: ubuntu-latest\n/);
-    expect(jobs.get('e2e-webkit')).not.toMatch(/\n {4}container:/);
-    expect(jobs.get('e2e-webkit')).toContain('\n    runs-on: ubuntu-24.04\n');
+  it('every job (verify, the chromium shards, webkit, soak) runs on ubuntu-latest in the Playwright image of exactly that version', () => {
+    expect([...jobs.keys()]).toEqual(CONTAINER_JOBS);
+    for (const id of CONTAINER_JOBS) {
+      // the same three lines in every job: no runner pin (QA-61-1 dropped webkit's ubuntu-24.04), the pinned image
+      expect(jobs.get(id), id).toContain(`\n    runs-on: ubuntu-latest\n    container:\n      image: mcr.microsoft.com/playwright:v${VERSION}-jammy\n`);
+      expect(image(jobs.get(id)!), id).toBe(`mcr.microsoft.com/playwright:v${VERSION}-jammy`);
+    }
+    expect(CI).not.toMatch(/runs-on: ubuntu-\d/);
     // every Playwright image named anywhere in the file (comments included) carries the pinned version
     for (const m of CI.matchAll(/mcr\.microsoft\.com\/playwright:(\S+)/g)) expect(m[1]!.replace(/[`,.;)]+$/, '')).toBe(`v${VERSION}-jammy`);
   });
@@ -1276,24 +1287,24 @@ describe('.github/workflows/tower-clash-ci.yml browser provisioning (QA-53)', ()
     }
   });
 
-  it('every `playwright install` left in the workflow is a step with its own timeout-minutes (≤ 12), under the job timeout', () => {
-    const installs: string[] = [];
+  it('QA-61-1: no line of the workflow installs a browser or calls apt; every Playwright step has its own timeout under the job timeout', () => {
+    // comment lines aside (the notes quote the old commands they explain)
+    const code = CI.split('\n').filter((l) => !/^\s*#/.test(l));
+    expect(code.filter((l) => /playwright install|install-deps|\bapt(-get)?\b|dpkg/.test(l))).toEqual([]);
+    const timed: string[] = [];
     for (const [id, job] of jobs) {
       const jobTimeout = Number(/\n {4}timeout-minutes: (\d+)\n/.exec(job)?.[1]);
       expect(jobTimeout, `${id}: job timeout`).toBeGreaterThan(0);
       for (const step of steps(job)) {
-        if (!step.includes('playwright install')) continue;
-        installs.push(`${id}: ${/run: (.*)/.exec(step)?.[1]}`);
+        if (!/run: .*npx playwright test /.test(step)) continue;
         const stepTimeout = Number(/\n {8}timeout-minutes: (\d+)\n/.exec(`${step}\n`)?.[1]);
-        expect(stepTimeout, `${id}: the install step has no timeout-minutes\n${step}`).toBeGreaterThan(0);
-        expect(stepTimeout, id).toBeLessThanOrEqual(12);
+        expect(stepTimeout, `${id}: a Playwright step has no timeout-minutes\n${step}`).toBeGreaterThan(0);
         expect(stepTimeout, id).toBeLessThan(jobTimeout);
+        timed.push(`${id}: ${stepTimeout}/${jobTimeout}`);
       }
     }
-    expect(installs).toEqual(['e2e-webkit: npx playwright install --with-deps webkit']);
-    // and no `playwright install` hides outside a step the loop above saw (comment lines aside)
-    const code = CI.split('\n').filter((l) => !/^\s*#/.test(l) && l.includes('playwright install'));
-    expect(code).toHaveLength(installs.length);
+    // the budgets as of QA-61-1: webkit 10 / 15 (was 20 with the 12-min install step)
+    expect(timed).toEqual(['verify: 10/30', 'verify: 5/30', 'e2e: 15/25', 'e2e-webkit: 10/15', 'e2e-soak: 15/25']);
   });
 
   it('QA-53-1: verify marks the workspace as a safe git directory right after checkout, before Node or any npm script', () => {
