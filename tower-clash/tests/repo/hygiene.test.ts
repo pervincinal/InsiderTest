@@ -8,6 +8,14 @@ import { onBlock, readWorkflow, runBlocks, stepText } from '../workflowYaml';
 import { NAIVE_TIE_EXEMPT } from '../../scripts/lib/naivePlayer';
 import { DEFAULT_PW_OUTPUT, TRACKED_SHOTS_DIR, shotsDirFor } from '../../e2e/tools/shots';
 
+/**
+ * REV-0x: a Playwright browser install in any spelling a workflow could use — `npx playwright install`,
+ * `npx playwright@1.47.2 install --with-deps webkit`, `npx @playwright/test install`, `playwright-core install`,
+ * `playwright install-deps`. The QA-61-1 pins matched the bare substring `playwright install`, which the
+ * version-pinned form (apt half included) passed.
+ */
+const BROWSER_INSTALL = /\bplaywright(?:-core|\/test)?(?:@\S+)?\s+install\b/;
+
 /*
  * Repository hygiene guards (QA). Regression test for BUG-2: the Android/iOS workflows write
  * `tower-clash/.env.production` from repository secrets (store keys, ad unit ids); Vite also
@@ -663,10 +671,12 @@ describe('WebKit project and iOS simulator boot (AUD-Q5)', () => {
     const wk = job(CI, 'e2e-webkit');
     expect(wk).toContain('    name: e2e (webkit)\n');
     expect(wk).not.toMatch(/\n    needs:/);
-    // named steps only (the job's `defaults: run:` key reads as an empty, unnamed run block)
+    // every command but the job's `defaults: run:` key, which reads as an empty run block. REV-0x: not "named steps
+    // only" — runBlocks gives an unnamed `- run:` before the first `- name:` the step '', so that filter dropped e.g.
+    // a `- run: npx playwright@1.47.2 install --with-deps webkit` after setup-node and the list stayed exact
     const r = runBlocks(wk)
-      .filter((b) => b.step !== '')
-      .map((b) => b.run.trim());
+      .map((b) => b.run.trim())
+      .filter((cmd) => cmd !== '');
     const RUN = 'PW_WEBKIT=1 PW_PORT=4194 PW_OUTPUT=test-results/webkit npx playwright test --project=webkit-iphone';
     // QA-61-1: exactly these commands, in this order — WebKit comes with the Playwright image, nothing installs it
     expect(r).toEqual(['npm ci', 'npm run build', RUN]);
@@ -677,7 +687,7 @@ describe('WebKit project and iOS simulator boot (AUD-Q5)', () => {
     // the project runs in this job only, and no step of the workflow installs WebKit (or any browser)
     const all = runBlocks(CI).map((b) => b.run.trim());
     expect(all.filter((x) => x.includes('webkit-iphone'))).toEqual([RUN]);
-    expect(all.filter((x) => /playwright install/.test(x))).toEqual([]);
+    expect(all.filter((x) => BROWSER_INSTALL.test(x))).toEqual([]);
   });
 
   it('tower-clash-ios.yml boots the built app once: boot, install, launch, 8 s, screenshot, terminate — only the screenshot may fail quietly', () => {
@@ -779,7 +789,7 @@ describe('soak project and CI job (AUD-Q12)', () => {
     expect(at('npm run build')).toBeGreaterThan(at('npm ci'));
     // QA-53: Chromium comes with the job's Playwright container; the job installs no browser
     expect(sk).toMatch(/\n {4}container:\n {6}image: mcr\.microsoft\.com\/playwright:v[\d.]+-jammy\n/);
-    expect(r.filter((x) => x.includes('playwright install'))).toEqual([]);
+    expect(r.filter((x) => BROWSER_INSTALL.test(x))).toEqual([]);
     expect(at(RUN)).toBeGreaterThan(at('npm run build'));
     expect(stepText(sk, 'Browser e2e (soak, levels 1-50 at x10 + MM-4 canvases)')).not.toMatch(/continue-on-error/);
     expect(stepText(sk, 'Upload Playwright report, traces and screenshots')).toMatch(/\n {8}if: failure\(\)\n[\s\S]*name: playwright-report-e2e-soak\n/);
@@ -1257,6 +1267,30 @@ describe('.github/workflows/tower-clash-ci.yml browser provisioning (QA-53)', ()
   const VERSION = PKG.devDependencies['@playwright/test'] ?? '';
   /** The jobs that run inside the Playwright image (QA-53: e2e, e2e-soak; QA-53-1: verify; QA-61-1: e2e-webkit), in file order — all of them. */
   const CONTAINER_JOBS = ['verify', 'e2e', 'e2e-webkit', 'e2e-soak'];
+  /** A step (comment lines dropped) that runs Playwright: one line or a `run: |` block, directly or through `npm run e2e*`. */
+  const RUNS_PLAYWRIGHT = /\bplaywright test\b|\bnpm run e2e\b/;
+
+  it('REV-0x: the install and Playwright-step detectors see the spellings the QA-61-1 pins let through', () => {
+    for (const cmd of [
+      'npx playwright install --with-deps webkit',
+      'npx playwright@1.47.2 install --with-deps webkit',
+      'npx -y playwright@latest install chromium',
+      'npx @playwright/test install webkit',
+      'npx playwright-core install',
+      'npx playwright install-deps webkit',
+    ])
+      expect(cmd).toMatch(BROWSER_INSTALL);
+    for (const cmd of ['npx playwright test --project=pwa', 'npx playwright --version', 'tower-clash/playwright-report', 'npm ci']) expect(cmd).not.toMatch(BROWSER_INSTALL);
+    // a block scalar and an npm script are Playwright steps too (the old detector wanted `run: … npx playwright test ` on one line)
+    expect('      - name: e2e\n        run: |\n          npx playwright test --project=pwa\n').toMatch(RUNS_PLAYWRIGHT);
+    expect('      - name: e2e\n        run: npm run e2e:soak\n').toMatch(RUNS_PLAYWRIGHT);
+    expect(steps(jobs.get('verify')!).filter((s) => RUNS_PLAYWRIGHT.test(s))).toHaveLength(2);
+    // an unnamed `- run:` before a job's first `- name:` reads as step '' — what the e2e-webkit list once filtered out
+    expect(runBlocks('    steps:\n      - uses: actions/checkout@v4\n      - run: npx playwright@1.47.2 install webkit\n      - name: Build\n        run: npm run build\n')).toEqual([
+      { step: '', run: 'npx playwright@1.47.2 install webkit\n' },
+      { step: 'Build', run: 'npm run build\n' },
+    ]);
+  });
 
   it('the Playwright dependency is one exact version, the one the lock file installs', () => {
     expect(VERSION).toMatch(/^\d+\.\d+\.\d+$/);
@@ -1279,7 +1313,7 @@ describe('.github/workflows/tower-clash-ci.yml browser provisioning (QA-53)', ()
   it('a container job installs no browser, runs its steps in bash, and keeps Node 22 with the npm cache', () => {
     for (const id of CONTAINER_JOBS) {
       const job = jobs.get(id)!;
-      expect(job, id).not.toContain('playwright install');
+      expect(job, id).not.toMatch(BROWSER_INSTALL);
       expect(job, id).toContain('\n    defaults:\n      run:\n        shell: bash\n        working-directory: tower-clash\n');
       expect(job, id).toContain('      - uses: actions/setup-node@v4\n        with:\n          node-version: 22\n          cache: npm\n');
       // no step overrides the image's browser directory or HOME, and nothing asks for a non-root user
@@ -1290,13 +1324,15 @@ describe('.github/workflows/tower-clash-ci.yml browser provisioning (QA-53)', ()
   it('QA-61-1: no line of the workflow installs a browser or calls apt; every Playwright step has its own timeout under the job timeout', () => {
     // comment lines aside (the notes quote the old commands they explain)
     const code = CI.split('\n').filter((l) => !/^\s*#/.test(l));
-    expect(code.filter((l) => /playwright install|install-deps|\bapt(-get)?\b|dpkg/.test(l))).toEqual([]);
+    expect(code.filter((l) => BROWSER_INSTALL.test(l) || /install-deps|\bapt(-get)?\b|\bdpkg\b/.test(l))).toEqual([]);
     const timed: string[] = [];
     for (const [id, job] of jobs) {
       const jobTimeout = Number(/\n {4}timeout-minutes: (\d+)\n/.exec(job)?.[1]);
       expect(jobTimeout, `${id}: job timeout`).toBeGreaterThan(0);
       for (const step of steps(job)) {
-        if (!/run: .*npx playwright test /.test(step)) continue;
+        // REV-0x: any step that runs Playwright — not only a one-line `run: … npx playwright test …` (a `run: |` block
+        // or `npm run e2e:*` slipped past that, untimed, and the exact list below stayed green)
+        if (!RUNS_PLAYWRIGHT.test(step)) continue;
         const stepTimeout = Number(/\n {8}timeout-minutes: (\d+)\n/.exec(`${step}\n`)?.[1]);
         expect(stepTimeout, `${id}: a Playwright step has no timeout-minutes\n${step}`).toBeGreaterThan(0);
         expect(stepTimeout, id).toBeLessThan(jobTimeout);
@@ -1415,7 +1451,7 @@ describe('.github/workflows/tower-clash-qa35-selftest.yml (QA-35-R2)', () => {
     for (const tag of images) expect(tag).toBe(`v${VERSION}-jammy`);
     // the same image line as the shards of tower-clash-ci.yml
     expect(readWorkflow('tower-clash-ci.yml')).toContain(`      image: mcr.microsoft.com/playwright:v${VERSION}-jammy\n`);
-    expect(CODE).not.toContain('playwright install');
+    expect(CODE).not.toMatch(BROWSER_INSTALL);
     expect(CODE).not.toMatch(/PLAYWRIGHT_BROWSERS_PATH|PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD|\n {6}options:/);
     expect(CODE).toContain('\n    defaults:\n      run:\n        shell: bash\n        working-directory: tower-clash\n');
     expect(CODE).toContain('      - uses: actions/setup-node@v4\n        with:\n          node-version: 22\n          cache: npm\n          cache-dependency-path: tower-clash/package-lock.json\n');

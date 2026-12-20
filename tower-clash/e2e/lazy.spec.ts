@@ -174,11 +174,19 @@ test.describe('lazy chunks under a failing network', () => {
 
   test('English menu strings chunk (enMenus, PERF-8): PLAY returns to the title with a toast when it fails, no throw; once the network is back the map opens in English', async ({ page }) => {
     const aborted: string[] = [];
+    const probes: string[] = []; // REV-0x: aborted requests that carried the reachability probe header (REV-87)
     await page.route(EN_MENUS_CHUNK, (route) => {
       aborted.push(route.request().url());
+      if (route.request().headers()['x-chunk-probe'] === '1') probes.push(route.request().url());
       void route.abort('failed');
     });
     const errors = await boot(page);
+    // REV-0x: the title idle preload (lazy screens + their strings) fails first, so PLAY is the chunk's second failure on
+    // the idle title and fires src/lazyChunk.ts recoverChunk's reachability probe — waited for below, as QA-60 does for
+    // the menu chunk. Without this wait PLAY could come first (no probe), and nothing ordered the probe before the unroute.
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as QaWin).__towerclash.stallDump().chunkFailures['enMenus'] ?? 0), { timeout: 10_000, message: 'the idle preload of enMenus failed' })
+      .toBeGreaterThanOrEqual(1);
     await tapRect(page, TITLE_PLAY);
     // the screens chunk itself may land; without their strings the map is not opened
     await expectScreen(page, 'title', { timeout: 5_000 });
@@ -186,6 +194,11 @@ test.describe('lazy chunks under a failing network', () => {
     expect(await screen(page)).toBe('title');
     await expectToast(page, await text(page, 'common.loadFailed'), { screen: 'title' });
     await expect.poll(() => aborted.length, { timeout: 5_000 }).toBeGreaterThanOrEqual(1);
+    // REV-0x: a probe that reaches the network after the unroute below reads "reachable" and reloads the page under the
+    // next tap (QA-60's c91 failure on the menu chunk test); measured 2026-12-20 it reached the route 1–220 ms before
+    // the test saw the title again, so only the 300 ms sleep above kept it ahead of the unroute. Let it be aborted first.
+    await expect.poll(() => probes.length, { timeout: 5_000, message: 'the PLAY failure\'s reachability probe (x-chunk-probe) reached the network layer' }).toBeGreaterThanOrEqual(1);
+    expect(probes[0]).toMatch(/enMenus-[^/?]*\.js\?r=\d+$/);
     expect(errors).toEqual([]);
 
     // Network back: the strings are re-fetched under `?r=` (src/lazyChunk.ts) and the map opens with them.
