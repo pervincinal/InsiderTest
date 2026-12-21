@@ -1,6 +1,6 @@
 {
   "board": {
-    "title": "Lövhə · 20 dekabr, gün 93",
+    "title": "Lövhə · 21 dekabr, gün 94",
     "stats": [
       {
         "b": "build 27",
@@ -19,11 +19,11 @@
         "s": "ilk yükləmə (büdcə 82, boşluq 0,4 kB); hiss balı 13/14"
       },
       {
-        "b": "68 gün",
+        "b": "69 gün",
         "s": "rəyin gözlənilir"
       }
     ],
-    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 91–93). Statuslar 20 dekabr vəziyyətidir."
+    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 92–94). Statuslar 21 dekabr vəziyyətidir."
   },
   "team": [
     {
@@ -42,11 +42,11 @@
         "build nömrəsi, commit və push"
       ],
       "recent": [
+        "Gün 94: e2e testlərinin 6-cı təkrar sınağını təyin etdi və birləşdirdi.",
         "Gün 93: REV-0x baxışını təyin etdi; CI sürət bazası 8 run-da yoxlandı — mərkəzdədir, saxlanılır.",
-        "Gün 92: QA-61-1-i təyin etdi, CI-da yoxladı; MOBILE.md-də WebKit test cədvəli yeniləndi.",
-        "Gün 91: iOS fayl kitabxanasının build-dəki versiyasını CI jurnalından tapdı (2.0.1); QA-45 bağlandı."
+        "Gün 92: QA-61-1-i təyin etdi, CI-da yoxladı; MOBILE.md-də WebKit test cədvəli yeniləndi."
       ],
-      "status": "Bu gün işlədi · sabah gün 94 (sakit rejim)"
+      "status": "Bu gün işlədi · sabah gün 95 (sakit rejim)"
     },
     {
       "id": "game-designer",
@@ -161,11 +161,11 @@
         "Bugs bölməsi"
       ],
       "recent": [
+        "Gün 94: QA-62 (sonnet) — flake sweep 6: 665 run, hamısı keçdi, təkrar düşən test yoxdur.",
         "Gün 93: REV-0x (opus) — həftənin test/CI dəyişikliklərində 4 zəif yer düzəldi: bir e2e testində zaman yarışı, üç CI qaydası boş yerə keçə bilirdi.",
-        "Gün 92: QA-61-1 (opus) — WebKit CI işi Playwright konteynerinə keçdi, brauzer quraşdırması yoxdur: 6/6 keçdi, 1,8 dəqiqə.",
-        "Gün 91: QA-61 (sonnet) — son 32 CI run-ın auditi: 24-ü ilk cəhddə yaşıl, təkrar düşən test yoxdur, CI sürət bazası mərkəzdədir."
+        "Gün 92: QA-61-1 (opus) — WebKit CI işi Playwright konteynerinə keçdi, brauzer quraşdırması yoxdur: 6/6 keçdi, 1,8 dəqiqə."
       ],
-      "status": "Bu gün işlədi (opus)"
+      "status": "Bu gün işlədi (sonnet)"
     },
     {
       "id": "tech-artist",
@@ -307,21 +307,21 @@
       ]
     },
     {
-      "title": "Gün 93 — bağlandı (20 dekabr)",
+      "title": "Gün 94 — bağlandı (21 dekabr)",
       "items": [
         {
-          "id": "REV-0x",
+          "id": "QA-62",
           "p": "p3",
           "own": [
             "qa-engineer"
           ],
           "day": "bağlı",
-          "t": "Test/CI baxışı: 4 tapıntı düzəldi, oyun kodu dəyişmədi."
+          "t": "Flake sweep 6: 665/665, ilişmə yoxdur."
         }
       ]
     },
     {
-      "title": "Gün 94",
+      "title": "Gün 95",
       "items": [
         {
           "id": "CI",
@@ -329,7 +329,7 @@
           "own": [
             "producer"
           ],
-          "day": "gün 94",
+          "day": "gün 95",
           "t": "Sakit rejim: CI izləmə — MM-15 və playtest gözlənilir."
         },
         {
