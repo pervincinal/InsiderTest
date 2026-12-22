@@ -143,7 +143,7 @@ jobs:
 
       # Web bundle guard: the entry chunk (and its modulepreloads) must not contain the native
       # store/ads plugins (they are dynamic imports used only inside the Capacitor shells) and must
-      # stay under the 82 kB gzip budget (79.7 kB after PERF-9; GDD §2.0b acceptance 3;
+      # stay under the 82 kB gzip budget (79.7 kB after PERF-9, 81.6 kB on 2026-12-22; GDD §2.0b acceptance 3;
       # scripts/checkBundle.mjs holds the number). `--no-build` reuses the dist/ from the step above.
       - name: Bundle check (no native plugins in the entry chunk, gzip budget)
         run: node scripts/checkBundle.mjs --no-build
@@ -152,9 +152,9 @@ jobs:
       # matching @playwright/test's own version — since QA-53-1 the one preinstalled in this job's image
       # (/ms-playwright); there is no browser install step here.
 
-      # QA-26: the default `chromium` project (151 tests; 169 on 2026-10-21) runs in the `e2e` matrix job below, two
+      # QA-26: the default `chromium` project (151 tests; 169 on 2026-10-21; 199 on 2026-12-22, shard 1/2 114 + 2/2 85) runs in the `e2e` matrix job below, two
       # shards in parallel with this job; the two small projects stay here (they need the build
-      # above and Chromium, ≈ 4 + 4 tests) so this job keeps its "+ e2e" name, which
+      # above and Chromium: 4 WebView + 7 PWA tests on 2026-12-22) so this job keeps its "+ e2e" name, which
       # scripts/ciStatus.mjs requires together with both shards. Both steps call Playwright directly
       # on the dist/ built and bundle-checked above (`npm run e2e:*` would rebuild it twice more).
 
@@ -170,7 +170,7 @@ jobs:
       # precaches the shell, the second launch runs offline (title, level 1 from the cache), a cold
       # level chunk fails with the game's offline toast, and it loads once back online. This project
       # alone has `retries: 1` (BUG-16: headless-Chromium stall on a worker-routed chunk, ~1/500
-      # boots); its artefacts land in test-results/pwa. Measured 46 s locally for its 4 tests (2026-10-15;
+      # boots); its artefacts land in test-results/pwa. Measured 46 s locally for its 4 tests (2026-10-15; 7 tests, 43 s on 2026-12-21;
       # WebView 29 s).
       - name: Browser e2e (PWA offline)
         timeout-minutes: 5
@@ -292,7 +292,7 @@ jobs:
   # AUD-Q5 (2026-10-31): the shipping engine. The `webkit-iphone` Playwright project (playwright.config.ts:
   # Playwright's WebKit, 430 × 932 CSS px, DPR 3, touch, the iOS Safari UA of e2e/gestures430.spec.ts) runs
   # e2e/webkit.spec.ts — boot + PWA manifest, level 1 by touch to a reference-player win, the lesson-card
-  # hold, Settings → Text size, the share card (5 tests). In parallel with `verify` and the chromium shards
+  # hold, Settings → Text size, the share card (5 tests; 6 since SIM-R1 added the replay test). In parallel with `verify` and the chromium shards
   # (no `needs:`), on its own build, port and output dir like a shard. `PW_WEBKIT=1` makes WebKit required:
   # without it e2e/tools/webkit.ts skips the tests when WebKit is not installed (the agents' container has
   # Chromium only and must never `playwright install`), so this job can never go green on a skipped run.

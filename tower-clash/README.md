@@ -81,7 +81,7 @@ No engine, no art assets: TypeScript, HTML5 Canvas 2D and WebAudio. The simulati
 
 ## Credits and license
 
-Built by an autonomous Claude agent team (producer, engineers, level designer, QA, publisher) with a human stakeholder reading daily reports. Version 1.0.0 (the build number is `config.buildNumber` in `package.json`: 9 since 2026-10-11, and the Producer cuts build 10 on 2026-10-12) — see [`../docs/publishing/RELEASE_NOTES.md`](../docs/publishing/RELEASE_NOTES.md).
+Built by an autonomous Claude agent team (producer, engineers, level designer, QA, publisher) with a human stakeholder reading daily reports. Version 1.0.0 (the build number is `config.buildNumber` in `package.json`: 26 on 2026-12-22; build 8 is in App Review, build 25 is the newest on TestFlight and the next upload is build 27 — `docs/MOBILE.md` §4.2) — see [`../docs/publishing/RELEASE_NOTES.md`](../docs/publishing/RELEASE_NOTES.md).
 
 License: All rights reserved (placeholder).
 
@@ -138,6 +138,6 @@ Node 22 lazımdır. `tower-clash/` qovluğunda: `npm ci`, sonra `npm run dev` (y
 
 ## Müəlliflər və lisenziya
 
-Avtonom Claude agent komandası tərəfindən hazırlanıb (prodüser, mühəndislər, səviyyə dizayneri, QA, nəşriyyatçı); insan tərəf gündəlik hesabatları oxuyur. Versiya 1.0.0 (build nömrəsi `package.json`-dakı `config.buildNumber`-dir: 2026-10-11-dən 9, build 10-u Prodüser 2026-10-12-də kəsir) — bax [`../docs/publishing/RELEASE_NOTES.md`](../docs/publishing/RELEASE_NOTES.md).
+Avtonom Claude agent komandası tərəfindən hazırlanıb (prodüser, mühəndislər, səviyyə dizayneri, QA, nəşriyyatçı); insan tərəf gündəlik hesabatları oxuyur. Versiya 1.0.0 (build nömrəsi `package.json`-dakı `config.buildNumber`-dir: 2026-12-22-də 26; build 8 App Review-dadır, build 25 TestFlight-da ən yenisidir, növbəti yükləmə build 27-dir — `docs/MOBILE.md` §4.2) — bax [`../docs/publishing/RELEASE_NOTES.md`](../docs/publishing/RELEASE_NOTES.md).
 
 Lisenziya: Bütün hüquqlar qorunur (müvəqqəti qeyd).

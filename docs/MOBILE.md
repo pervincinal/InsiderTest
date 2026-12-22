@@ -130,7 +130,7 @@ Pushes to any other branch never start either workflow. The release workflow sti
 
 Until AUD-Q5 every automated browser run was Chromium, although the game ships first inside iOS WKWebView, and the simulator build was compiled but never started. Two automated checks now cover the WebKit side. Neither replaces the TestFlight pass on a real iPhone (`docs/publishing/TESTFLIGHT_TEST_PLAN.md`).
 
-**1. Playwright WebKit project `webkit-iphone`** (`tower-clash/playwright.config.ts`, spec `tower-clash/e2e/webkit.spec.ts`). It uses Playwright's WebKit on the stakeholder's phone class, the way `e2e/gestures430.spec.ts` models it: 430 × 932 CSS px, DPR 3, touch, mobile viewport, the iOS 26 Safari user agent (`IPHONE_UA` in `e2e/tools/webkit.ts`). The Dynamic Island / home-indicator insets (59 / 34 px) are simulated on `#app`. It runs five tests:
+**1. Playwright WebKit project `webkit-iphone`** (`tower-clash/playwright.config.ts`, spec `tower-clash/e2e/webkit.spec.ts`). It uses Playwright's WebKit on the stakeholder's phone class, the way `e2e/gestures430.spec.ts` models it: 430 × 932 CSS px, DPR 3, touch, mobile viewport, the iOS 26 Safari user agent (`IPHONE_UA` in `e2e/tools/webkit.ts`). The Dynamic Island / home-indicator insets (59 / 34 px) are simulated on `#app`. It runs six tests:
 
 | # | Test | What it checks |
 |---|---|---|
