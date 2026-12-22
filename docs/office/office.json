@@ -1,6 +1,6 @@
 {
   "board": {
-    "title": "Lövhə · 21 dekabr, gün 94",
+    "title": "Lövhə · 22 dekabr, gün 95",
     "stats": [
       {
         "b": "build 27",
@@ -19,11 +19,11 @@
         "s": "ilk yükləmə (büdcə 82, boşluq 0,4 kB); hiss balı 13/14"
       },
       {
-        "b": "69 gün",
+        "b": "70 gün",
         "s": "rəyin gözlənilir"
       }
     ],
-    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 92–94). Statuslar 21 dekabr vəziyyətidir."
+    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 93–95). Statuslar 22 dekabr vəziyyətidir."
   },
   "team": [
     {
@@ -42,11 +42,11 @@
         "build nömrəsi, commit və push"
       ],
       "recent": [
+        "Gün 95: DOC-15-i təyin etdi; CI iş axınının köhnə şərhlərini yenilədi, playtest bacarığına nisbi sürət qapısı yazıldı.",
         "Gün 94: e2e testlərinin 6-cı təkrar sınağını təyin etdi və birləşdirdi.",
-        "Gün 93: REV-0x baxışını təyin etdi; CI sürət bazası 8 run-da yoxlandı — mərkəzdədir, saxlanılır.",
-        "Gün 92: QA-61-1-i təyin etdi, CI-da yoxladı; MOBILE.md-də WebKit test cədvəli yeniləndi."
+        "Gün 93: REV-0x baxışını təyin etdi; CI sürət bazası 8 run-da yoxlandı — mərkəzdədir, saxlanılır."
       ],
-      "status": "Bu gün işlədi · sabah gün 95 (sakit rejim)"
+      "status": "Bu gün işlədi · sabah gün 96 (sakit rejim)"
     },
     {
       "id": "game-designer",
@@ -161,9 +161,9 @@
         "Bugs bölməsi"
       ],
       "recent": [
+        "Gün 95: DOC-15 (sonnet) — texniki sənədlərdə 3 köhnə fakt düzəldi (WebKit test sayı, build nömrəsi, plan rəqəmləri).",
         "Gün 94: QA-62 (sonnet) — flake sweep 6: 665 run, hamısı keçdi, təkrar düşən test yoxdur.",
-        "Gün 93: REV-0x (opus) — həftənin test/CI dəyişikliklərində 4 zəif yer düzəldi: bir e2e testində zaman yarışı, üç CI qaydası boş yerə keçə bilirdi.",
-        "Gün 92: QA-61-1 (opus) — WebKit CI işi Playwright konteynerinə keçdi, brauzer quraşdırması yoxdur: 6/6 keçdi, 1,8 dəqiqə."
+        "Gün 93: REV-0x (opus) — həftənin test/CI dəyişikliklərində 4 zəif yer düzəldi: bir e2e testində zaman yarışı, üç CI qaydası boş yerə keçə bilirdi."
       ],
       "status": "Bu gün işlədi (sonnet)"
     },
@@ -307,21 +307,22 @@
       ]
     },
     {
-      "title": "Gün 94 — bağlandı (21 dekabr)",
+      "title": "Gün 95 — bağlandı (22 dekabr)",
       "items": [
         {
-          "id": "QA-62",
+          "id": "DOC-15",
           "p": "p3",
           "own": [
-            "qa-engineer"
+            "qa-engineer",
+            "producer"
           ],
           "day": "bağlı",
-          "t": "Flake sweep 6: 665/665, ilişmə yoxdur."
+          "t": "Texniki sənədlərin uyğunluğu: 3 düzəliş + CI şərhləri."
         }
       ]
     },
     {
-      "title": "Gün 95",
+      "title": "Gün 96",
       "items": [
         {
           "id": "CI",
@@ -329,7 +330,7 @@
           "own": [
             "producer"
           ],
-          "day": "gün 95",
+          "day": "gün 96",
           "t": "Sakit rejim: CI izləmə — MM-15 və playtest gözlənilir."
         },
         {
