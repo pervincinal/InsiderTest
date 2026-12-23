@@ -1,6 +1,6 @@
 {
   "board": {
-    "title": "Lövhə · 22 dekabr, gün 95",
+    "title": "Lövhə · 23 dekabr, gün 96",
     "stats": [
       {
         "b": "build 27",
@@ -19,11 +19,11 @@
         "s": "ilk yükləmə (büdcə 82, boşluq 0,4 kB); hiss balı 13/14"
       },
       {
-        "b": "70 gün",
+        "b": "71 gün",
         "s": "rəyin gözlənilir"
       }
     ],
-    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 93–95). Statuslar 22 dekabr vəziyyətidir."
+    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 94–96). Statuslar 23 dekabr vəziyyətidir."
   },
   "team": [
     {
@@ -42,11 +42,11 @@
         "build nömrəsi, commit və push"
       ],
       "recent": [
+        "Gün 96: playtest-dən sonrakı qərar paketini təyin etdi; yamaqların tətbiq sırasını özü yoxlayıb düzəltdi.",
         "Gün 95: DOC-15-i təyin etdi; CI iş axınının köhnə şərhlərini yenilədi, playtest bacarığına nisbi sürət qapısı yazıldı.",
-        "Gün 94: e2e testlərinin 6-cı təkrar sınağını təyin etdi və birləşdirdi.",
-        "Gün 93: REV-0x baxışını təyin etdi; CI sürət bazası 8 run-da yoxlandı — mərkəzdədir, saxlanılır."
+        "Gün 94: e2e testlərinin 6-cı təkrar sınağını təyin etdi və birləşdirdi."
       ],
-      "status": "Bu gün işlədi · sabah gün 96 (sakit rejim)"
+      "status": "Bu gün işlədi · sabah gün 97 (sakit rejim)"
     },
     {
       "id": "game-designer",
@@ -54,7 +54,7 @@
       "role": "Qaydalar və balans",
       "color": "#7c5cbf",
       "tag": "gözləyir",
-      "cls": "wait",
+      "cls": "",
       "does": "GDD-ni (qaydalar sənədi), balans sabitlərini və səviyyə zolaqlarını yazır. Hər dərs kartını \"karta hərfi əməl edən\" simulyasiya oyunçusu ilə yoxlayır və keçməyənləri yenidən yazmaq üçün level dizaynerinə dəqiq mətn verir.",
       "owns": [
         "docs/GDD.md",
@@ -62,11 +62,11 @@
         "GD-x baxışları"
       ],
       "recent": [
+        "Gün 96: PT-PACK (opus) — playtest-dən sonraya saxlanan 19 iş üçün vahid qərar paketi: hər birini nə həll edir, default və yoxlama.",
         "Gün 66: REV-28 qərarı — görüşmə-vaxtı sırası build 27-ə qəbul edildi (retune deyil, bütün qapı və fixture-lar eyni); GDD §2.0b qayda 7 + §5 determinizm bəndi.",
-        "Gün 63: AI-D1 qərarı — sadə xətt çağırış qapısı deyil; 41 + Lean 1.0-da qalır; LEAN-X qaydası yazıldı, buraxılışdan əvvəl qərar.",
-        "Gün 59: QA-42-3 qaydası — oynanıb qazanılmayan səviyyə saxlanılır (L / X), band nümunəsinə girmir, çətinlik siyahısına düşür; vərəq §C.1 EN + AZ."
+        "Gün 63: AI-D1 qərarı — sadə xətt çağırış qapısı deyil; 41 + Lean 1.0-da qalır; LEAN-X qaydası yazıldı, buraxılışdan əvvəl qərar."
       ],
-      "status": "Gözləyir · sakit rejim"
+      "status": "Bu gün işlədi (opus)"
     },
     {
       "id": "gameplay-engineer",
@@ -307,22 +307,21 @@
       ]
     },
     {
-      "title": "Gün 95 — bağlandı (22 dekabr)",
+      "title": "Gün 96 — bağlandı (23 dekabr)",
       "items": [
         {
-          "id": "DOC-15",
-          "p": "p3",
+          "id": "PT-PACK",
+          "p": "p2",
           "own": [
-            "qa-engineer",
-            "producer"
+            "game-designer"
           ],
           "day": "bağlı",
-          "t": "Texniki sənədlərin uyğunluğu: 3 düzəliş + CI şərhləri."
+          "t": "Playtest-dən sonrakı 19 qərar bir sənəddə; yamaqların heç biri köhnəlməyib."
         }
       ]
     },
     {
-      "title": "Gün 96",
+      "title": "Gün 97",
       "items": [
         {
           "id": "CI",
@@ -330,7 +329,7 @@
           "own": [
             "producer"
           ],
-          "day": "gün 96",
+          "day": "gün 97",
           "t": "Sakit rejim: CI izləmə — MM-15 və playtest gözlənilir."
         },
         {
