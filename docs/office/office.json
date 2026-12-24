@@ -1,6 +1,6 @@
 {
   "board": {
-    "title": "Lövhə · 23 dekabr, gün 96",
+    "title": "Lövhə · 24 dekabr, gün 97",
     "stats": [
       {
         "b": "build 27",
@@ -11,7 +11,7 @@
         "s": "səviyyə bot ilə keçir"
       },
       {
-        "b": "3149",
+        "b": "3156",
         "s": "unit test, e2e 199 + 4 + 7 + WebKit 6 + soak"
       },
       {
@@ -19,11 +19,11 @@
         "s": "ilk yükləmə (büdcə 82, boşluq 0,4 kB); hiss balı 13/14"
       },
       {
-        "b": "71 gün",
+        "b": "72 gün",
         "s": "rəyin gözlənilir"
       }
     ],
-    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 94–96). Statuslar 23 dekabr vəziyyətidir."
+    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 95–97). Statuslar 24 dekabr vəziyyətidir."
   },
   "team": [
     {
@@ -42,11 +42,11 @@
         "build nömrəsi, commit və push"
       ],
       "recent": [
+        "Gün 97: LV-CAP-i təyin etdi, tam yoxlamanı özü təkrarladı (3156 test) və inteqrasiya etdi.",
         "Gün 96: playtest-dən sonrakı qərar paketini təyin etdi; yamaqların tətbiq sırasını özü yoxlayıb düzəltdi.",
-        "Gün 95: DOC-15-i təyin etdi; CI iş axınının köhnə şərhlərini yenilədi, playtest bacarığına nisbi sürət qapısı yazıldı.",
-        "Gün 94: e2e testlərinin 6-cı təkrar sınağını təyin etdi və birləşdirdi."
+        "Gün 95: DOC-15-i təyin etdi; CI iş axınının köhnə şərhlərini yenilədi, playtest bacarığına nisbi sürət qapısı yazıldı."
       ],
-      "status": "Bu gün işlədi · sabah gün 97 (sakit rejim)"
+      "status": "Bu gün işlədi · sabah gün 98 (sakit rejim)"
     },
     {
       "id": "game-designer",
@@ -133,18 +133,18 @@
       "role": "50 səviyyə",
       "color": "#b8860b",
       "tag": "gözləyir",
-      "cls": "wait",
+      "cls": "",
       "does": "Səviyyə fayllarını (qalalar, yollar, divarlar, minalar, saatlar) və dərs kartlarını dörd dildə yazır. Hər kart ≤ 3 sətir sığmalı və hərfi əməl edən oyunçu ilə qazanmalıdır; hər dəyişiklik playtest qapılarından keçir.",
       "owns": [
         "tower-clash/src/levels/*.json",
         "dərs kartları (EN / AZ / RU / TR)"
       ],
       "recent": [
+        "Gün 97: LV-CAP (opus) — səviyyə yoxlayıcısına tutum qaydası: qüllə tutumundan çox qarnizonla yazıla bilməz; 460 qüllənin heç biri pozmur.",
         "Gün 61: LV-12 — playtest-dən sonra çətinlik siyahısı proseduru (triyaj, 3 cavab, qapılar) level-authoring bacarığında.",
-        "Gün 48: 13-də guns 60 px şərqə + east2 8 u — boş oyunçu 20/20 uduzur (87 s), saatlar və qapılar dəyişmədi; 23 qəbul",
-        "Gün 47: Q13 K = 20 ilə ölçüldü, 13 / 32 / 41 rıçaqları, 41 2★ 140 → 120 s; 5 kart düşməni işarə ilə adlandırır"
+        "Gün 48: 13-də guns 60 px şərqə + east2 8 u — boş oyunçu 20/20 uduzur (87 s), saatlar və qapılar dəyişmədi; 23 qəbul"
       ],
-      "status": "Gözləyir · sakit rejim"
+      "status": "Bu gün işlədi (opus)"
     },
     {
       "id": "qa-engineer",
@@ -307,21 +307,21 @@
       ]
     },
     {
-      "title": "Gün 96 — bağlandı (23 dekabr)",
+      "title": "Gün 97 — bağlandı (24 dekabr)",
       "items": [
         {
-          "id": "PT-PACK",
-          "p": "p2",
+          "id": "LV-CAP",
+          "p": "p3",
           "own": [
-            "game-designer"
+            "level-designer"
           ],
           "day": "bağlı",
-          "t": "Playtest-dən sonrakı 19 qərar bir sənəddə; yamaqların heç biri köhnəlməyib."
+          "t": "levels:check tutum qaydası; heç bir səviyyə dəyişmədi, +7 test."
         }
       ]
     },
     {
-      "title": "Gün 97",
+      "title": "Gün 98",
       "items": [
         {
           "id": "CI",
@@ -329,7 +329,7 @@
           "own": [
             "producer"
           ],
-          "day": "gün 97",
+          "day": "gün 98",
           "t": "Sakit rejim: CI izləmə — MM-15 və playtest gözlənilir."
         },
         {
