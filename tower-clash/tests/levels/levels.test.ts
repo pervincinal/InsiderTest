@@ -16,7 +16,9 @@ import {
   laneWarnings,
   translationMaxLength,
   translationWarnings,
+  towerCapacity,
   validateBand,
+  validateCapacity,
   validateConnectivity,
   validateFields,
   validateLevel,
@@ -31,6 +33,9 @@ import {
 import type { AuthoredLevel } from '../../scripts/lib/validateLevel';
 import type { LevelDef, MineDef, ObstacleDef, TowerDef } from '../../src/sim/types';
 import { levelLesson, levelName } from '../../src/ui/i18n';
+import { createState } from '../../src/sim/create';
+import { step } from '../../src/sim/step';
+import { C } from '../../src/sim/constants';
 import { makeLevel, wall } from '../helpers';
 
 const LEVELS = await loadAllLevels();
@@ -417,5 +422,102 @@ describe('validator rules', () => {
     expect(report.obstacles).toBe(1);
     expect(report.mines).toBe(1);
     expect(report.errors).toEqual([]);
+  });
+});
+
+describe('capacity rule (LV-CAP 2026-12-24, REV-135)', () => {
+  /** Level 41 (band 41–50: every kind, 3 enemies) so `validateLevel` has nothing else to say; `t` is the tower under test. */
+  const withTower = (t: Partial<TowerDef>): LevelDef =>
+    triangle({
+      id: 41,
+      towers: [
+        { id: 'p', x: 360, y: 1000, owner: 'player', units: 10 },
+        { id: 't', x: 150, y: 700, owner: 'neutral', units: 5, ...t },
+        { id: 'e', x: 360, y: 400, owner: 'enemy1', units: 10 },
+      ],
+    });
+
+  it('uses the sim ladder: 25 / 50 / 100 for every kind and owner, fortress x1.5 = 37 / 75', () => {
+    for (const owner of ['player', 'neutral', 'enemy1'] as const) {
+      for (const kind of ['barracks', 'artillery', 'tankFactory'] as const) {
+        expect([1, 2, 3].map((level) => towerCapacity({ owner, kind, level: level as 1 | 2 | 3 }))).toEqual([25, 50, 100]);
+      }
+      expect([1, 2].map((level) => towerCapacity({ owner, kind: 'fortress', level: level as 1 | 2 }))).toEqual([37, 75]);
+    }
+    expect(towerCapacity({ owner: 'player' }), 'defaults: barracks L1').toBe(C.CAPACITY[1]);
+  });
+
+  it('an over-capacity tower fails with the file, tower id, value and cap', () => {
+    expect(validateCapacity(withTower({ owner: 'player', units: 26 }))).toEqual([
+      'tower "t" has 26 units, at or above its capacity 25 (barracks L1): the first tick auto-upgrades it to L2; author at most 24',
+    ]);
+    const report = validateLevels([withTower({ owner: 'player', units: 26 })], new Map([[41, '041-test.json']]))[0]!;
+    expect(report.errors).toEqual([
+      '041-test.json: tower "t" has 26 units, at or above its capacity 25 (barracks L1): the first tick auto-upgrades it to L2; author at most 24',
+    ]);
+  });
+
+  it('capacity - 1 passes for every owner, kind and level; capacity itself fails', () => {
+    const cases: Array<Pick<TowerDef, 'kind' | 'level'>> = [
+      { kind: 'barracks', level: 1 },
+      { kind: 'barracks', level: 2 },
+      { kind: 'barracks', level: 3 },
+      { kind: 'artillery', level: 2 },
+      { kind: 'tankFactory', level: 3 },
+      { kind: 'fortress', level: 1 },
+      { kind: 'fortress', level: 2 },
+    ];
+    for (const owner of ['player', 'neutral', 'enemy1'] as const) {
+      for (const c of cases) {
+        const cap = towerCapacity({ owner, ...c });
+        expect(validateLevel(withTower({ owner, ...c, units: cap - 1 })), `${owner} ${c.kind} L${c.level} at ${cap - 1}`).toEqual([]);
+        expect(validateCapacity(withTower({ owner, ...c, units: cap })), `${owner} ${c.kind} L${c.level} at ${cap}`).toHaveLength(1);
+      }
+    }
+  });
+
+  it('names what the sim would do: upgrade below the top level, clamp or stall at it, nothing on a neutral', () => {
+    expect(validateCapacity(withTower({ owner: 'enemy1', kind: 'fortress', level: 1, units: 37 }))).toEqual([
+      'tower "t" has 37 units, at or above its capacity 37 (fortress L1): the first tick auto-upgrades it to L2; author at most 36',
+    ]);
+    expect(validateCapacity(withTower({ owner: 'enemy1', level: 3, units: 101 }))).toEqual([
+      'tower "t" has 101 units, at or above its capacity 100 (barracks L3): the first tick clamps it to 100; author at most 99',
+    ]);
+    expect(validateCapacity(withTower({ owner: 'player', kind: 'fortress', level: 2, units: 75 }))).toEqual([
+      'tower "t" has 75 units, at or above its capacity 75 (fortress L2): it starts full and never produces; author at most 74',
+    ]);
+    // a 200-unit neutral "sink" (a test-fixture device, not a level one)
+    expect(validateCapacity(withTower({ owner: 'neutral', units: 200 }))).toEqual([
+      'tower "t" has 200 units, at or above its capacity 25 (barracks L1): the sim never upgrades or clamps a neutral, so its garrison does not match its level; author at most 24',
+    ]);
+  });
+
+  it('a fortress above its max level has no capacity and is reported once', () => {
+    const level = withTower({ owner: 'enemy1', kind: 'fortress', level: 3, units: 10 });
+    expect(validateCapacity(level, '041-test.json')).toEqual([
+      '041-test.json: fortress "t" is L3, above its max level 2 (no capacity; createState refuses it)',
+    ]);
+    expect(() => createState(level, 1)).toThrow(/exceeds max level/);
+  });
+
+  it('agrees with the sim at the boundary: capacity - 1 keeps the authored level on tick 1, capacity does not', () => {
+    for (const kind of ['barracks', 'fortress'] as const) {
+      const cap = towerCapacity({ owner: 'enemy1', kind, level: 1 });
+      const below = createState(withTower({ owner: 'enemy1', kind, units: cap - 1 }), 1);
+      const at = createState(withTower({ owner: 'enemy1', kind, units: cap }), 1);
+      step(below);
+      step(at);
+      expect(below.towers['t']!.level, `${kind} at ${cap - 1}`).toBe(1);
+      expect(at.towers['t']!.level, `${kind} at ${cap}`).toBe(2);
+    }
+    const over = createState(withTower({ owner: 'player', level: 3, units: 130 }), 1);
+    step(over);
+    expect(over.towers['t']!.units).toBe(100);
+  });
+
+  it('no shipped level authors a tower at or above its capacity', () => {
+    const towers = LEVELS.flatMap((level) => level.towers);
+    expect(LEVELS.flatMap((level) => validateCapacity(level))).toEqual([]);
+    expect(Math.max(...towers.map((t) => (t.units ?? 0) / towerCapacity(t)))).toBeLessThan(1);
   });
 });

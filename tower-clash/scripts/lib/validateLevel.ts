@@ -11,7 +11,8 @@ import type { LevelDef, ObstacleDef, Owner, TowerDef } from '../../src/sim/types
 import type { LevelTextTranslations } from '../../src/ui/i18n';
 import { C } from '../../src/sim/constants';
 import { distPointSegment, laneClear, mineHitsOn, obstacleFromDef } from '../../src/sim/geometry';
-import type { Obstacle, TowerKind } from '../../src/sim/types';
+import type { Obstacle, Tower, TowerKind } from '../../src/sim/types';
+import { capacityOf, maxLevelOf } from '../../src/sim/step';
 import { WORLD_ZOOM } from '../../src/render/layout';
 import { badgeY, towerFootprintRadius } from '../../src/render/sprites';
 import { badgeMinY, badgeScale, placeBadges } from '../../src/render/worldChips';
@@ -245,6 +246,74 @@ export function validateTowers(level: LevelDef): string[] {
     }
   }
   errors.push(...validateSpacing(level.towers));
+  return errors;
+}
+
+/**
+ * LV-CAP (2026-12-24, REV-135): the capacity the sim gives an authored tower — `capacityOf` from
+ * `src/sim/step.ts` without a state, i.e. the base ladder `C.CAPACITY` 25 / 50 / 100 (fortress ×
+ * `C.FORTRESS_CAPACITY_MUL` = 37 / 75) for every owner. No twist or progression track lowers it below
+ * that for a tower a level must work with (thinWalls scales only the player's top-level holding cap,
+ * capacityMul > 1 only raises it), so the base value is the authoring limit.
+ */
+export function towerCapacity(def: Pick<TowerDef, 'owner' | 'kind' | 'level'>): number {
+  const tower: Tower = {
+    id: '',
+    x: 0,
+    y: 0,
+    owner: def.owner,
+    kind: def.kind ?? 'barracks',
+    level: def.level ?? 1,
+    units: 0,
+    genAccMs: 0,
+    artilleryCooldownMs: 0,
+    defenceAcc: 0,
+    underFireUntilMs: 0,
+    relayCursor: 0,
+  };
+  return capacityOf(tower);
+}
+
+/**
+ * LV-CAP (2026-12-24, REV-135): an authored garrison must stay **below** its tower's capacity
+ * (`towerCapacity`). At or above it the level is not what the first tick plays: an owned L1 / L2
+ * auto-upgrades on it (`tryAutoUpgrade`, garrison kept), an owned top-level tower is clamped to the cap
+ * and, full, never produces; a neutral (never grows, never upgrades) keeps a garrison no tower of its
+ * kind and level can hold. `createState` does not reject it (the validation variant is parked as
+ * `docs/reviews/patches/2026-12-05-rev0s-REV-135-validate.patch`; test fixtures author such towers on
+ * purpose), so this is the gate for levels. Dailies and weeklies are shipped levels plus a twist's
+ * modifiers (no tower edits), so nothing generated meets this rule but the shipped files. A fortress
+ * above `C.FORTRESS_MAX_LEVEL` has no capacity (`createState` refuses it) and is reported here as well.
+ * `file` (the level's JSON name, from `npm run levels:check`) prefixes the message when given.
+ */
+export function validateCapacity(level: LevelDef, file?: string): string[] {
+  const errors: string[] = [];
+  const where = file === undefined ? '' : `${file}: `;
+  for (const tower of level.towers) {
+    if (!OWNERS.includes(tower.owner)) continue; // reported by validateTowers
+    if (tower.kind !== undefined && !TOWER_KINDS.includes(tower.kind)) continue;
+    if (tower.level !== undefined && ![1, 2, 3].includes(tower.level)) continue;
+    const kind = tower.kind ?? 'barracks';
+    const lvl = tower.level ?? 1;
+    if (lvl > maxLevelOf({ kind })) {
+      errors.push(`${where}${kind} "${tower.id}" is L${lvl}, above its max level ${maxLevelOf({ kind })} (no capacity; createState refuses it)`);
+      continue;
+    }
+    const units = tower.units ?? 0;
+    if (!isInteger(units) || units < 0) continue;
+    const cap = towerCapacity(tower);
+    if (units < cap) continue;
+    const top = lvl >= maxLevelOf({ kind });
+    const what =
+      tower.owner === 'neutral'
+        ? 'the sim never upgrades or clamps a neutral, so its garrison does not match its level'
+        : !top
+          ? `the first tick auto-upgrades it to L${lvl + 1}`
+          : units > cap
+            ? `the first tick clamps it to ${cap}`
+            : 'it starts full and never produces';
+    errors.push(`${where}tower "${tower.id}" has ${units} units, at or above its capacity ${cap} (${kind} L${lvl}): ${what}; author at most ${cap - 1}`);
+  }
   return errors;
 }
 
@@ -658,7 +727,7 @@ export function validateBand(level: LevelDef): string[] {
 }
 
 /** All checks for one level. Structural errors short-circuit the checks that depend on the arrays. */
-export function validateLevel(level: LevelDef): string[] {
+export function validateLevel(level: LevelDef, file?: string): string[] {
   const errors = validateFields(level);
   if (errors.length > 0) return errors;
   return [
@@ -667,6 +736,7 @@ export function validateLevel(level: LevelDef): string[] {
     ...validateEnemies(level),
     ...validateAi(level),
     ...validateTowers(level),
+    ...validateCapacity(level, file),
     ...validateObstacles(level),
     ...validateMines(level),
     ...validateConnectivity(level),
@@ -694,8 +764,11 @@ export interface LevelReport {
   warnings: string[];
 }
 
-/** Validate a whole list: per-level checks plus cross-level uniqueness and play order. */
-export function validateLevels(levels: LevelDef[]): LevelReport[] {
+/**
+ * Validate a whole list: per-level checks plus cross-level uniqueness and play order. `files` (level id →
+ * JSON file name, `npm run levels:check` passes it) names the file in the messages that carry one (LV-CAP).
+ */
+export function validateLevels(levels: LevelDef[], files?: ReadonlyMap<number, string>): LevelReport[] {
   const reports = levels.map<LevelReport>((level) => {
     const wellFormed = validateFields(level).length === 0;
     return {
@@ -709,7 +782,7 @@ export function validateLevels(levels: LevelDef[]): LevelReport[] {
       enemies: Array.isArray(level.enemies) ? level.enemies.length : 0,
       minSpacing: Array.isArray(level.towers) ? minSpacing(level.towers) : null,
       topBadges: wellFormed ? topBadgeNotes(level) : [],
-      errors: validateLevel(level),
+      errors: validateLevel(level, files?.get(level.id)),
       warnings: wellFormed ? [...translationWarnings(level), ...laneWarnings(level), ...spacingWarnings(level)] : [],
     };
   });
