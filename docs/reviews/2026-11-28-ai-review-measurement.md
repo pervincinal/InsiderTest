@@ -235,7 +235,7 @@ cumulative tree of §4 byte-for-byte (verified with `git apply` in a scratch rep
 | 1 | `2026-11-28-rev0l-REV-75.patch` | yes | — |
 | 2 | `2026-11-28-rev0l-REV-79.patch` | yes | — (update the two `standoffRelease.test.ts` expectations) |
 | 3 | `2026-11-28-rev0l-REV-81.patch` | yes | — |
-| 4 | `2026-11-28-rev0l-REV-76.patch` | textually yes, but needs REV-75's `owner` / `id` fields to typecheck | 75 |
+| 4 | `2026-11-28-rev0l-REV-76.patch` | textually yes, but needs REV-75's `owner` / `id` fields to typecheck; **no on HEAD since 2026-12-23** (`git apply --check` fails alone, passes after 75 — PT-PACK) | 75 |
 | 5 | `2026-11-28-rev0l-REV-77.patch` | no | 75, 81, 76 |
 | 6 | `2026-11-28-rev0l-REV-78.patch` | yes | — |
 
