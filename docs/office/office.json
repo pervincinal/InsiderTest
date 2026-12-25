@@ -1,6 +1,6 @@
 {
   "board": {
-    "title": "Lövhə · 24 dekabr, gün 97",
+    "title": "Lövhə · 25 dekabr, gün 98",
     "stats": [
       {
         "b": "build 27",
@@ -19,11 +19,11 @@
         "s": "ilk yükləmə (büdcə 82, boşluq 0,4 kB); hiss balı 13/14"
       },
       {
-        "b": "72 gün",
+        "b": "73 gün",
         "s": "rəyin gözlənilir"
       }
     ],
-    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 95–97). Statuslar 24 dekabr vəziyyətidir."
+    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 96–98). Statuslar 25 dekabr vəziyyətidir."
   },
   "team": [
     {
@@ -42,11 +42,11 @@
         "build nömrəsi, commit və push"
       ],
       "recent": [
+        "Gün 98: PUB-59-u təyin etdi; bələdçinin 2-ci addımına çatışmayan ikinci skrinşotu əlavə etdi, AI qeydində yamaq sırasını düzəltdi.",
         "Gün 97: LV-CAP-i təyin etdi, tam yoxlamanı özü təkrarladı (3156 test) və inteqrasiya etdi.",
-        "Gün 96: playtest-dən sonrakı qərar paketini təyin etdi; yamaqların tətbiq sırasını özü yoxlayıb düzəltdi.",
-        "Gün 95: DOC-15-i təyin etdi; CI iş axınının köhnə şərhlərini yenilədi, playtest bacarığına nisbi sürət qapısı yazıldı."
+        "Gün 96: playtest-dən sonrakı qərar paketini təyin etdi; yamaqların tətbiq sırasını özü yoxlayıb düzəltdi."
       ],
-      "status": "Bu gün işlədi · sabah gün 98 (sakit rejim)"
+      "status": "Bu gün işlədi · sabah gün 99 (sakit rejim)"
     },
     {
       "id": "game-designer",
@@ -223,9 +223,9 @@
         "fastlane/"
       ],
       "recent": [
+        "Gün 98: PUB-59 (sonnet) — build 27 bələdçisinin 25 iddiası yoxlandı, hamısı aktualdır; playtest günü suallarına keçid əlavə olundu.",
         "Gün 90: PUB-58 (sonnet) — build 27 qeydləri gün 72–89; test addımında Lisenziyalar üçün təyyarə rejimi söndürülür.",
-        "Gün 84: GUIDE-2 (sonnet) — build 27 bələdçisinin soyuq oxunuşu: tətbiqin AZ mətnləri ilə tutuşdurma; 6 düzəliş (Haqqında başlığı yoxdur → \"ən aşağıdakı kart\", yeniləmədən əvvəl skrinşot, Təyyarə rejimi, jurnallar SIFIRLA-dan əvvəl, build ≥ 27, jurnal .txt faylı kimi).",
-        "Gün 83: PUB-57 (sonnet) — build 27 qeydləri \"Gün 72–82\", Lisenziyalar sətri [sınaqçı] qeydi ilə; \"Nəyi test etməli\" 5-ci addıma Lisenziyalar toxunuşu. GUIDE-1 — docs/publishing/BUILD27_DAY_AZ.md: 6 addımda sənin build 27 günün."
+        "Gün 84: GUIDE-2 (sonnet) — build 27 bələdçisinin soyuq oxunuşu: tətbiqin AZ mətnləri ilə tutuşdurma; 6 düzəliş (Haqqında başlığı yoxdur → \"ən aşağıdakı kart\", yeniləmədən əvvəl skrinşot, Təyyarə rejimi, jurnallar SIFIRLA-dan əvvəl, build ≥ 27, jurnal .txt faylı kimi)."
       ],
       "status": "Bu gün işlədi (sonnet)"
     },
@@ -307,21 +307,22 @@
       ]
     },
     {
-      "title": "Gün 97 — bağlandı (24 dekabr)",
+      "title": "Gün 98 — bağlandı (25 dekabr)",
       "items": [
         {
-          "id": "LV-CAP",
+          "id": "PUB-59",
           "p": "p3",
           "own": [
-            "level-designer"
+            "publisher",
+            "producer"
           ],
           "day": "bağlı",
-          "t": "levels:check tutum qaydası; heç bir səviyyə dəyişmədi, +7 test."
+          "t": "Build 27 bələdçisi: 25/25 aktual, 2-ci addım tamamlandı."
         }
       ]
     },
     {
-      "title": "Gün 98",
+      "title": "Gün 99",
       "items": [
         {
           "id": "CI",
@@ -329,7 +330,7 @@
           "own": [
             "producer"
           ],
-          "day": "gün 98",
+          "day": "gün 99",
           "t": "Sakit rejim: CI izləmə — MM-15 və playtest gözlənilir."
         },
         {
