@@ -1,6 +1,6 @@
 {
   "board": {
-    "title": "Lövhə · 25 dekabr, gün 98",
+    "title": "Lövhə · 26 dekabr, gün 99",
     "stats": [
       {
         "b": "build 27",
@@ -19,11 +19,11 @@
         "s": "ilk yükləmə (büdcə 82, boşluq 0,4 kB); hiss balı 13/14"
       },
       {
-        "b": "73 gün",
+        "b": "74 gün",
         "s": "rəyin gözlənilir"
       }
     ],
-    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 96–98). Statuslar 25 dekabr vəziyyətidir."
+    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 97–99). Statuslar 26 dekabr vəziyyətidir."
   },
   "team": [
     {
@@ -42,11 +42,11 @@
         "build nömrəsi, commit və push"
       ],
       "recent": [
+        "Gün 99: QA-63-ü təyin etdi; asılılıq yoxlaması (oyunda 0 zəiflik); Node 24 keçidini build 27-dən sonraya planladı.",
         "Gün 98: PUB-59-u təyin etdi; bələdçinin 2-ci addımına çatışmayan ikinci skrinşotu əlavə etdi, AI qeydində yamaq sırasını düzəltdi.",
-        "Gün 97: LV-CAP-i təyin etdi, tam yoxlamanı özü təkrarladı (3156 test) və inteqrasiya etdi.",
-        "Gün 96: playtest-dən sonrakı qərar paketini təyin etdi; yamaqların tətbiq sırasını özü yoxlayıb düzəltdi."
+        "Gün 97: LV-CAP-i təyin etdi, tam yoxlamanı özü təkrarladı (3156 test) və inteqrasiya etdi."
       ],
-      "status": "Bu gün işlədi · sabah gün 99 (sakit rejim)"
+      "status": "Bu gün işlədi · sabah gün 100 (sakit rejim)"
     },
     {
       "id": "game-designer",
@@ -161,9 +161,9 @@
         "Bugs bölməsi"
       ],
       "recent": [
+        "Gün 99: QA-63 (sonnet) — həftəlik CI sağlamlığı: 4 run-ın hamısı ilk cəhddə yaşıl, sürət bazası mərkəzdə.",
         "Gün 95: DOC-15 (sonnet) — texniki sənədlərdə 3 köhnə fakt düzəldi (WebKit test sayı, build nömrəsi, plan rəqəmləri).",
-        "Gün 94: QA-62 (sonnet) — flake sweep 6: 665 run, hamısı keçdi, təkrar düşən test yoxdur.",
-        "Gün 93: REV-0x (opus) — həftənin test/CI dəyişikliklərində 4 zəif yer düzəldi: bir e2e testində zaman yarışı, üç CI qaydası boş yerə keçə bilirdi."
+        "Gün 94: QA-62 (sonnet) — flake sweep 6: 665 run, hamısı keçdi, təkrar düşən test yoxdur."
       ],
       "status": "Bu gün işlədi (sonnet)"
     },
@@ -307,22 +307,21 @@
       ]
     },
     {
-      "title": "Gün 98 — bağlandı (25 dekabr)",
+      "title": "Gün 99 — bağlandı (26 dekabr)",
       "items": [
         {
-          "id": "PUB-59",
+          "id": "QA-63",
           "p": "p3",
           "own": [
-            "publisher",
-            "producer"
+            "qa-engineer"
           ],
           "day": "bağlı",
-          "t": "Build 27 bələdçisi: 25/25 aktual, 2-ci addım tamamlandı."
+          "t": "Həftəlik CI sağlamlığı: 4/4 yaşıl; QA-63-1 build 27-dən sonra."
         }
       ]
     },
     {
-      "title": "Gün 99",
+      "title": "Gün 100",
       "items": [
         {
           "id": "CI",
@@ -330,7 +329,7 @@
           "own": [
             "producer"
           ],
-          "day": "gün 99",
+          "day": "gün 100",
           "t": "Sakit rejim: CI izləmə — MM-15 və playtest gözlənilir."
         },
         {
