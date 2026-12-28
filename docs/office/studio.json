@@ -39,16 +39,6 @@
           "title": "Göndərişdən əvvəl",
           "items": [
             {
-              "id": "HS-1",
-              "p": "p0",
-              "own": [
-                "mobile-engineer",
-                "stakeholder"
-              ],
-              "day": "bu gün",
-              "t": "Layihəni git-ə salmaq və məxfi repozitoriyada saxlamaq. Repozitoriyanı sən açırsan."
-            },
-            {
               "id": "HS-2",
               "p": "p1",
               "own": [
@@ -65,8 +55,8 @@
                 "qa-engineer",
                 "publisher"
               ],
-              "day": "HS-1-dən sonra",
-              "t": "Təmiz nüsxədən qurmaq, 35 testi işlətmək, alışların bağlı olduğunu və lisenziyaları yoxlamaq."
+              "day": "növbəti",
+              "t": "Müstəqil yoxlama: iOS build-i təmiz nüsxədən, alışlar, lisenziyalar. Təmiz nüsxədə 35 test keçir."
             },
             {
               "id": "HS-4",
@@ -129,6 +119,21 @@
               "t": "Android build-ini qurmaq və Google Play səhifəsini başlamaq."
             }
           ]
+        },
+        {
+          "title": "Bağlandı",
+          "items": [
+            {
+              "id": "HS-1",
+              "p": "p0",
+              "own": [
+                "mobile-engineer",
+                "stakeholder"
+              ],
+              "day": "bağlı",
+              "t": "Layihə git-dədir və məxfi GitHub repozitoriyasında saxlanılır; təmiz nüsxədən yoxlanıb (28 dekabr)."
+            }
+          ]
         }
       ]
     }
@@ -181,16 +186,6 @@
   },
   "order": [
     {
-      "game": "heyvanlarin-sesi",
-      "id": "HS-1",
-      "t": "Layihəni git-ə salmaq və kənarda məxfi nüsxəsini saxlamaq",
-      "why": "Oyun yalnız bir yerli qovluqdadır, itsə bərpası yoxdur. Kənar nüsxə olmayana qədər iş bitmiş sayılmır.",
-      "own": [
-        "mobile-engineer",
-        "stakeholder"
-      ]
-    },
-    {
       "game": "tower-clash",
       "id": "QA-35",
       "t": "Qırmızı CI: əvvəl donma qeydini oxumaq, sonra düşən hissəni bir dəfə təkrar işlətmək",
@@ -221,8 +216,8 @@
     {
       "game": "heyvanlarin-sesi",
       "id": "HS-3",
-      "t": "Təmiz nüsxədən müstəqil yoxlama: testlər, alışlar, lisenziyalar",
-      "why": "Oyunu bir sessiya yazıb və özü yoxlayıb. Təmiz nüsxədən qurmaq HS-1-in işlədiyini də sübut edir.",
+      "t": "Müstəqil yoxlama: iOS build-i təmiz nüsxədən, alışlar, lisenziyalar",
+      "why": "Təmiz nüsxədə 35 test artıq keçir. Qalan: iOS build-i, alışların bağlı olması və səslərin lisenziyası.",
       "own": [
         "qa-engineer",
         "publisher"
