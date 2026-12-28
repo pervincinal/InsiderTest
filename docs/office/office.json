@@ -4,7 +4,7 @@
     "stats": [
       {
         "b": "build 27",
-        "s": "Apple-a yüklənib, emal gözlənilir"
+        "s": "Apple-da emaldan keçib, TestFlight üçün hazırdır"
       },
       {
         "b": "50 / 50",
@@ -324,8 +324,8 @@
           "own": [
             "mobile-engineer"
           ],
-          "day": "bu gün",
-          "t": "Build 27 yüklənib (28 dekabr). Apple-da emaldan keçdiyini təsdiqləmək."
+          "day": "bağlı",
+          "t": "Build 27 yüklənib və Apple-da emaldan keçib (28 dekabr)."
         },
         {
           "id": "SUBMIT-27",

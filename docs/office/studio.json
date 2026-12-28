@@ -6,7 +6,7 @@
       "name": "Tower Clash",
       "color": "#2f6fc4",
       "model": "castle",
-      "stage": "Qala döyüşü oyunu, iOS və Android. Build 8-i Apple rədd edib, səbəbin mətni gözlənilir. Build 27 Apple-a yüklənib. Sonra telefon yoxlaması və yenidən göndəriş.",
+      "stage": "Qala döyüşü oyunu, iOS və Android. Build 8-i Apple rədd edib, səbəbin mətni gözlənilir. Build 27 TestFlight üçün hazırdır. Sonra telefon yoxlaması və yenidən göndəriş.",
       "file": "office.json"
     },
     {
@@ -207,18 +207,9 @@
     },
     {
       "game": "tower-clash",
-      "id": "REL-27",
-      "t": "Build 27-nin Apple-da emaldan keçdiyini təsdiqləmək",
-      "why": "Yükləmə uğurludur. Telefon yoxlaması build TestFlight-da görünəndə başlayır.",
-      "own": [
-        "mobile-engineer"
-      ]
-    },
-    {
-      "game": "tower-clash",
       "id": "AUD-Q1 / A2",
       "t": "Build 27-ni telefonda yoxlamaq",
-      "why": "Rədd mətnindən sonra. Bu nəticə yazılmadan mağazaya heç nə göndərilmir.",
+      "why": "Build 27 Apple-da emaldan keçib. Rədd mətnindən sonra başlayır; nəticə yazılmadan mağazaya heç nə göndərilmir.",
       "own": [
         "stakeholder"
       ]
