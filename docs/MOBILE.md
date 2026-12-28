@@ -94,7 +94,7 @@ Pushes to any other branch never start either workflow. The release workflow sti
 | `ios-release.request` | `lane` | `testflight` (default when empty) or `appstore` (the App Review build; warns when the AdMob ids are missing) |
 | both | `note` | free text for the run log, ≤ 200 characters |
 | both | `requested` | UTC time of the request, `2026-10-09T15:30:00Z` (or without seconds) — **change it on every request**: GitHub starts the run only when the file's content changes |
-| `ios-store.request` | `action` | `metadata` or `submit` (required) |
+| `ios-store.request` | `action` | `metadata`, `submit` or `status` (required; `status` only reads: version, review state and newest builds in the run log, ASC-2) |
 | `ios-store.request` | `build` | the build number to submit, e.g. `8` (required for `submit`, ignored by `metadata`; must not exceed `config.buildNumber`) |
 | `ios-store.request` | `iphone65` | `yes` = also upload the 6.5" set; default `no` (see screenshots below) |
 

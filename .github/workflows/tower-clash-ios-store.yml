@@ -14,6 +14,7 @@ name: tower-clash-ios-store
 #   action=submit    the same, then build <build> of the package.json version is attached,
 #                    export compliance and content rights answered, and the version submitted
 #                    for App Review with "Manually release this version".
+#   action=status    ASC-2: only reads and prints version / review / build states; writes nothing.
 # Nothing is released to the public by this workflow: after approval the version waits at
 # "Pending Developer Release" for the stakeholder's "Release This Version" click.
 #
@@ -115,6 +116,7 @@ jobs:
       # App Review contact: required for submit, optional for metadata. Only "set" / "missing"
       # is printed.
       - name: Check App Review contact secrets
+        if: env.STORE_ACTION != 'status'
         env:
           ASC_REVIEW_FIRST_NAME: ${{ secrets.ASC_REVIEW_FIRST_NAME }}
           ASC_REVIEW_LAST_NAME: ${{ secrets.ASC_REVIEW_LAST_NAME }}
@@ -148,6 +150,7 @@ jobs:
       # Apple rejects a listing whose privacy policy / support page has no working contact; the
       # pages still carry "[developer ...]" until the stakeholder sends the contact in the chat.
       - name: Check the public privacy and support pages
+        if: env.STORE_ACTION != 'status'
         run: |
           if grep -n "\[developer" public/privacy.html public/support.html; then
             if [ "$STORE_ACTION" = "submit" ]; then
@@ -164,6 +167,7 @@ jobs:
       # 6.9" slot; apple-6.5/en = 1284x2778 = APP_IPHONE_65), so they are copied into en-US here.
       # File names sort into the upload order 01..10.
       - name: Prepare screenshots
+        if: env.STORE_ACTION != 'status'
         run: |
           SHOTS="$RUNNER_TEMP/screenshots/en-US"
           mkdir -p "$SHOTS"
@@ -183,7 +187,16 @@ jobs:
       - name: fastlane version
         run: bundle exec fastlane --version
 
+      - name: Read App Store Connect status (read-only)
+        if: env.STORE_ACTION == 'status'
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.APP_STORE_CONNECT_API_KEY_P8 }}
+        run: bundle exec fastlane ios store_status
+
       - name: Upload to App Store Connect (fastlane deliver)
+        if: env.STORE_ACTION == 'metadata' || env.STORE_ACTION == 'submit'
         env:
           ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
@@ -210,6 +223,8 @@ jobs:
             echo
             if [ "$STORE_ACTION" = "submit" ]; then
               echo "On success the version is **Waiting for Review**. Apple writes to the review contact e-mail. After approval the status becomes **Pending Developer Release** and nothing happens until the stakeholder presses *Release This Version* (App Store Connect -> Tower Clash -> App Store)."
+            elif [ "$STORE_ACTION" = "status" ]; then
+              echo "Read-only: the states are the STATUS lines of the step Read App Store Connect status. Nothing was changed."
             else
               echo "Metadata only: nothing was submitted. Check the version page in App Store Connect; request action=submit with build=<number> when the review build is processed."
             fi

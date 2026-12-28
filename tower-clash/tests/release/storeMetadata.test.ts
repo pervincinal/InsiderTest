@@ -295,7 +295,7 @@ describe('request files (scripts/releaseRequest.mjs)', () => {
     expect(runParser('ios-release', join(ROOT, 'release/ios-release.request'), true).stdout).toBe('LANE=testflight\n');
   });
 
-  it('release/ios-store.request parses: metadata without a build, or a deliberate submit of a build already made', () => {
+  it('release/ios-store.request parses: metadata / status without a build, or a deliberate submit of a build already made', () => {
     const r = runParser('ios-store', join(ROOT, 'release/ios-store.request'));
     expect(r.status).toBe(0);
     const req = JSON.parse(r.stdout) as { action: string; build: number | null; iphone65: boolean };
@@ -307,8 +307,9 @@ describe('request files (scripts/releaseRequest.mjs)', () => {
       expect(req.build).toBeLessThanOrEqual(pkg.config.buildNumber);
       expect(env).toBe(`STORE_ACTION=submit\nSTORE_BUILD=${req.build}\nSTORE_IPHONE65=${req.iphone65 ? 'yes' : 'no'}\n`);
     } else {
-      expect(req).toMatchObject({ action: 'metadata', build: null });
-      expect(env).toBe(`STORE_ACTION=metadata\nSTORE_BUILD=\nSTORE_IPHONE65=${req.iphone65 ? 'yes' : 'no'}\n`);
+      expect(['metadata', 'status']).toContain(req.action);
+      expect(req.build).toBeNull();
+      expect(env).toBe(`STORE_ACTION=${req.action}\nSTORE_BUILD=\nSTORE_IPHONE65=${req.iphone65 ? 'yes' : 'no'}\n`);
     }
   });
 
@@ -375,6 +376,17 @@ describe('workflows start only from the request files', () => {
     expect(release).toContain(loop);
     // The key is handed to fastlane through the environment, never echoed.
     expect(store).not.toMatch(/echo[^\n]*\$\{?(ASC_KEY_P8|APP_STORE_CONNECT_API_KEY_P8)\b/);
+  });
+
+  it('ASC-2: action=status only reads — its lane sends GET requests and the upload step is skipped', () => {
+    const r = runParser('ios-store', tempRequest('action=status\nrequested=2026-10-10T08:00Z'), true);
+    expect(r.stdout).toBe('STORE_ACTION=status\nSTORE_BUILD=\nSTORE_IPHONE65=no\n');
+    const fastfile = readFileSync(join(ROOT, 'fastlane/Fastfile'), 'utf8');
+    const lane = fastfile.slice(fastfile.indexOf('def store_status_report'), fastfile.indexOf('def store_upload('));
+    expect(lane).toContain('asc_request(:get, path)');
+    expect(lane).not.toMatch(/:post|:patch|deliver|ensure_|store_upload|create|UI\.\w+\((?:data|versions|submissions|newest)\)/);
+    expect(store).toMatch(/if: env\.STORE_ACTION == 'status'\n[\s\S]*?run: bundle exec fastlane ios store_status\n/);
+    expect(store).toMatch(/- name: Upload to App Store Connect \(fastlane deliver\)\n\s+if: env\.STORE_ACTION == 'metadata' \|\| env\.STORE_ACTION == 'submit'\n/);
   });
 
   it('fastlane: manual release, precheck off (it would skip a submission silently), pinned gem', () => {

@@ -15,13 +15,13 @@
 #                         answers export compliance (no non-exempt encryption) and content rights
 #                         (no third-party content) and submits the version for App Review; needs
 #                         the four ASC_REVIEW_* secrets and the contact e-mail on the privacy page
+#              status   — only reads: prints the App Store version, its review state and the newest
+#                         builds in the run log; writes nothing to App Store Connect
 #   build      the build number to submit, e.g. 8 (required for submit; ignored by metadata)
 #   iphone65   yes = also upload the 6.5" set (store/screenshots/apple-6.5/en); default no, the
 #              6.9" set (apple-6.7/en, 1290x2796) is the only one App Store Connect requires
 #   note       free text for the log, at most 200 characters
 #   requested  UTC time of the request, e.g. 2026-10-09T15:30:00Z — change it every time
-action=submit
-build=8
-iphone65=no
-note=submit 1.0.0 (8) for App Review: privacy page live (BUG-26 fixed), contact filled; release stays manual
-requested=2026-10-11T17:30:00Z
+action=status
+note=ASC-2: read the state of 1.0.0 (8), nothing is written
+requested=2026-12-28T11:00:00Z

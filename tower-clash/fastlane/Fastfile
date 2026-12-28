@@ -20,7 +20,9 @@
 #   store_submit    the same, then selects build STORE_BUILD of APP_VERSION, export compliance
 #                   "no non-exempt encryption" (sheet §6.6), content rights "no third-party
 #                   content" (sheet §2) and submits for App Review.
-# Neither lane releases anything: automatic_release false = "Manually release this version"
+#   store_status    ASC-2: prints version, review state and build numbers. GET requests only; the log is
+#                   public, so nothing else (no names, contacts, messages or raw responses) is printed.
+# No lane releases anything: automatic_release false = "Manually release this version"
 # (sheet §6.5); the public release stays the stakeholder's "Release This Version" click.
 #
 # Raw App Store Connect API calls (price schedule, availability, TestFlight group) are written
@@ -59,12 +61,55 @@ platform :ios do
   lane :store_submit do
     store_upload(submit: true)
   end
+
+  desc 'Read-only: App Store versions, review submissions and the newest builds with their states.'
+  lane :store_status do
+    store_status_report
+  end
 end
 
 def required_env(name)
   value = ENV.fetch(name, '').strip
   UI.user_error!("#{name} is not set - run this lane through .github/workflows/tower-clash-ios-store.yml") if value.empty?
   value
+end
+
+def store_status_report
+  key_content = required_env('ASC_KEY_P8')
+  app_store_connect_api_key(
+    key_id: required_env('ASC_KEY_ID'),
+    issuer_id: required_env('ASC_ISSUER_ID'),
+    key_content: key_content,
+    is_key_content_base64: !key_content.include?('BEGIN PRIVATE KEY'),
+    in_house: false
+  )
+  apps = status_get("/v1/apps?filter%5BbundleId%5D=#{BUNDLE_ID}&fields%5Bapps%5D=bundleId")['data']
+  app_id = Array(apps).find { |a| a.dig('attributes', 'bundleId') == BUNDLE_ID }&.fetch('id')
+  UI.user_error!("App Store Connect has no app record for #{BUNDLE_ID}") unless app_id
+
+  versions = status_get("/v1/apps/#{app_id}/appStoreVersions?filter%5Bplatform%5D=IOS&include=build&fields%5BappStoreVersions%5D=versionString,appVersionState,build&fields%5Bbuilds%5D=version&limit=5")
+  builds = Array(versions['included']).to_h { |b| [b['id'], b.dig('attributes', 'version')] }
+  UI.message('STATUS versions: none') if Array(versions['data']).empty?
+  Array(versions['data']).each do |v|
+    build = builds[v.dig('relationships', 'build', 'data', 'id')] || 'none'
+    UI.message("STATUS version #{v.dig('attributes', 'versionString')} build #{build}: #{v.dig('attributes', 'appVersionState')}")
+  end
+
+  submissions = status_get("/v1/reviewSubmissions?filter%5Bapp%5D=#{app_id}&filter%5Bplatform%5D=IOS&fields%5BreviewSubmissions%5D=state,submittedDate&limit=5")
+  Array(submissions['data']).each do |s|
+    UI.message("STATUS review submission #{s.dig('attributes', 'submittedDate') || 'not submitted'}: #{s.dig('attributes', 'state')}")
+  end
+
+  newest = status_get("/v1/builds?filter%5Bapp%5D=#{app_id}&sort=-uploadedDate&fields%5Bbuilds%5D=version,processingState,expired&limit=3")
+  Array(newest['data']).each do |b|
+    UI.message("STATUS TestFlight build #{b.dig('attributes', 'version')}: #{b.dig('attributes', 'processingState')}#{b.dig('attributes', 'expired') ? ' (expired)' : ''}")
+  end
+end
+
+def status_get(path)
+  code, data = asc_request(:get, path)
+  UI.user_error!(asc_error_text(code, data)) unless code == 200
+  data
 end
 
 def store_upload(submit:)

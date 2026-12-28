@@ -16,8 +16,8 @@
  * One schema per file kind:
  *
  *   ios-release       lane=testflight|appstore (default testflight)
- *   ios-store         action=metadata|submit (required), build=<positive integer> (required for
- *                     submit), iphone65=yes|no (default no)
+ *   ios-store         action=metadata|submit|status (required; status only reads), build=<positive
+ *                     integer> (required for submit), iphone65=yes|no (default no)
  *   android-release   track=internal|closed|production (default internal),
  *                     status=draft|completed (default draft; the Play release status used by the
  *                     upload step). track=production with status=completed also needs a note
@@ -57,8 +57,8 @@ const SCHEMAS = {
     keys: ['action', 'build', 'iphone65', 'note', 'requested'],
     finish(v) {
       const action = v.action ?? '';
-      if (action !== 'metadata' && action !== 'submit') {
-        throw new Error(`action must be metadata or submit (got "${action}")`);
+      if (action !== 'metadata' && action !== 'submit' && action !== 'status') {
+        throw new Error(`action must be metadata, submit or status (got "${action}")`);
       }
       const buildText = v.build ?? '';
       if (buildText !== '' && !/^[1-9]\d{0,5}$/.test(buildText)) {
