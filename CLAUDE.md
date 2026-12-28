@@ -6,7 +6,7 @@ Two independent projects live here:
 2. **Tower Clash** (`tower-clash/`) — a Tower War–style browser RTS built by an autonomous agent team.
 
 ## Cinal Game Office (all games)
-- The studio that builds every game of the stakeholder; Tower Clash is one of them. Games, shared team, task order and decisions: `docs/office/studio.json`; 3D page https://claude.ai/artifact/1Fe8AZdvP88p83sUi6a9Sd, built by `node docs/office/build.mjs`, refreshed every sprint (daily-sprint §4.5a).
+- The studio that builds every game of the stakeholder; Tower Clash is one of them. Games, shared team, task order and decisions: `docs/office/studio.json`; 3D page https://claude.ai/artifact/1Fe8AZdvP88p83sUi6a9Sd, moved on 2026-12-28 to the private repository `pervincinal/cinal-game-office`, whose own daily task refreshes it; this sprint supplies the Tower Clash data and never publishes that page (daily-sprint §4.5a).
 - `devils-advocate` decides the order of tasks and whether a new agent is needed. A new game follows `.claude/skills/new-game/SKILL.md`.
 
 ## Tower Clash quick facts
