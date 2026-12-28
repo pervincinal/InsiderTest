@@ -23,5 +23,5 @@
 #   note       free text for the log, at most 200 characters
 #   requested  UTC time of the request, e.g. 2026-10-09T15:30:00Z — change it every time
 action=status
-note=ASC-2: read the state of 1.0.0 (8), nothing is written
-requested=2026-12-28T11:00:00Z
+note=REL-27: has Apple processed build 27? Read only
+requested=2026-12-28T11:10:00Z

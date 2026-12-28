@@ -378,6 +378,16 @@ describe('workflows start only from the request files', () => {
     expect(store).not.toMatch(/echo[^\n]*\$\{?(ASC_KEY_P8|APP_STORE_CONNECT_API_KEY_P8)\b/);
   });
 
+  it('SUP-1: while the review notes say "no in-app purchases", the support page says so before its restore steps', () => {
+    const notes = readFileSync(join(ROOT, 'fastlane/metadata/review_information/notes.txt'), 'utf8');
+    if (!notes.includes('NO in-app purchases')) return; // variant A (1.0.1): the page drops the note
+    const page = readFileSync(join(ROOT, 'public/support.html'), 'utf8');
+    for (const [heading, note] of [['<h3>Restore purchases</h3>', 'Version 1.0.0 for iPhone has no in-app purchases'], ['<h3>Alışları bərpa et</h3>', 'iPhone üçün 1.0.0 versiyasında tətbiqdaxili alış yoxdur']] as const) {
+      const section = page.slice(page.indexOf(heading), page.indexOf('<ol>', page.indexOf(heading)));
+      expect(section).toContain(note);
+    }
+  });
+
   it('ASC-2: action=status only reads — its lane sends GET requests and the upload step is skipped', () => {
     const r = runParser('ios-store', tempRequest('action=status\nrequested=2026-10-10T08:00Z'), true);
     expect(r.stdout).toBe('STORE_ACTION=status\nSTORE_BUILD=\nSTORE_IPHONE65=no\n');
