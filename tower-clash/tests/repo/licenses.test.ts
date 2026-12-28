@@ -106,6 +106,15 @@ describe('public/licenses.html lists every shipped package (QA-57-1)', () => {
     }
   });
 
+  it('REV-0w-2: names the native filesystem library of each store app under MIT, with its copyright line', () => {
+    // iOS: pulled by @capacitor/filesystem's Package.swift; Android: by its build.gradle
+    expect(read('node_modules/@capacitor/filesystem/Package.swift')).toContain('ion-ios-filesystem');
+    const mit = /<article class="card" id="mit"[\s\S]*?<\/article>/.exec(PAGE)?.[0] ?? '';
+    for (const lib of ['ion-ios-filesystem</code> 2.0.1 (iOS)', 'io.ionic.libs:ionfilesystem-android</code> 1.1.1 (Android)']) {
+      expect(mit).toContain(`<code>${lib}</td><td><code>@capacitor/filesystem</code></td><td>Copyright (c) 2025 Ionic</td>`);
+    }
+  });
+
   it('is linked from the support page', () => {
     expect(read('public/support.html')).toContain('href="./licenses.html"');
   });
