@@ -198,7 +198,7 @@
       "game": "tower-clash",
       "id": "REL-27",
       "t": "Build 27-nin TestFlight-a çatdığını təsdiqləmək",
-      "why": "Sorğu göndərilib (80b53bd). İki cəhd yalnız boş macOS maşını olmadığı üçün düşüb, üçüncüsü növbədədir. Telefon yoxlaması bunu gözləyir.",
+      "why": "Sorğu göndərilib (80b53bd). Üç cəhd də GitHub boş macOS maşını vermədiyi üçün düşüb, sonra təkrar lazımdır. Telefon yoxlaması bunu gözləyir.",
       "own": [
         "mobile-engineer"
       ]
