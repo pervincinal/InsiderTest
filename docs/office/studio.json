@@ -1,0 +1,304 @@
+{
+  "name": "Cinal Game Office",
+  "games": [
+    {
+      "id": "tower-clash",
+      "name": "Tower Clash",
+      "color": "#2f6fc4",
+      "model": "castle",
+      "stage": "Qala döyüşü oyunu, iOS və Android. 1.0 buraxılışından əvvəl: build 27 TestFlight növbəsindədir, sonra telefon yoxlaması.",
+      "file": "office.json"
+    },
+    {
+      "id": "heyvanlarin-sesi",
+      "name": "Heyvanların Səsi",
+      "color": "#d8562f",
+      "model": "animals",
+      "stage": "2–5 yaşlı uşaqlar üçün heyvan səsləri oyunu (Flutter). App Store-a göndərməzdən əvvəlki mərhələdədir.",
+      "updated": "28 dekabr",
+      "stats": [
+        {
+          "b": "10",
+          "s": "səviyyə, 39 heyvan"
+        },
+        {
+          "b": "4 dil",
+          "s": "AZ, EN, RU, TR"
+        },
+        {
+          "b": "35",
+          "s": "test keçir"
+        },
+        {
+          "b": "Pulsuz",
+          "s": "alış söndürülüb"
+        }
+      ],
+      "backlog": [
+        {
+          "title": "Göndərişdən əvvəl",
+          "items": [
+            {
+              "id": "HS-1",
+              "p": "p0",
+              "own": [
+                "mobile-engineer",
+                "stakeholder"
+              ],
+              "day": "bu gün",
+              "t": "Layihəni git-ə salmaq və məxfi repozitoriyada saxlamaq. Repozitoriyanı sən açırsan."
+            },
+            {
+              "id": "HS-2",
+              "p": "p1",
+              "own": [
+                "publisher",
+                "stakeholder"
+              ],
+              "day": "göndərişdən əvvəl",
+              "t": "Saytdakı məxfilik siyasətini alışlar yazılmayan yeni faylla əvəz etmək."
+            },
+            {
+              "id": "HS-3",
+              "p": "p1",
+              "own": [
+                "qa-engineer",
+                "publisher"
+              ],
+              "day": "HS-1-dən sonra",
+              "t": "Təmiz nüsxədən qurmaq, 35 testi işlətmək, alışların bağlı olduğunu və lisenziyaları yoxlamaq."
+            },
+            {
+              "id": "HS-4",
+              "p": "p1",
+              "own": [
+                "publisher",
+                "stakeholder"
+              ],
+              "day": "HS-3-dən sonra",
+              "t": "App Store təsvirini yeniləmək, RU və TR səhifələrini əlavə etmək, 4 dilli yeni kadrlar çəkmək."
+            }
+          ]
+        },
+        {
+          "title": "Səndə",
+          "note": "yalnız sən edə bilərsən",
+          "items": [
+            {
+              "id": "HS-5",
+              "p": "you",
+              "own": [
+                "stakeholder"
+              ],
+              "day": "build yüklənməzdən əvvəl",
+              "t": "Heyvan adlarını EN, RU və TR dillərində telefonda dinləmək və səhv səslənənləri yazmaq (Azərbaycanca ad yalnız yazılır)."
+            },
+            {
+              "id": "HS-6",
+              "p": "you",
+              "own": [
+                "stakeholder",
+                "mobile-engineer"
+              ],
+              "day": "HS-3 və HS-5-dən sonra",
+              "t": "Xcode-da Apple hesabına daxil olmaq (yalnız sən), sonra build-i yükləmək."
+            },
+            {
+              "id": "HS-7",
+              "p": "you",
+              "own": [
+                "stakeholder"
+              ],
+              "day": "ən sonda",
+              "t": "App Store Connect-də qalan cavabları doldurmaq, sonra Add for Review."
+            }
+          ]
+        },
+        {
+          "title": "App Store-dan sonra",
+          "items": [
+            {
+              "id": "HS-8",
+              "p": "p3",
+              "own": [
+                "mobile-engineer",
+                "publisher",
+                "stakeholder"
+              ],
+              "day": "App Store-dan sonra",
+              "t": "Android build-ini qurmaq və Google Play səhifəsini başlamaq."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "team": [
+    {
+      "id": "devils-advocate",
+      "name": "Devil's Advocate",
+      "role": "İşlərin sırası və komandanın ölçüsü",
+      "color": "#a3222e",
+      "tag": "",
+      "cls": "",
+      "games": [
+        "tower-clash",
+        "heyvanlarin-sesi"
+      ],
+      "does": "Hər gün iş başlamazdan əvvəl plana qarşı çıxır: bu iş indi niyə lazımdır, gözləsə nə pozulur, sübut hardadır? Bütün oyunların tapşırıqlarını bir sıraya düzür və yeni agentə ehtiyac olub-olmadığına qərar verir. Sənin göstərişlərini və test qapılarını ləğv edə bilməz.",
+      "owns": [
+        "işlərin sırası (bütün oyunlar)",
+        "yeni agent qərarı",
+        ".claude/skills/devils-advocate/"
+      ],
+      "recent": [
+        "Gün 101: ilk baxış. 2 oyunun işləri bir sıraya düzüldü, 5 iş saxlanıldı, yeni agent götürülmədi."
+      ],
+      "status": ""
+    }
+  ],
+  "assign": {
+    "producer": [
+      "tower-clash",
+      "heyvanlarin-sesi"
+    ],
+    "mobile-engineer": [
+      "tower-clash",
+      "heyvanlarin-sesi"
+    ],
+    "qa-engineer": [
+      "tower-clash",
+      "heyvanlarin-sesi"
+    ],
+    "publisher": [
+      "tower-clash",
+      "heyvanlarin-sesi"
+    ],
+    "stakeholder": [
+      "tower-clash",
+      "heyvanlarin-sesi"
+    ]
+  },
+  "order": [
+    {
+      "game": "heyvanlarin-sesi",
+      "id": "HS-1",
+      "t": "Layihəni git-ə salmaq və kənarda məxfi nüsxəsini saxlamaq",
+      "why": "Oyun yalnız bir yerli qovluqdadır, itsə bərpası yoxdur. Kənar nüsxə olmayana qədər iş bitmiş sayılmır.",
+      "own": [
+        "mobile-engineer",
+        "stakeholder"
+      ]
+    },
+    {
+      "game": "tower-clash",
+      "id": "QA-35",
+      "t": "Qırmızı CI: əvvəl donma qeydini oxumaq, sonra düşən hissəni bir dəfə təkrar işlətmək",
+      "why": "weeklyMilestones.spec.ts 30 saniyə donub. Köhnə donmaya oxşayır, səbəbi tapılmayıb. Qeyd oxunmadan təkrar işlətmək izi gizlədə bilər.",
+      "own": [
+        "qa-engineer"
+      ]
+    },
+    {
+      "game": "tower-clash",
+      "id": "REL-27",
+      "t": "Build 27-nin TestFlight-a çatdığını təsdiqləmək",
+      "why": "Sorğu göndərilib (80b53bd). İlk cəhd yalnız boş macOS maşını olmadığı üçün düşüb. Telefon yoxlaması bunu gözləyir.",
+      "own": [
+        "mobile-engineer"
+      ]
+    },
+    {
+      "game": "heyvanlarin-sesi",
+      "id": "HS-2",
+      "t": "Saytdakı məxfilik siyasətini yeni faylla əvəz etmək",
+      "why": "Sayt hələ alışlardan danışır, oyun isə tam pulsuzdur. Göndərişdən əvvəl ikisi uyğun olmalıdır.",
+      "own": [
+        "publisher",
+        "stakeholder"
+      ]
+    },
+    {
+      "game": "heyvanlarin-sesi",
+      "id": "HS-3",
+      "t": "Təmiz nüsxədən müstəqil yoxlama: testlər, alışlar, lisenziyalar",
+      "why": "Oyunu bir sessiya yazıb və özü yoxlayıb. Təmiz nüsxədən qurmaq HS-1-in işlədiyini də sübut edir.",
+      "own": [
+        "qa-engineer",
+        "publisher"
+      ]
+    },
+    {
+      "game": "heyvanlarin-sesi",
+      "id": "HS-5",
+      "t": "Heyvan adlarını 3 dildə telefonda dinləmək",
+      "why": "Adları hələ heç bir insan telefonda dinləməyib, oyunun əsası isə səsdir.",
+      "own": [
+        "stakeholder"
+      ]
+    },
+    {
+      "game": "tower-clash",
+      "id": "AUD-Q1 / A2",
+      "t": "Build 27-ni telefonda yoxlamaq və playtest vərəqini doldurmaq (təxminən 1 saat)",
+      "why": "Balans və düşmən işlərinin çoxu bu nəticəni gözləyir. Build gələndə başlayır.",
+      "own": [
+        "stakeholder"
+      ]
+    },
+    {
+      "game": "heyvanlarin-sesi",
+      "id": "HS-4",
+      "t": "Mağaza səhifəsi: təsvir, RU və TR, 4 dilli kadrlar",
+      "why": "Səhifə 5 səviyyə, 25 heyvan deyir, oyunda isə 10 səviyyə, 39 heyvan var. Mətnlər hazırdır.",
+      "own": [
+        "publisher",
+        "stakeholder"
+      ]
+    }
+  ],
+  "decisions": [
+    {
+      "date": "28 dekabr",
+      "kind": "no-hire",
+      "t": "Flutter mühəndisi götürülmür",
+      "why": "Oyun yazılıb, testləri keçir. Qalan işlər yükləmə, mağaza və yoxlamadır, bunu mobil mühəndis apara bilər. Yeni Flutter funksiyaları planlansa, yenidən baxılar."
+    },
+    {
+      "date": "28 dekabr",
+      "kind": "no-hire",
+      "t": "Səs üzrə agent götürülmür",
+      "why": "Açıq iş adların insan tərəfindən dinlənməsidir, bunu agent əvəz etmir. Problem çıxsa, əvvəl tech artist baxsın."
+    },
+    {
+      "date": "28 dekabr",
+      "kind": "order",
+      "t": "Birinci iş Heyvanların Səsi-nin ehtiyat nüsxəsidir",
+      "why": "Qırmızı testi sonra da düzəltmək olar, itmiş layihəni yox."
+    },
+    {
+      "date": "28 dekabr",
+      "kind": "order",
+      "t": "Bu həftə əsas iş Heyvanların Səsi-ni App Store-a hazırlamaqdır",
+      "why": "Tower Clash-da kod işi az qalıb: build növbədədir, sonrası telefon yoxlamasıdır."
+    },
+    {
+      "date": "28 dekabr",
+      "kind": "order",
+      "t": "CI yaşıl olmayana qədər Tower Clash mağazaya göndərilmir",
+      "why": "52266543685 nömrəli CI run-da bir e2e testi düşüb. TestFlight build-i yoxlama üçündür, mağaza ayrı addımdır."
+    },
+    {
+      "date": "28 dekabr",
+      "kind": "stop",
+      "t": "Tower Clash-ın yerli təkrarlama yoxlamaları dayandırılır",
+      "why": "665 run-ın hamısı keçdi, amma elə həmin gün CI-da donma oldu. Yerli təkrar bu xətanı tutmur."
+    },
+    {
+      "date": "28 dekabr",
+      "kind": "stop",
+      "t": "Monetizasiya dizayneri, tech artist və AI mühəndisi istirahətdədir",
+      "why": "Son işləri gün 49, 69 və 71-dədir, indi onlara uyğun iş yoxdur. Rolları qalır."
+    }
+  ]
+}

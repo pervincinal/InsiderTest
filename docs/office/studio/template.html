@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="az"><head><meta charset="utf-8">
+<title>__NAME__</title>
+<meta name="claude:search" content="An interactive 3D office, like a toy dollhouse cutaway, where every agent of a game studio sits at a desk and every game has its own table. Drag to look around, tap a worker to see their role, latest work and open tasks, tap a game table to see that game, or open the wall board for the task order set by the Devil's Advocate. Bright yellow by day, indigo by night. Also called: virtual office, team view, agent office. In Azerbaijani.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffc94a,#1f2350);--ink:light-dark(#1e2a33,#fff6df);--card:light-dark(#fffdf7,#2b3066);--soft:light-dark(#fff0c7,#3a4080);--dim:light-dark(#55616a,#c9cbea);--go:light-dark(#0f7a43,#6fe0a0);--hot:light-dark(#c23a14,#ff9d76)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 Nunito,ui-rounded,system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+#stage{position:fixed;inset:0;touch-action:none;cursor:grab}#stage:active{cursor:grabbing}
+#stage canvas{display:block}
+header{position:fixed;left:20px;top:16px;pointer-events:none;max-width:calc(100% - 40px)}
+h1{font-size:clamp(26px,4.4vw,42px);font-weight:900;line-height:1.05;margin:0 0 4px}
+header p{margin:0;font-weight:700}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;pointer-events:auto}
+.b{min-height:44px;padding:0 16px;border-radius:22px;background:var(--card);font-weight:700}
+.b:hover{background:var(--soft)}
+#tags{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.tag{position:absolute;left:0;top:0;padding:2px 10px;border-radius:14px;background:var(--card);font-weight:700;font-size:14px;white-space:nowrap;pointer-events:auto;will-change:transform}
+.tag i,.chip i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--dim)}
+i.on{background:var(--go)!important}i.you{background:var(--hot)!important}
+.tag.game{color:#fff;font-weight:900}.b .sw,.sw{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:7px}
+#panel ol{margin:0;padding:0;list-style:none;counter-reset:n}#panel ol li{counter-increment:n;position:relative;padding-left:36px}#panel ol li::before{content:counter(n);position:absolute;left:0;top:6px;font-size:22px;font-weight:900}
+.tag.sel{background:var(--ink);color:var(--card)}
+#team{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;overflow-x:auto;padding:10px 20px 14px;scrollbar-width:none}
+.chip{flex:none;min-height:44px;padding:0 14px;border-radius:22px;background:var(--card);font-weight:700;font-size:15px;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--card)}
+#panel{position:fixed;right:16px;top:16px;bottom:80px;width:360px;background:var(--card);border-radius:22px;padding:20px;overflow-y:auto;overscroll-behavior:contain}
+#panel[hidden]{display:none}
+#panel h2{font-size:26px;font-weight:900;line-height:1.1;margin:0;padding-right:48px}
+#panel h3{font-size:16px;font-weight:900;margin:20px 0 6px}
+#panel p{margin:6px 0}#panel ul{margin:0;padding:0;list-style:none}
+#panel li{padding:8px 0;border-top:1px solid var(--soft);font-size:15px;overflow-wrap:anywhere}
+#panel li b{font-weight:900}
+.st{font-weight:700}.st.on{color:var(--go)}.st.you{color:var(--hot)}
+.x{position:absolute;right:12px;top:12px;width:44px;height:44px;border-radius:50%;background:var(--soft);font-size:22px;font-weight:700;line-height:1}
+.nav{display:flex;gap:8px;margin-top:18px}.nav .b{background:var(--soft);flex:1}
+.who{display:flex;flex-wrap:wrap;gap:4px 14px}.who button{font-weight:700;font-size:14px;min-height:32px;text-decoration:underline;text-underline-offset:3px}
+.nums{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:baseline;margin-top:14px}.nums b{font-size:20px;font-weight:900;white-space:nowrap}.nums span{font-size:15px}
+.dim{color:var(--dim)}
+body:is([data-view=one],[data-view=game]) header :is(h1,p),body[data-view=board] header :is(h1,p),body[data-view=board] #tags{display:none}
+#msg{position:fixed;inset:auto 20px 45%;text-align:center;font-weight:700}
+@media(max-width:640px){#panel{left:8px;right:8px;top:auto;bottom:74px;width:auto;height:46%;padding:16px}header{left:16px;top:12px}#team{padding-inline:16px}.tag{font-size:13px;padding:1px 8px}}
+</style></head><body>
+<div id="stage" role="img" aria-label="Ofisin 3D görünüşü. İşçiləri aşağıdakı siyahıdan da seçmək olar."></div>
+<div id="tags"></div>
+<header><h1>__NAME__</h1><p id="sub">&nbsp;</p>
+<div class="acts" id="acts"><button class="b" id="board">İş lövhəsi</button><button class="b" id="home">Bütün ofis</button></div></header>
+<p id="msg" role="status">Ofis açılır…</p>
+<nav id="team" aria-label="Komanda"></nav>
+<aside id="panel" hidden aria-live="polite" tabindex="-1"></aside>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+__SCRIPT__
+</script>
+</body></html>

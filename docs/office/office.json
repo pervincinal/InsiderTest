@@ -4,7 +4,7 @@
     "stats": [
       {
         "b": "build 27",
-        "s": "hazırdır — Apple müqaviləsini gözləyir"
+        "s": "sorğusu göndərildi (80b53bd), TestFlight nəticəsi gözlənilir"
       },
       {
         "b": "50 / 50",
@@ -263,11 +263,10 @@
         "qərarlar (defaultlar hesabatda)"
       ],
       "recent": [
-        "Səndə: MM-15 (Apple PLA → build 27 sorğusu) və AUD-Q1 / A2 — bələdçi: docs/publishing/BUILD27_DAY_AZ.md. Build 27-də Lisenziyalar sətrinə toxunanda Safari açılmalıdır.",
-        "Səndə: MM-15 (Apple PLA → build 27 sorğusu) və AUD-Q1 / A2. Bələdçi yoxlanıb və düzəldilib: docs/publishing/BUILD27_DAY_AZ.md.",
-        "Səndə: MM-15 (Apple PLA → build 27 sorğusu) və AUD-Q1 / A2. Bütün addımlar bir səhifədə: docs/publishing/BUILD27_DAY_AZ.md."
+        "28 dekabr: Apple müqaviləsi qəbul edildi, build 27 sorğusu göndərildi (80b53bd).",
+        "Növbəti addım: AUD-Q1 / A2. Bələdçi: docs/publishing/BUILD27_DAY_AZ.md. Build 27-də Lisenziyalar sətrinə toxunanda Safari açılmalıdır."
       ],
-      "status": "Səndə: Apple müqaviləsi + cihaz yoxlaması (P0) + playtest vərəqi"
+      "status": "Səndə: cihaz yoxlaması (P0) + playtest vərəqi"
     }
   ],
   "backlog": [
@@ -283,7 +282,7 @@
             "mobile-engineer"
           ],
           "day": "bu gün",
-          "t": "Apple: yenilənmiş Program License Agreement-i qəbul et (developer.apple.com → Agreements). Qəbul edilməyincə heç bir build TestFlight-a yüklənmir; build 26 hazırdır."
+          "t": "Apple müqaviləsi qəbul edildi, build 27 sorğusu 28 dekabrda göndərildi. Build TestFlight-a düşəndə telefonunda yenilə."
         },
         {
           "id": "AUD-Q1 / A2",
@@ -292,7 +291,7 @@
             "stakeholder",
             "producer"
           ],
-          "day": "build 26 gələndə",
+          "day": "build 27 gələndə",
           "t": "P0: build 27 gələndə Diaqnostikanı aç, 20 dəqiqəlik \"ağır nasazlıq\" alt-planı (TF-13 / TF-30 / TF-31), insan playtest vərəqi (~40 dəq, 15 səviyyə), dinamikdə dinləmə; jurnalı fayl / e-poçtla göndər — matçın qeydi içindədir."
         },
         {
