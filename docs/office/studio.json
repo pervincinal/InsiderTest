@@ -187,9 +187,9 @@
   "order": [
     {
       "game": "tower-clash",
-      "id": "QA-35",
-      "t": "Qırmızı CI: əvvəl donma qeydini oxumaq, sonra düşən hissəni bir dəfə təkrar işlətmək",
-      "why": "weeklyMilestones.spec.ts 30 saniyə donub. Köhnə donmaya oxşayır, səbəbi tapılmayıb. Qeyd oxunmadan təkrar işlətmək izi gizlədə bilər.",
+      "id": "QA-35-R4",
+      "t": "Donma qeydinə brauzerin qrafika prosesinin vəziyyətini əlavə etmək",
+      "why": "CI təkrarda yaşıldır (85/85), amma donmanın səbəbi məlum deyil: səhifə döyüşün ilk kadrlarında ilişib gözləyib. Bu qeyd növbəti dəfə nəyi gözlədiyini göstərməyə kömək edər.",
       "own": [
         "qa-engineer"
       ]
@@ -198,7 +198,7 @@
       "game": "tower-clash",
       "id": "REL-27",
       "t": "Build 27-nin TestFlight-a çatdığını təsdiqləmək",
-      "why": "Sorğu göndərilib (80b53bd). İlk cəhd yalnız boş macOS maşını olmadığı üçün düşüb. Telefon yoxlaması bunu gözləyir.",
+      "why": "Sorğu göndərilib (80b53bd). İki cəhd yalnız boş macOS maşını olmadığı üçün düşüb, üçüncüsü növbədədir. Telefon yoxlaması bunu gözləyir.",
       "own": [
         "mobile-engineer"
       ]
@@ -281,7 +281,7 @@
       "date": "28 dekabr",
       "kind": "order",
       "t": "CI yaşıl olmayana qədər Tower Clash mağazaya göndərilmir",
-      "why": "52266543685 nömrəli CI run-da bir e2e testi düşüb. TestFlight build-i yoxlama üçündür, mağaza ayrı addımdır."
+      "why": "52266543685 nömrəli CI run-da bir e2e testi düşmüşdü, təkrarda yaşıl oldu. TestFlight build-i yoxlama üçündür, mağaza ayrı addımdır."
     },
     {
       "date": "28 dekabr",
