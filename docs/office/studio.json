@@ -6,7 +6,7 @@
       "name": "Tower Clash",
       "color": "#2f6fc4",
       "model": "castle",
-      "stage": "Qala döyüşü oyunu, iOS və Android. 1.0 buraxılışından əvvəl: build 27 TestFlight növbəsindədir, sonra telefon yoxlaması.",
+      "stage": "Qala döyüşü oyunu, iOS və Android. Build 8-i Apple rədd edib, səbəbin mətni gözlənilir. Build 27 Apple-a yüklənib. Sonra telefon yoxlaması və yenidən göndəriş.",
       "file": "office.json"
     },
     {
@@ -157,6 +157,7 @@
         ".claude/skills/devils-advocate/"
       ],
       "recent": [
+        "28 dekabr: marketinq planına baxdı. Yayım işləri təsdiqləndi, yeni reklam növləri rədd edildi, qalan marketinq göndərişdən sonraya qaldı.",
         "Gün 101: ilk baxış. 2 oyunun işləri bir sıraya düzüldü, 5 iş saxlanıldı, yeni agent götürülmədi."
       ],
       "status": ""
@@ -187,29 +188,38 @@
   "order": [
     {
       "game": "tower-clash",
-      "id": "QA-35-R4",
-      "t": "Donma qeydinə brauzerin qrafika prosesinin vəziyyətini əlavə etmək",
-      "why": "CI təkrarda yaşıldır (85/85), amma donmanın səbəbi məlum deyil: səhifə döyüşün ilk kadrlarında ilişib gözləyib. Bu qeyd növbəti dəfə nəyi gözlədiyini göstərməyə kömək edər.",
+      "id": "REJ-8",
+      "t": "Apple-ın rədd mətnini oxumaq və cavab yolunu seçmək",
+      "why": "Build 8 rədd edilib, səbəb hələ məlum deyil. Mətn gələnə qədər heç nə təxminlə düzəldilmir.",
       "own": [
-        "qa-engineer"
+        "stakeholder",
+        "publisher"
+      ]
+    },
+    {
+      "game": "tower-clash",
+      "id": "SHOT-27",
+      "t": "App Store üçün 10 kadrı build 27 ilə tutuşdurmaq, dəyişənləri yenidən çəkmək",
+      "why": "Yeni göndərişdən əvvəl lazımdır: kadrlar 2 noyabrdandır, görünüş 3–6 noyabrda dəyişib.",
+      "own": [
+        "publisher"
       ]
     },
     {
       "game": "tower-clash",
       "id": "REL-27",
-      "t": "Build 27-nin TestFlight-a çatdığını təsdiqləmək",
-      "why": "Sorğu göndərilib (80b53bd). Üç cəhd də GitHub boş macOS maşını vermədiyi üçün düşüb, sonra təkrar lazımdır. Telefon yoxlaması bunu gözləyir.",
+      "t": "Build 27-nin Apple-da emaldan keçdiyini təsdiqləmək",
+      "why": "Yükləmə uğurludur. Telefon yoxlaması build TestFlight-da görünəndə başlayır.",
       "own": [
         "mobile-engineer"
       ]
     },
     {
-      "game": "heyvanlarin-sesi",
-      "id": "HS-2",
-      "t": "Saytdakı məxfilik siyasətini yeni faylla əvəz etmək",
-      "why": "Sayt hələ alışlardan danışır, oyun isə tam pulsuzdur. Göndərişdən əvvəl ikisi uyğun olmalıdır.",
+      "game": "tower-clash",
+      "id": "AUD-Q1 / A2",
+      "t": "Build 27-ni telefonda yoxlamaq",
+      "why": "Rədd mətnindən sonra. Bu nəticə yazılmadan mağazaya heç nə göndərilmir.",
       "own": [
-        "publisher",
         "stakeholder"
       ]
     },
@@ -217,7 +227,7 @@
       "game": "heyvanlarin-sesi",
       "id": "HS-3",
       "t": "Müstəqil yoxlama: iOS build-i təmiz nüsxədən, alışlar, lisenziyalar",
-      "why": "Təmiz nüsxədə 35 test artıq keçir. Qalan: iOS build-i, alışların bağlı olması və səslərin lisenziyası.",
+      "why": "Mağaza səhifəsi və build-in yüklənməsi bunu gözləyir.",
       "own": [
         "qa-engineer",
         "publisher"
@@ -225,19 +235,11 @@
     },
     {
       "game": "heyvanlarin-sesi",
-      "id": "HS-5",
-      "t": "Heyvan adlarını 3 dildə telefonda dinləmək",
-      "why": "Adları hələ heç bir insan telefonda dinləməyib, oyunun əsası isə səsdir.",
+      "id": "HS-2",
+      "t": "Saytdakı məxfilik siyasətini yeni faylla əvəz etmək",
+      "why": "Sayt alışlardan danışır, oyunda isə alış yoxdur.",
       "own": [
-        "stakeholder"
-      ]
-    },
-    {
-      "game": "tower-clash",
-      "id": "AUD-Q1 / A2",
-      "t": "Build 27-ni telefonda yoxlamaq və playtest vərəqini doldurmaq (təxminən 1 saat)",
-      "why": "Balans və düşmən işlərinin çoxu bu nəticəni gözləyir. Build gələndə başlayır.",
-      "own": [
+        "publisher",
         "stakeholder"
       ]
     },
@@ -245,14 +247,59 @@
       "game": "heyvanlarin-sesi",
       "id": "HS-4",
       "t": "Mağaza səhifəsi: təsvir, RU və TR, 4 dilli kadrlar",
-      "why": "Səhifə 5 səviyyə, 25 heyvan deyir, oyunda isə 10 səviyyə, 39 heyvan var. Mətnlər hazırdır.",
+      "why": "Səhifədə səviyyə və heyvan sayı köhnədir. HS-3-dən sonra başlayır.",
       "own": [
         "publisher",
         "stakeholder"
       ]
+    },
+    {
+      "game": "tower-clash",
+      "id": "QA-35-R4",
+      "t": "Donma qeydinə brauzerin qrafika prosesinin vəziyyətini əlavə etmək",
+      "why": "Yayımı bloklamır, ona görə sondadır.",
+      "own": [
+        "qa-engineer"
+      ]
     }
   ],
   "decisions": [
+    {
+      "date": "28 dekabr",
+      "kind": "order",
+      "t": "Əsas hədəf: Tower Clash-ı App Store-a çıxarmaq",
+      "why": "Bunu sən istədin. İlk dörd iş yalnız buna xidmət edir."
+    },
+    {
+      "date": "28 dekabr",
+      "kind": "order",
+      "t": "Səndən birinci iş: Apple-ın rədd mətni",
+      "why": "Build 8 rədd edilib. Səbəb bilinmədən kodu dəyişmək vaxt itkisidir."
+    },
+    {
+      "date": "28 dekabr",
+      "kind": "stop",
+      "t": "1.0-a yeni reklam növü əlavə olunmur",
+      "why": "İndiki reklamlar kifayətdir. Yenisi yeni build və yeni yoxlama deməkdir."
+    },
+    {
+      "date": "28 dekabr",
+      "kind": "stop",
+      "t": "Ödənişli reklam və marketinq işləri göndərişdən sonraya qalır",
+      "why": "Oyun mağazada deyil, 1.0.0-da alış yoxdur, oyunçuların qayıtması ölçülməyib."
+    },
+    {
+      "date": "28 dekabr",
+      "kind": "order",
+      "t": "İş yoxdursa, iş uydurulmur",
+      "why": "Açıq işlər səni və ya Apple-ı gözləyəndə yalnız CI və Apple statusu yoxlanır."
+    },
+    {
+      "date": "28 dekabr",
+      "kind": "no-hire",
+      "t": "Marketinq agenti götürülmür",
+      "why": "Mağaza mətnləri və kadrlar publisher-in işidir."
+    },
     {
       "date": "28 dekabr",
       "kind": "no-hire",
@@ -288,12 +335,6 @@
       "kind": "stop",
       "t": "Tower Clash-ın yerli təkrarlama yoxlamaları dayandırılır",
       "why": "665 run-ın hamısı keçdi, amma elə həmin gün CI-da donma oldu. Yerli təkrar bu xətanı tutmur."
-    },
-    {
-      "date": "28 dekabr",
-      "kind": "stop",
-      "t": "Monetizasiya dizayneri, tech artist və AI mühəndisi istirahətdədir",
-      "why": "Son işləri gün 49, 69 və 71-dədir, indi onlara uyğun iş yoxdur. Rolları qalır."
     }
   ]
 }

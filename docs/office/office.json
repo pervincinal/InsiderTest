@@ -4,7 +4,7 @@
     "stats": [
       {
         "b": "build 27",
-        "s": "sorğusu göndərildi (80b53bd), TestFlight nəticəsi gözlənilir"
+        "s": "Apple-a yüklənib, emal gözlənilir"
       },
       {
         "b": "50 / 50",
@@ -19,8 +19,8 @@
         "s": "ilk yükləmə (büdcə 82, boşluq 0,4 kB); hiss balı 13/14"
       },
       {
-        "b": "76 gün",
-        "s": "rəyin gözlənilir"
+        "b": "build 8",
+        "s": "rədd edilib, Apple-ın mətni lazımdır"
       }
     ],
     "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 99–101). Statuslar 28 dekabr vəziyyətidir."
@@ -275,14 +275,14 @@
       "note": "yalnız sən edə bilərsən",
       "items": [
         {
-          "id": "MM-15",
-          "p": "you",
+          "id": "REJ-8",
+          "p": "p0",
           "own": [
             "stakeholder",
-            "mobile-engineer"
+            "publisher"
           ],
           "day": "bu gün",
-          "t": "Apple müqaviləsi qəbul edildi, build 27 sorğusu 28 dekabrda göndərildi. Build TestFlight-a düşəndə telefonunda yenilə."
+          "t": "Apple-ın rədd mətnini söhbətə yapışdır (App Store Connect → General → App Review). Apple-a cavab yazma, heç nəyi yenidən göndərmə."
         },
         {
           "id": "AUD-Q1 / A2",
@@ -302,6 +302,120 @@
           ],
           "day": "istənilən vaxt",
           "t": "Dörd qərar (defaultlar var): 2★ döşəməsi 1.0-a girsin (bəli), tutum yüksəlişi qalsın (bəli), musiqi (bəli), mağaza kadrları göndərməzdən əvvəl yenidən çəkilsin."
+        }
+      ]
+    },
+    {
+      "title": "App Store yolu",
+      "note": "birinci hədəf",
+      "items": [
+        {
+          "id": "SHOT-27",
+          "p": "p1",
+          "own": [
+            "publisher"
+          ],
+          "day": "növbəti",
+          "t": "10 mağaza kadrını build 27 ilə tutuşdurmaq, dəyişənləri yenidən çəkmək."
+        },
+        {
+          "id": "REL-27",
+          "p": "p1",
+          "own": [
+            "mobile-engineer"
+          ],
+          "day": "bu gün",
+          "t": "Build 27 yüklənib (28 dekabr). Apple-da emaldan keçdiyini təsdiqləmək."
+        },
+        {
+          "id": "SUBMIT-27",
+          "p": "p0",
+          "own": [
+            "mobile-engineer"
+          ],
+          "day": "rədd mətni, telefon yoxlaması və kadrlardan sonra",
+          "t": "Build 27-ni App Review-a göndərmək."
+        },
+        {
+          "id": "ASC-2",
+          "p": "p2",
+          "own": [
+            "mobile-engineer"
+          ],
+          "day": "bağlı",
+          "t": "Apple statusunu yalnız oxuyan sorğu işləyir, build 8-in rəddini o tapdı."
+        },
+        {
+          "id": "SUP-1",
+          "p": "p2",
+          "own": [
+            "publisher"
+          ],
+          "day": "bağlı",
+          "t": "Dəstək səhifəsi 1.0.0-a uyğunlaşdırıldı: bu versiyada alış yoxdur."
+        }
+      ]
+    },
+    {
+      "title": "Marketinq",
+      "note": "göndərişdən sonra",
+      "items": [
+        {
+          "id": "MK-1",
+          "p": "p2",
+          "own": [
+            "publisher",
+            "tech-artist"
+          ],
+          "day": "1.0.1",
+          "t": "TR, sonra RU mağaza mətni və kadrları."
+        },
+        {
+          "id": "MK-2",
+          "p": "p3",
+          "own": [
+            "tech-artist"
+          ],
+          "day": "1.0.1",
+          "t": "App Store üçün 15–25 saniyəlik oyun videosu."
+        },
+        {
+          "id": "MK-3",
+          "p": "p3",
+          "own": [
+            "publisher"
+          ],
+          "day": "tarix seçiləndə",
+          "t": "Apple seçimi (Featuring) üçün müraciət mətni."
+        },
+        {
+          "id": "MK-4 / MK-5",
+          "p": "p3",
+          "own": [
+            "tech-artist",
+            "publisher"
+          ],
+          "day": "mağazada görünəndə",
+          "t": "2 qısa klip və icma üçün paylaşım mətni."
+        },
+        {
+          "id": "MK-6",
+          "p": "p3",
+          "own": [
+            "frontend-engineer"
+          ],
+          "day": "link işləyəndə",
+          "t": "Saytda App Store düyməsi."
+        },
+        {
+          "id": "MK-7",
+          "p": "p3",
+          "own": [
+            "publisher",
+            "stakeholder"
+          ],
+          "day": "4-cü həftədən sonra",
+          "t": "Kiçik Apple Ads sınağı: yalnız büdcəni sən yazandan sonra."
         }
       ]
     },
