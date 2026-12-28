@@ -22,6 +22,6 @@
 #              6.9" set (apple-6.7/en, 1290x2796) is the only one App Store Connect requires
 #   note       free text for the log, at most 200 characters
 #   requested  UTC time of the request, e.g. 2026-10-09T15:30:00Z — change it every time
-action=status
-note=REL-27: has Apple processed build 27? Read only
-requested=2026-12-28T11:10:00Z
+action=metadata
+note=SHOT-27 + REJ-8: build 27 screenshots and review notes with the answers to Guideline 2.1; nothing is submitted
+requested=2026-12-28T13:29:38Z

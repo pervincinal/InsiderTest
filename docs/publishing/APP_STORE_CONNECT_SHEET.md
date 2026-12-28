@@ -197,13 +197,41 @@ Menus, hints, the tutorial, level names and lessons are in English, Azerbaijani,
 | Contact Information → Last Name (Soyad) | **stakeholder fills** |
 | Contact Information → Phone Number (Telefon) | **stakeholder fills** — with the country code, e.g. +994 … |
 | Contact Information → Email (E-poçt) | **stakeholder fills** — a mailbox that is read daily during review (Apple writes there when something is rejected) |
-| Notes (Qeydlər) | **Variant B (default), 1202 chars (2026-10-08, PUB-16: the share-sheet and rating sentences added; rewritten 2026-10-03, PUB-14):** the block below. Variant A (with IAP), 1025 chars: the second block (share-sheet sentence added 2026-10-08; whether 1.0.1 asks for a rating is decided with the `RATING_PROMPT` variable — if it stays unset, add variant B's rating sentence to A as well) |
+| Notes (Qeydlər) | **Variant B (default), 3588 chars (rewritten 2026-12-28 as the answers to Apple's Guideline 2.1 questions on build 8; the field limit is 4000 bytes). Before that 1202 chars (2026-10-08, PUB-16: the share-sheet and rating sentences added; rewritten 2026-10-03, PUB-14):** the block below. Variant A (with IAP), 1025 chars: the second block (share-sheet sentence added 2026-10-08; whether 1.0.1 asks for a rating is decided with the `RATING_PROMPT` variable — if it stays unset, add variant B's rating sentence to A as well) |
 | Attachment (Əlavə fayl) | none |
 
 Notes — variant B (default, no purchases in this version):
 
 ```
-Single-player offline game, no account or sign-in needed, so no demo account is required — all content is reachable without paying. This version contains NO in-app purchases: no products are attached to it and the purchase SDK is never configured. The shop (title screen → SHOP) shows cosmetic skins and gold upgrades only; no purchase UI is reachable — no prices, no product list, no buy or Restore Purchases button. Skins are paid with crystals and Commander upgrades with gold, both earned by playing. The SHARE button on the result card (PAYLAŞ in Azerbaijani) opens the system share sheet with an image created on the device; nothing is uploaded. The app never requests a rating in this version: the StoreKit review API is present in the binary but disabled. Ads are Google AdMob: an interstitial after some result screens (never during play, never in the first five levels) and rewarded videos only on the player's request. The app never requests App Tracking Transparency (there is no NSUserTrackingUsageDescription in Info.plist) and always requests non-personalised ads on iOS, so the IDFA is not used — App Privacy "Tracking" is answered No. The game runs offline; only ads need a connection.
+Answers to App Review's questions (Guideline 2.1, Information Needed), for version 1.0.0.
+
+1. SCREEN RECORDING
+Attached to our reply in App Store Connect. It was captured on a physical iPhone running the latest iOS and starts with launching the app: title screen, level map, one full level, result screen, shop, settings. The game has no account registration, login or account deletion, no user-generated content and no paid content, so there are no such flows to show.
+
+2. PURPOSE AND AUDIENCE
+Tower Clash is a casual single-player strategy game for people who like short puzzle-like battles on a phone. The player connects towers to send soldiers, captures enemy towers and wins the level. It offers a complete strategy game in short levels, played with one thumb, and it works offline. Every level can be won without paying. Violence is mild and cartoon only.
+
+3. HOW TO ACCESS THE MAIN FEATURES
+No login, demo account or sample files are needed.
+- Title screen > PLAY > level map > level 1. Levels 1-4 include a short tutorial.
+- Tap a blue tower, then tap a tower in a straight, open line from it. Soldiers march until you swipe across the stream. Capture every enemy tower to win.
+- Clearing a level opens the next one (50 in total). The Daily Challenge opens after clearing level 16 and the Weekly Challenge after level 32.
+- Title screen > SHOP: skins for crystals and upgrades for gold. Both are earned by playing or by optional rewarded videos; neither can be bought. Tapping the crystal balance shows "Store unavailable on this platform", because purchases are not offered in this version.
+- Title screen > Settings: language, sound, colour-blind palette, reduced motion.
+- SHARE on the result card opens the system share sheet with an image made on the device. Nothing is uploaded.
+
+4. EXTERNAL SERVICES
+- Google AdMob (Google Mobile Ads SDK with Google's consent form, UMP): the only external service used in this version. Interstitials appear after some won levels, never during play and never before the player's sixth win. Rewarded videos play only when the player asks for them.
+- Ads on iOS are always requested as non-personalised. The app never shows the App Tracking Transparency prompt and does not use the IDFA.
+- This version contains NO in-app purchases. The RevenueCat SDK is in the binary for a later version but is never configured, and no purchase screen, price or Restore button can be reached.
+- The StoreKit rating API is present but disabled in this version.
+- There is no authentication service, data provider, analytics service, AI service or game server. Progress is stored on the device. The game runs offline; only ads and the web page with the open-source licences need a connection.
+
+5. REGIONAL DIFFERENCES
+The features and content are the same in all regions. At launch the app is offered in Azerbaijan, Georgia, Kazakhstan and Turkey. The interface is available in English, Azerbaijani, Russian and Turkish; it follows the device language and can be changed in Settings. Which ads are shown depends on Google, and Google's consent form, with a Privacy Options entry in Settings, appears only where Google's SDK reports that it is required.
+
+6. REGULATED INDUSTRY AND THIRD-PARTY MATERIAL
+The app is not in a regulated industry. The artwork, levels, sounds and music were made for this game and are drawn or synthesised by its own code. It contains no licensed characters, brands or other protected third-party material. The two fonts (Fredoka and Nunito, SIL Open Font License) and the open-source libraries are listed under Settings > Licences.
 ```
 
 Notes — variant A (with in-app purchases; use only when the nine products are attached to the version):
@@ -286,7 +314,7 @@ App Store → 1.0.0 shows **Pending Developer Release** → *Release This Versio
    23 copyright (with the placeholder)
    10 SKU
  1025 review notes A                    (limit 4000; 878 before PUB-16)
- 1202 review notes B                    (limit 4000; 943 before PUB-16)
+ 3588 review notes B                    (limit 4000 bytes; 1202 before 2026-12-28)
   472 what's new EN (RELEASE_NOTES v1.0.0) (limit 4000; first-release text since 2026-10-15, PUB-23; re-checked for build 18 2026-10-18, PUB-26, and build 19 2026-10-19, PUB-27, unchanged; 496 with "eight new skins", 2026-10-06)
    45 premium_bundle description EN      (limit 45; 1.0.1)
    45 premium_bundle description AZ      (limit 45; Play translation only)
@@ -355,6 +383,8 @@ Cowork ilə: §10.5-dəki mətni Cowork-a yapışdır. Daxil olmağı özün edi
 5. Purchases move one version on: the IAP version planned as 1.0.1 becomes **1.0.2** (`LAUNCH_CHECKLIST.md` §0d steps 7–9, this sheet's variant A notes, `PLAY_CONSOLE_SHEET.md` §8 read "1.0.2" from then on). Google Play has no release yet, so it simply starts at 1.0.1 (N+1).
 
 ### 10.4 Qol C — Apple build 8-i rədd edib (Rejected / Metadata Rejected)
+
+> **Status 2026-12-28 — this case happened; this note replaces the steps below for build 8.** Apple rejected 1.0.0 (8) under **Guideline 2.1, Information Needed (new app submission)**: no defect named, it asks for a screen recording on a physical iPhone and six answers. The answers are the review notes of §6.4 variant B. The submission is *Unresolved Issues*, and fastlane 2.240.1 refuses `action=submit` while it is (`deliver/submit_for_review.rb`: "A review submission is already in progress"), so **the stakeholder** replies and resubmits in the browser: *Resolve → Reply to App Review* (text + video, *Attach File*) first, then *Edit* on iOS App 1.0.0 once (build 27, check the notes) → *Add for Review → Resubmit to App Review*. Attachments are possible only until the resubmission and each item can be edited once (Apple help, "Manage a submission with unresolved issues"). No `metadata` / `submit` request after that.
 
 **Sən:** Apple-ın məktubu §0b 7-ci addımdakı e-poçta gəlir; mətn həm də App Store Connect → sol menyu **General** → **App Review** → rədd edilmiş göndəriş → mesaj hissəsindədir. Mesajın **mətnini** (Guideline nömrəsi ilə) söhbətə yapışdır — sirr deyil — və yaz **"8 rədd edildi"**. Özün cavab yazma, **Resubmit to App Review** / **Add for Review** basma, build dəyişmə. "Remove from Review" lazım deyil — rədd edilmiş versiya artıq rəydə deyil.
 

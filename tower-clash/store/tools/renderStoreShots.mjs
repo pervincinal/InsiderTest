@@ -596,8 +596,11 @@ const FRAMES = {
   },
 
   // shop on the seeded save (the shop is a full screen, so nothing from the level map overlays it)
+  // SHOT-27: 1.0.0 has no purchases, so the phone hides the Crystals and Bundles tabs; `?store=off` shows
+  // the same shop. The purchase version drops this again.
   shop: async (page, ctx, shot) => {
     await ensureMidSave(page, ctx);
+    await reopen(page, `${URL}${URL.includes('?') ? '&' : '?'}store=off`, ctx.lang);
     await openShop(page, shot.shop);
   },
 };
@@ -631,6 +634,7 @@ async function captureRaw(browser, set, lang) {
   }
   const result = ctx.result;
   if (set.id === IAP_REVIEW_SET && lang === 'en') {
+    await reopen(page, URL, lang); // the store is back on: this frame is the Crystals tab
     await openShop(page, IAP_REVIEW.tab);
     mkdirSync(dirname(IAP_REVIEW.file), { recursive: true });
     await page.screenshot({ path: IAP_REVIEW.file });
@@ -670,6 +674,13 @@ async function seedMidSave(page, lang) {
   if (live.gold !== MID_SAVE.gold || live.crystals !== MID_SAVE.crystals || live.production !== MID_SAVE.upgrades.production) {
     throw new Error(`save seed not applied: live save is ${JSON.stringify(live)}`);
   }
+}
+
+/** Load `url` in the same context (the save stays) and wait for the game to boot. */
+async function reopen(page, url, lang) {
+  await page.goto(url);
+  await page.waitForFunction(() => window.__towerclash?.getScreen() === 'title');
+  await awaitFonts(page, lang);
 }
 
 /** Open the shop on `tab` from the current screen and let the cards / price strings settle. */

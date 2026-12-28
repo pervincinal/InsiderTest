@@ -112,7 +112,7 @@ describe('fastlane/metadata = APP_STORE_CONNECT_SHEET.md variant B', () => {
     expect(codePoints(SHEET_B.promotional)).toBe(133);
     expect(codePoints(SHEET_B.keywords)).toBe(96);
     expect(codePoints(SHEET_B.description)).toBe(3855); // 3858 until 2026-10-28 (PUB-34: "a short lesson"), 3863 until 2026-10-12 (PUB-22: swipe sentence)
-    expect(codePoints(SHEET_B.reviewNotes)).toBe(1202);
+    expect(codePoints(SHEET_B.reviewNotes)).toBe(3588); // 1202 until 2026-12-28 (answers to Apple's 2.1 questions)
     expect(codePoints(SHEET_B.copyright)).toBe(23);
   });
 
@@ -122,7 +122,7 @@ describe('fastlane/metadata = APP_STORE_CONNECT_SHEET.md variant B', () => {
     expect(Buffer.byteLength(meta('en-US/keywords.txt'), 'utf8')).toBeLessThanOrEqual(100);
     expect(codePoints(meta('en-US/promotional_text.txt'))).toBeLessThanOrEqual(170);
     expect(codePoints(meta('en-US/description.txt'))).toBeLessThanOrEqual(4000);
-    expect(codePoints(meta('review_information/notes.txt'))).toBeLessThanOrEqual(4000);
+    expect(Buffer.byteLength(meta('review_information/notes.txt'), 'utf8')).toBeLessThanOrEqual(4000); // Apple counts bytes
     // Keywords: commas without spaces, no duplicates, nothing repeating the app name.
     const words = meta('en-US/keywords.txt').split(',');
     expect(words.every((w) => w === w.trim() && w.length > 0)).toBe(true);
