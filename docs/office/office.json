@@ -1,6 +1,6 @@
 {
   "board": {
-    "title": "Lövhə · 27 dekabr, gün 100",
+    "title": "Lövhə · 28 dekabr, gün 101",
     "stats": [
       {
         "b": "build 27",
@@ -19,11 +19,11 @@
         "s": "ilk yükləmə (büdcə 82, boşluq 0,4 kB); hiss balı 13/14"
       },
       {
-        "b": "75 gün",
+        "b": "76 gün",
         "s": "rəyin gözlənilir"
       }
     ],
-    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 98–100). Statuslar 27 dekabr vəziyyətidir."
+    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 99–101). Statuslar 28 dekabr vəziyyətidir."
   },
   "team": [
     {
@@ -42,11 +42,11 @@
         "build nömrəsi, commit və push"
       ],
       "recent": [
+        "Gün 101: QA-64-ü təyin etdi; zəncir c103 yaşıl.",
         "Gün 100: build 27 sorğu yolunu yenidən yoxladı — hər şey hazırdır, yalnız Apple müqaviləsi gözlənilir.",
-        "Gün 99: QA-63-ü təyin etdi; asılılıq yoxlaması (oyunda 0 zəiflik); Node 24 keçidini build 27-dən sonraya planladı.",
-        "Gün 98: PUB-59-u təyin etdi; bələdçinin 2-ci addımına çatışmayan ikinci skrinşotu əlavə etdi, AI qeydində yamaq sırasını düzəltdi."
+        "Gün 99: QA-63-ü təyin etdi; asılılıq yoxlaması (oyunda 0 zəiflik); Node 24 keçidini build 27-dən sonraya planladı."
       ],
-      "status": "Bu gün işlədi · sabah gün 101 (sakit rejim)"
+      "status": "Bu gün işlədi · sabah gün 102 (sakit rejim)"
     },
     {
       "id": "game-designer",
@@ -161,9 +161,9 @@
         "Bugs bölməsi"
       ],
       "recent": [
+        "Gün 101: QA-64 (sonnet) — həftəlik təkrarlama yoxlaması: 665 run-ın hamısı keçdi, düşüb-təkrarda keçən test yoxdur.",
         "Gün 99: QA-63 (sonnet) — həftəlik CI sağlamlığı: 4 run-ın hamısı ilk cəhddə yaşıl, sürət bazası mərkəzdə.",
-        "Gün 95: DOC-15 (sonnet) — texniki sənədlərdə 3 köhnə fakt düzəldi (WebKit test sayı, build nömrəsi, plan rəqəmləri).",
-        "Gün 94: QA-62 (sonnet) — flake sweep 6: 665 run, hamısı keçdi, təkrar düşən test yoxdur."
+        "Gün 95: DOC-15 (sonnet) — texniki sənədlərdə 3 köhnə fakt düzəldi (WebKit test sayı, build nömrəsi, plan rəqəmləri)."
       ],
       "status": "Bu gün işlədi (sonnet)"
     },
@@ -307,21 +307,21 @@
       ]
     },
     {
-      "title": "Gün 100 — bağlandı (27 dekabr)",
+      "title": "Gün 101 — bağlandı (28 dekabr)",
       "items": [
         {
-          "id": "REL-27-R",
-          "p": "p2",
+          "id": "QA-64",
+          "p": "p3",
           "own": [
-            "producer"
+            "qa-engineer"
           ],
           "day": "bağlı",
-          "t": "Build 27 sorğu yolu hazırdır; son native dəyişiklik 13 dekabr iOS build-i ilə yoxlanıb."
+          "t": "Təkrarlama yoxlaması 7: 665/665, sürət 36/36 normal."
         }
       ]
     },
     {
-      "title": "Gün 101",
+      "title": "Gün 102",
       "items": [
         {
           "id": "CI",
@@ -329,7 +329,7 @@
           "own": [
             "producer"
           ],
-          "day": "gün 101",
+          "day": "gün 102",
           "t": "Sakit rejim: CI izləmə — MM-15 və playtest gözlənilir."
         },
         {
