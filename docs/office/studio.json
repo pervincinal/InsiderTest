@@ -188,30 +188,67 @@
   "order": [
     {
       "game": "tower-clash",
-      "id": "REJ-8",
-      "t": "Apple-ın rədd mətnini oxumaq və cavab yolunu seçmək",
-      "why": "Build 8 rədd edilib, səbəb hələ məlum deyil. Mətn gələnə qədər heç nə təxminlə düzəldilmir.",
+      "id": "DOC-27",
+      "t": "Bələdçidən 40 dəqiqəlik vərəqi çıxarmaq: indi yalnız qutunun 1–10 və 12-ci addımları; 11-ci addım (sıfırlama) vərəqlə birlikdə 1.0.1-ə gedir",
+      "why": "Sən vərəqin 1.0.1-ə keçməsinə 'hə' dedin (28 dekabr). Bələdçi hələ də ≈ 1 saat 10 dəqiqə və vərəqi istəyir. Telefon yoxlamasından əvvəl düzəlməlidir.",
       "own": [
-        "stakeholder",
-        "publisher"
-      ]
-    },
-    {
-      "game": "tower-clash",
-      "id": "SHOT-27",
-      "t": "App Store üçün 10 kadrı build 27 ilə tutuşdurmaq, dəyişənləri yenidən çəkmək",
-      "why": "Yeni göndərişdən əvvəl lazımdır: kadrlar 2 noyabrdandır, görünüş 3–6 noyabrda dəyişib.",
-      "own": [
-        "publisher"
+        "publisher",
+        "game-designer"
       ]
     },
     {
       "game": "tower-clash",
       "id": "AUD-Q1 / A2",
-      "t": "Build 27-ni telefonda yoxlamaq",
-      "why": "Build 27 Apple-da emaldan keçib. Rədd mətnindən sonra başlayır; nəticə yazılmadan mağazaya heç nə göndərilmir.",
+      "t": "Build 27-ni telefonda yoxlamaq: qutunun 1–10 və 12-ci addımları, nəticəni və jurnalı söhbətə yazmaq",
+      "why": "Apple telefonda yoxlama istəyir; nəticə yazılmadan heç nə göndərilmir. Yalnız sən edə bilərsən.",
       "own": [
         "stakeholder"
+      ]
+    },
+    {
+      "game": "tower-clash",
+      "id": "SUP-1b",
+      "t": "Məxfilik səhifəsinə qeyd: iPhone 1.0.0-da alış yoxdur, RevenueCat-ə məlumat getmir (EN + AZ) və test",
+      "why": "Apple-a cavab 'alış yoxdur' deyir, məxfilik səhifəsi isə 'könüllü alışlar' yazır. Rəyçi bu linki açır.",
+      "own": [
+        "publisher"
+      ]
+    },
+    {
+      "game": "tower-clash",
+      "id": "REJ-8 / SUBMIT-27",
+      "t": "Video çəkmək, Apple-a cavab yazmaq, build 27-ni seçib yenidən göndərmək (brauzerdə, §10.4)",
+      "why": "Buraxılışın yeganə yolu budur. Yalnız sən edə bilərsən. SUP-1b canlı olandan sonra.",
+      "own": [
+        "stakeholder"
+      ]
+    },
+    {
+      "game": "tower-clash",
+      "id": "HOLD-101",
+      "t": "Oyunçu sınağından sonraya saxlanmış 19 işi 1.0.1 bölməsinə köçürmək; 1.0.0 = build 27, dəyişmədən",
+      "why": "Vərəq 1.0.1-dədirsə, ondan asılı qərarlar da oradadır. Hər dəyişiklik yeni build və yeni telefon yoxlaması deməkdir.",
+      "own": [
+        "producer",
+        "game-designer"
+      ]
+    },
+    {
+      "game": "tower-clash",
+      "id": "ASC-status",
+      "t": "App Store statusunu bir dəfə oxumaq — yalnız sən 'göndərdim' yazandan və ya Apple məktubundan sonra",
+      "why": "Sənin cavabın olmadan Apple heç nəyi dəyişmir.",
+      "own": [
+        "mobile-engineer"
+      ]
+    },
+    {
+      "game": "tower-clash",
+      "id": "QA-35-R4",
+      "t": "Donma qeydinə qrafika və brauzer prosesinin vəziyyətini əlavə etmək (yalnız test aləti)",
+      "why": "Donma 28 dekabrda yenidən oldu; 1.0.1 build-ində CI-ı dayandıra bilər. Yayım yollarına toxunmur.",
+      "own": [
+        "qa-engineer"
       ]
     },
     {
@@ -243,18 +280,51 @@
         "publisher",
         "stakeholder"
       ]
-    },
-    {
-      "game": "tower-clash",
-      "id": "QA-35-R4",
-      "t": "Donma qeydinə brauzerin qrafika prosesinin vəziyyətini əlavə etmək",
-      "why": "Yayımı bloklamır, ona görə sondadır.",
-      "own": [
-        "qa-engineer"
-      ]
     }
   ],
   "decisions": [
+    {
+      "date": "29 dekabr",
+      "kind": "order",
+      "t": "Bu gün: əvvəl bələdçi, sonra məxfilik səhifəsi, sonra sənin telefon yoxlaman və yenidən göndərişin",
+      "why": "Vərəqi 1.0.1-ə köçürdün. Bələdçi hələ onu istəyir. Məxfilik səhifəsi Apple-a cavabla ziddiyyət təşkil edir."
+    },
+    {
+      "date": "29 dekabr",
+      "kind": "order",
+      "t": "1.0.0 = build 27, dəyişmədən; sınaqdan sonrakı bütün dəyişikliklər 1.0.1-də",
+      "why": "Hər dəyişiklik yeni build və yeni yoxlama deməkdir. Vərəqdən asılı işlər onunla gedir."
+    },
+    {
+      "date": "29 dekabr",
+      "kind": "order",
+      "t": "11-ci addım (sıfırlama) hələ edilmir",
+      "why": "Sıfırlama açıq səviyyələri bağlayır və 1.0.1 vərəqini çətinləşdirir."
+    },
+    {
+      "date": "29 dekabr",
+      "kind": "stop",
+      "t": "App Store statusu yalnız sənin addımından sonra oxunur, hər sakit gün yox",
+      "why": "Cavabı Apple yox, sən gözləyirsən (§10.4)."
+    },
+    {
+      "date": "29 dekabr",
+      "kind": "stop",
+      "t": "Heyvanların Səsi bu sessiyada iş almır",
+      "why": "Kodu ayrı məxfi repozitoriyadadır; burada onun faylı yoxdur."
+    },
+    {
+      "date": "29 dekabr",
+      "kind": "no-hire",
+      "t": "Yeni agent götürülmür",
+      "why": "Bütün açıq işlərin sahibi var; qalanları səni və ya Apple-ı gözləyir."
+    },
+    {
+      "date": "29 dekabr",
+      "kind": "order",
+      "t": "monetization-designer və ai-engineer istirahətdədir",
+      "why": "30 gündən çoxdur Tower Clash-da işləri yoxdur; ai-engineer-in işi 1.0.1-də qayıdır."
+    },
     {
       "date": "28 dekabr",
       "kind": "order",
@@ -284,48 +354,6 @@
       "kind": "order",
       "t": "İş yoxdursa, iş uydurulmur",
       "why": "Açıq işlər səni və ya Apple-ı gözləyəndə yalnız CI və Apple statusu yoxlanır."
-    },
-    {
-      "date": "28 dekabr",
-      "kind": "no-hire",
-      "t": "Marketinq agenti götürülmür",
-      "why": "Mağaza mətnləri və kadrlar publisher-in işidir."
-    },
-    {
-      "date": "28 dekabr",
-      "kind": "no-hire",
-      "t": "Flutter mühəndisi götürülmür",
-      "why": "Oyun yazılıb, testləri keçir. Qalan işlər yükləmə, mağaza və yoxlamadır, bunu mobil mühəndis apara bilər. Yeni Flutter funksiyaları planlansa, yenidən baxılar."
-    },
-    {
-      "date": "28 dekabr",
-      "kind": "no-hire",
-      "t": "Səs üzrə agent götürülmür",
-      "why": "Açıq iş adların insan tərəfindən dinlənməsidir, bunu agent əvəz etmir. Problem çıxsa, əvvəl tech artist baxsın."
-    },
-    {
-      "date": "28 dekabr",
-      "kind": "order",
-      "t": "Birinci iş Heyvanların Səsi-nin ehtiyat nüsxəsidir",
-      "why": "Qırmızı testi sonra da düzəltmək olar, itmiş layihəni yox."
-    },
-    {
-      "date": "28 dekabr",
-      "kind": "order",
-      "t": "Bu həftə əsas iş Heyvanların Səsi-ni App Store-a hazırlamaqdır",
-      "why": "Tower Clash-da kod işi az qalıb: build növbədədir, sonrası telefon yoxlamasıdır."
-    },
-    {
-      "date": "28 dekabr",
-      "kind": "order",
-      "t": "CI yaşıl olmayana qədər Tower Clash mağazaya göndərilmir",
-      "why": "52266543685 nömrəli CI run-da bir e2e testi düşmüşdü, təkrarda yaşıl oldu. TestFlight build-i yoxlama üçündür, mağaza ayrı addımdır."
-    },
-    {
-      "date": "28 dekabr",
-      "kind": "stop",
-      "t": "Tower Clash-ın yerli təkrarlama yoxlamaları dayandırılır",
-      "why": "665 run-ın hamısı keçdi, amma elə həmin gün CI-da donma oldu. Yerli təkrar bu xətanı tutmur."
     }
   ]
 }

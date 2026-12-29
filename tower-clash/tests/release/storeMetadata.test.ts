@@ -386,6 +386,11 @@ describe('workflows start only from the request files', () => {
       const section = page.slice(page.indexOf(heading), page.indexOf('<ol>', page.indexOf(heading)));
       expect(section).toContain(note);
     }
+    // SUP-1b: the privacy policy's Part B (mobile apps) opens with the same note, before its short version.
+    const privacy = readFileSync(join(ROOT, 'public/privacy.html'), 'utf8');
+    for (const [heading, note] of [['<h3 id="en-b">', 'Version 1.0.0 for iPhone has no in-app purchases.</strong> It sells nothing, shows no price and no Restore button, and sends no data to RevenueCat'], ['<h3 id="az-b">', 'iPhone üçün 1.0.0 versiyasında tətbiqdaxili alış yoxdur.</strong> Bu versiya heç nə satmır, qiymət və bərpa düyməsi göstərmir və RevenueCat-ə heç bir məlumat göndərmir']] as const) {
+      expect(privacy.slice(privacy.indexOf(heading), privacy.indexOf('<p class="short">', privacy.indexOf(heading)))).toContain(note);
+    }
   });
 
   it('ASC-2: action=status only reads — its lane sends GET requests and the upload step is skipped', () => {

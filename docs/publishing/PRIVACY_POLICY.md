@@ -5,7 +5,7 @@
 Tower Clash exists in two forms, and they handle data differently. Please read the section for the version you use:
 
 - **Part A — Web / PWA version** (played in a browser or installed from the browser to the home screen): stores progress on your device only; no ads, no purchases, no network calls after loading.
-- **Part B — Mobile app versions** (installed from Google Play or the Apple App Store, package `com.pervincinal.towerclash`): the same game, plus optional in-app purchases and advertising, which involve two service providers (Google AdMob and RevenueCat).
+- **Part B — Mobile app versions** (installed from Google Play or the Apple App Store, package `com.pervincinal.towerclash`): the same game, plus optional in-app purchases and advertising, which involve two service providers (Google AdMob and RevenueCat). Version 1.0.0 for iPhone has no purchases and uses only Google AdMob (see the note at the top of Part B).
 
 This page is hosted publicly (planned address: `https://pervincinal.github.io/InsiderTest/privacy.html`) and linked from both store listings. Version history: 1.0 (2026-09-13, web-only wording); 2.0 (2026-09-13, adds Part B for the store apps); 2.1 (2026-09-14, iOS: no tracking prompt, non-personalised ads only); 2.2 (2026-11-01, adds "Diagnostics (optional)": an off-by-default log kept on the device only).
 
@@ -30,6 +30,8 @@ This page is hosted publicly (planned address: `https://pervincinal.github.io/In
 - The share image (SHARE on the result card) is created on the device and leaves it only through the system share sheet or a download when the player chooses; nothing is uploaded by the game.
 
 ### Part B — Mobile app versions (Google Play, App Store)
+
+**Version 1.0.0 for iPhone has no in-app purchases.** It sells nothing, shows no price and no Restore button, and sends no data to RevenueCat: the purchase SDK is inside the app for a later version but is never started. The only service provider this version uses is Google AdMob (B.2). Purchases may arrive in a later version; this policy will be updated before that version ships. Everything below about purchases and RevenueCat applies only to a version that offers purchases.
 
 **The short version.** The mobile apps store your progress on your device, exactly like the web version. The share image (SHARE on the result card) is created on the device and leaves it only through the system share sheet, or into your Photos if you pick "Save Image" there; the app never reads your photo library. In addition they can show advertisements (Google AdMob) and sell optional in-app purchases (processed by Google Play or the App Store, with RevenueCat keeping track of what you own). For this, two things leave your device: an **advertising identifier** for ads, and **purchase receipts** for purchases. The game itself never asks for your name, e-mail, phone number or any account.
 
@@ -113,7 +115,7 @@ The game has an optional diagnostics log. It is **off by default**; nothing is r
 
 If a future version changes what is collected (for example online leaderboards), this page is updated before that version ships and the version number and "last updated" date change. Material changes for the mobile apps are also summarised in the store "What's new" text.
 
-Changelog: 2.2 (2026-11-01) — new section "Diagnostics (optional)": an off-by-default log of finished levels, kept only on the device, never transmitted, copied by hand if the player chooses; Part A and B.4 point to it; the no-analytics and no-tracking statements are unchanged. 2.1 (2026-09-14) — the iOS app never asks for tracking permission (Apple's App Tracking Transparency prompt was removed) and always requests non-personalised ads; B.2, B.6 and B.7 re-worded accordingly. 2.0 (2026-09-13) — Part B (mobile apps: ads, purchases, RevenueCat) added. 1.0 (2026-09-13) — first version, web only.
+Changelog: 2.2, note of 2026-12-29 (no version change; nothing collected changes) — a note at the top of Part B: version 1.0.0 for iPhone has no purchases and sends no data to RevenueCat. 2.2 (2026-11-01) — new section "Diagnostics (optional)": an off-by-default log of finished levels, kept only on the device, never transmitted, copied by hand if the player chooses; Part A and B.4 point to it; the no-analytics and no-tracking statements are unchanged. 2.1 (2026-09-14) — the iOS app never asks for tracking permission (Apple's App Tracking Transparency prompt was removed) and always requests non-personalised ads; B.2, B.6 and B.7 re-worded accordingly. 2.0 (2026-09-13) — Part B (mobile apps: ads, purchases, RevenueCat) added. 1.0 (2026-09-13) — first version, web only.
 
 ### Contact
 
@@ -127,7 +129,7 @@ Data controller: Parvin Yusifli, Baku, Azerbaijan (the person or company that pu
 Tower Clash iki formada mövcuddur və onlar məlumatla fərqli davranır. İstifadə etdiyiniz versiyaya aid hissəni oxuyun:
 
 - **A hissəsi — Veb / PWA versiyası** (brauzerdə oynanır və ya brauzerdən ana ekrana quraşdırılır): irəliləyiş yalnız cihazınızda saxlanılır; reklam, alış və yükləndikdən sonra şəbəkə sorğusu yoxdur.
-- **B hissəsi — Mobil tətbiq versiyaları** (Google Play və ya Apple App Store-dan quraşdırılır, paket `com.pervincinal.towerclash`): eyni oyun, üstəgəl könüllü tətbiqdaxili alışlar və reklamlar; bunlar iki xidmət təminatçısını (Google AdMob və RevenueCat) əhatə edir.
+- **B hissəsi — Mobil tətbiq versiyaları** (Google Play və ya Apple App Store-dan quraşdırılır, paket `com.pervincinal.towerclash`): eyni oyun, üstəgəl könüllü tətbiqdaxili alışlar və reklamlar; bunlar iki xidmət təminatçısını (Google AdMob və RevenueCat) əhatə edir. iPhone üçün 1.0.0 versiyasında alış yoxdur, yalnız Google AdMob işlənir (B hissəsinin əvvəlindəki qeydə baxın).
 
 Bu səhifə açıq şəkildə yerləşdirilir (planlaşdırılan ünvan: `https://pervincinal.github.io/InsiderTest/privacy.html`) və hər iki mağaza səhifəsindən link verilir. Versiya tarixçəsi: 1.0 (13.09.2026, yalnız veb); 2.0 (13.09.2026, mağaza tətbiqləri üçün B hissəsi əlavə olunub); 2.1 (14.09.2026, iOS: izləmə sorğusu yoxdur, yalnız fərdiləşdirilməmiş reklam); 2.2 (01.11.2026, "Diaqnostika (könüllü)" əlavə olunub: standart olaraq söndürülmüş, yalnız cihazda saxlanılan jurnal).
 
@@ -148,6 +150,8 @@ Bu səhifə açıq şəkildə yerləşdirilir (planlaşdırılan ünvan: `https:
 - Paylaşma şəkli (nəticə kartındakı PAYLAŞ) cihazda yaradılır və yalnız oyunçu seçəndə sistemin paylaşma pəncərəsi və ya yükləmə ilə cihazdan çıxır; oyun özü heç nə yükləmir.
 
 ### B hissəsi — Mobil tətbiq versiyaları (Google Play, App Store)
+
+**iPhone üçün 1.0.0 versiyasında tətbiqdaxili alış yoxdur.** Bu versiya heç nə satmır, qiymət və bərpa düyməsi göstərmir və RevenueCat-ə heç bir məlumat göndərmir: alış SDK-sı sonrakı versiya üçün tətbiqin içindədir, amma heç vaxt işə salınmır. Bu versiyanın işlətdiyi yeganə xidmət təminatçısı Google AdMob-dur (B.2). Alışlar sonrakı versiyada gələ bilər; o versiya çıxmazdan əvvəl bu siyasət yenilənəcək. Aşağıda alışlar və RevenueCat haqqında yazılanların hamısı yalnız alış təklif edən versiyaya aiddir.
 
 **Qısa versiya.** Mobil tətbiqlər irəliləyişinizi veb versiyası kimi cihazınızda saxlayır. Paylaşma şəkli (nəticə kartındakı PAYLAŞ) cihazda yaradılır və cihazdan yalnız sistemin paylaşma pəncərəsi ilə, ya da orada "Şəkli saxla" seçsəniz Foto-lara çıxır; tətbiq foto kitabxananızı heç vaxt oxumur. Əlavə olaraq reklam göstərə bilər (Google AdMob) və könüllü tətbiqdaxili alışlar təklif edir (ödənişi Google Play və ya App Store aparır, RevenueCat isə nəyə sahib olduğunuzu yadda saxlayır). Bunun üçün cihazınızdan iki şey çıxır: reklamlar üçün **reklam identifikatoru** və alışlar üçün **alış qəbzləri**. Oyun özü heç vaxt adınızı, e-poçtunuzu, telefon nömrənizi və ya hesab istəmir.
 
@@ -231,7 +235,7 @@ Oyunda könüllü diaqnostika jurnalı var. O, **standart olaraq söndürülüb*
 
 Gələcək versiya toplananları dəyişsə (məsələn, onlayn liderlər cədvəli), həmin versiya çıxmazdan əvvəl bu səhifə yenilənir, versiya nömrəsi və "son yenilənmə" tarixi dəyişir. Mobil tətbiqlər üçün əhəmiyyətli dəyişikliklər mağazanın "Yeniliklər" mətnində də qeyd olunur.
 
-Dəyişikliklər tarixçəsi: 2.2 (01.11.2026) — yeni "Diaqnostika (könüllü)" bölməsi: standart olaraq söndürülmüş, bitmiş səviyyələrin jurnalı; yalnız cihazda saxlanılır, heç vaxt ötürülmür, oyunçu istəsə əllə kopyalanır; A hissəsi və B.4 ona istinad edir; analitika yoxdur və izləmə yoxdur ifadələri dəyişməyib. 2.1 (14.09.2026) — iOS tətbiqi heç vaxt izləmə icazəsi istəmir (Apple-ın App Tracking Transparency sorğusu çıxarılıb) və həmişə fərdiləşdirilməmiş reklam sorğusu göndərir; B.2, B.6 və B.7 buna uyğun yenidən yazılıb. 2.0 (13.09.2026) — B hissəsi (mobil tətbiqlər: reklam, alışlar, RevenueCat) əlavə olunub. 1.0 (13.09.2026) — ilk versiya, yalnız veb.
+Dəyişikliklər tarixçəsi: 2.2, 29.12.2026 qeydi (versiya dəyişmir; toplananlar dəyişmir) — B hissəsinin əvvəlində qeyd: iPhone üçün 1.0.0 versiyasında alış yoxdur və RevenueCat-ə heç bir məlumat getmir. 2.2 (01.11.2026) — yeni "Diaqnostika (könüllü)" bölməsi: standart olaraq söndürülmüş, bitmiş səviyyələrin jurnalı; yalnız cihazda saxlanılır, heç vaxt ötürülmür, oyunçu istəsə əllə kopyalanır; A hissəsi və B.4 ona istinad edir; analitika yoxdur və izləmə yoxdur ifadələri dəyişməyib. 2.1 (14.09.2026) — iOS tətbiqi heç vaxt izləmə icazəsi istəmir (Apple-ın App Tracking Transparency sorğusu çıxarılıb) və həmişə fərdiləşdirilməmiş reklam sorğusu göndərir; B.2, B.6 və B.7 buna uyğun yenidən yazılıb. 2.0 (13.09.2026) — B hissəsi (mobil tətbiqlər: reklam, alışlar, RevenueCat) əlavə olunub. 1.0 (13.09.2026) — ilk versiya, yalnız veb.
 
 ### Əlaqə
 
