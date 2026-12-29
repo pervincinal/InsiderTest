@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { HUNG_PROBE_MS, armDebugger, expectScreen } from './helpers/screenPoll';
-import type { RendererProbe, StackProbe } from './helpers/screenPoll';
-import { boot, expectLoopCameBack, expectSpinning, failingDump, r2Line, spinEveryFrame, wait } from './helpers/stallSelftest';
+import { CPU_SAMPLE_GAP_MS, HUNG_PROBE_MS, armDebugger, expectScreen } from './helpers/screenPoll';
+import type { RendererProbe, StackProbe, ThreadsProbe } from './helpers/screenPoll';
+import { boot, expectBrowserRead, expectLoopCameBack, expectSpinning, failingDump, r2Line, spinEveryFrame, wait } from './helpers/stallSelftest';
 import type { Win } from './helpers/stallSelftest';
 
 /*
@@ -25,6 +25,10 @@ import type { Win } from './helpers/stallSelftest';
  * e2e/helpers/stallSelftest.ts, because e2e/stallDumpNoTrace.spec.ts runs the every-frame case with
  * `trace: 'off'` (a worker option: Playwright 1.47 refuses it inside a describe, so it is a file of its own).
  * Both files: `QA35_DUMP_SELFTEST=1 npx playwright test --project=chromium e2e/stallDump` (8 tests).
+ *
+ * QA-35-R4: every hung case also checks `renderer.others` (the browser process, and in the blocked case the GPU
+ * process, over the same window); the blocked case checks `threads` (Linux: the renderer's main thread asleep (S),
+ * the GPU process's threads read, `threads.reading`), the spinning cases that `threads` was not read.
  */
 
 const SELFTEST = process.env.QA35_DUMP_SELFTEST === '1';
@@ -48,6 +52,7 @@ if (SELFTEST) {
       expect(dump.lastAnswer?.msBeforeTimeout ?? 9e9).toBeLessThan(1_500);
       expect('renderer' in dump).toBe(false);
       expect('stack' in dump).toBe(false);
+      expect('threads' in dump).toBe(false); // QA-35-R4: nothing new on a page that answers
       expect('hungProbeMs' in dump).toBe(false);
     });
 
@@ -160,7 +165,7 @@ if (SELFTEST) {
       expectLoopCameBack(expectSpinning(dump));
     });
 
-    test('a main thread blocked outside JS (a sync XHR nobody answers): hung, renderer blocked, not in JS, no stack', async ({ page }) => {
+    test('a main thread blocked outside JS (a sync XHR nobody answers): hung, renderer blocked, not in JS, no stack; browser / GPU cpu and the main thread asleep (QA-35-R4)', async ({ page }) => {
       await boot(page);
       await expectScreen(page, 'title');
       await page.route('**/qa35-never-answered', () => undefined); // held: neither fulfilled nor aborted
@@ -178,12 +183,36 @@ if (SELFTEST) {
       expect(dump.hung).toBe(true);
       expect(dump.hungProbeMs ?? 9e9).toBeLessThanOrEqual(HUNG_PROBE_MS + 100);
       expect(typeof dump.renderer, `renderer probe: ${JSON.stringify(dump.renderer)}`).toBe('object');
-      expect((dump.renderer as RendererProbe).verdict).toBe('blocked');
+      const renderer = dump.renderer as RendererProbe;
+      expect(renderer.verdict).toBe('blocked');
       expect(typeof dump.stack, `stack probe: ${JSON.stringify(dump.stack)}`).toBe('object');
       const stack = dump.stack as StackProbe;
       expect(stack.inJs).toBe(false);
       expect(stack.terminations).toBeUndefined();
       expect(stack.frames).toEqual([]);
+      // QA-35-R4: the browser and GPU processes over the same window, and (Linux) the renderer's thread states.
+      const others = expectBrowserRead(renderer);
+      const gpu = others.find((o) => /gpu/i.test(o.type));
+      expect(gpu, `a GPU process in others: ${JSON.stringify(others)}`).toBeDefined();
+      expect(gpu?.cpuMs.every((c) => typeof c === 'number')).toBe(true);
+      expect(typeof gpu?.coreShare).toBe('number');
+      if (process.platform === 'linux') {
+        expect(typeof dump.threads, `threads probe: ${JSON.stringify(dump.threads)}`).toBe('object');
+        const threads = dump.threads as ThreadsProbe;
+        expect(threads.gapMs).toBeGreaterThanOrEqual(CPU_SAMPLE_GAP_MS - 50);
+        const main = threads.processes.find((p) => p.role === 'renderer' && renderer.processes.some((r) => r.pid === p.pid));
+        expect(main?.error).toBeUndefined();
+        // The sync XHR's main thread sleeps on an event (S) and burns (almost) nothing — "waiting", not descheduled.
+        expect(main?.main?.state).toBe('S');
+        expect(main?.main?.cpuMs ?? 9e9).toBeLessThan(threads.gapMs / 10);
+        expect(main?.threads[0]).toMatch(new RegExp(`^${main?.pid}\\* \\S+ S `));
+        expect(main?.threads.length ?? 0).toBeGreaterThan(1);
+        expect(threads.processes.filter((p) => p.role === 'gpu').map((p) => p.pid)).toEqual([gpu?.pid]);
+        expect(threads.processes.find((p) => p.role === 'gpu')?.main?.state).toMatch(/^[RSD]$/);
+        expect(threads.reading).toContain(`renderer ${main?.pid} main thread: waiting — sleeping (S) in `);
+        expect(threads.reading).toMatch(new RegExp(`GPU process ${gpu?.pid}: \\d\\.\\d\\d of a core, main thread `));
+        expect(threads.reading).toMatch(/browser \d+: \d\.\d\d of a core/);
+      }
     });
   });
 }

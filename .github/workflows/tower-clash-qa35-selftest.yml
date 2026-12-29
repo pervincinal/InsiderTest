@@ -14,7 +14,7 @@ name: tower-clash-qa35-selftest
 #     never be started from here. The push that adds this file is the one run QA-35-R2 asks for; to ask for
 #     another, change the `requested:` line below and push. tower-clash-ci.yml does not list this path, so such
 #     a commit starts nothing else, and no push under tower-clash/** starts this workflow.
-# requested: 2026-12-13T00:00:00Z (REV-0u: the probe's terminate / confirm loop changed; both self-test files, 24 lines)
+# requested: 2026-12-29T00:00:00Z (QA-35-R4: browser / GPU process CPU and /proc thread states in the dump; both self-test files, 24 lines)
 #
 # No secrets, read-only token. The job is the `e2e` shard job of tower-clash-ci.yml (same image, setup-node,
 # npm ci, build; the image rules are in the note above that job: the tag MUST equal the `@playwright/test`

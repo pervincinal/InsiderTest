@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { CPU_SAMPLE_GAP_MS, HUNG_PROBE_MS, TERMINATE_ROUNDS, expectScreen } from './screenPoll';
-import type { RendererProbe, ScreenStallDump, StackProbe } from './screenPoll';
+import type { ProcessCpuDelta, RendererProbe, ScreenStallDump, StackProbe } from './screenPoll';
 
 /*
  * What the two stall-dump self-test files share (QA-35-R1 / R2 / R3): e2e/stallDump.spec.ts (the config's
@@ -43,7 +43,23 @@ export function r2Line(page: Page, label: string, dump: ScreenStallDump, tookMs:
       ? 'absent'
       : typeof r === 'string'
         ? `UNREAD(${r})`
-        : `${r.verdict} maxCoreShare=${Math.max(...r.processes.map((p) => p.coreShare ?? 0), 0).toFixed(2)} gapMs=${r.gapMs} processes=${r.processes.length} matched=${JSON.stringify(r.matched)}`;
+        : `${r.verdict} maxCoreShare=${Math.max(...r.processes.map((p) => p.coreShare ?? 0), 0).toFixed(2)} gapMs=${r.gapMs} processes=${r.processes.length} matched=${JSON.stringify(r.matched)} others=${
+            r.others ? r.others.map((o) => `${o.type.replace(/\s+/g, '_')}:${o.pid}=${o.coreShare === null ? '?' : o.coreShare.toFixed(2)}`).join(',') || 'none' : '-'
+          }`;
+  // QA-35-R4: each read process's main thread (state / wait channel / syscall, CPU and run-queue wait over the window).
+  const th = dump.threads;
+  const threads =
+    th === undefined
+      ? 'absent'
+      : typeof th === 'string'
+        ? `none(${th})`
+        : `gapMs=${th.gapMs} ${th.processes
+            .map((p) => {
+              const m = p.main;
+              const main = m ? `${[m.state, m.wchan, m.syscall].filter(Boolean).join('/')} cpu+${m.cpuMs ?? '?'}ms runq+${m.runqMs ?? '?'}ms` : '?';
+              return `${p.role}:${p.pid} main=${main} threads=${p.threads.length}${p.error ? ` error=${JSON.stringify(p.error)}` : ''}`;
+            })
+            .join(' ')}`;
   const s = dump.stack;
   const stack =
     s === undefined
@@ -52,7 +68,7 @@ export function r2Line(page: Page, label: string, dump: ScreenStallDump, tookMs:
         ? `UNREAD(${s})`
         : `inJs=${s.inJs} armed=${s.armed} answeredAfterMs=${s.answeredAfterMs} terminations=${s.terminations ?? '-'} recovered=${s.recovered ?? '-'} afterTerminate=${s.afterTerminate ? 'sampled' : '-'} frames=${s.frames.length}/${s.totalFrames} top=${s.frames[0] ?? '-'}`;
   console.log(
-    `[qa35-r2] ${browser?.browserType().name() ?? '?'}=${browser?.version() ?? '?'} case=${label} tookMs=${tookMs} hung=${dump.hung} hungProbeMs=${dump.hungProbeMs ?? '-'} answers=${dump.lastAnswer?.answers ?? '-'}/${dump.lastAnswer?.asked ?? '-'} | renderer: ${renderer} | stack: ${stack}`,
+    `[qa35-r2] ${browser?.browserType().name() ?? '?'}=${browser?.version() ?? '?'} case=${label} tookMs=${tookMs} hung=${dump.hung} hungProbeMs=${dump.hungProbeMs ?? '-'} answers=${dump.lastAnswer?.answers ?? '-'}/${dump.lastAnswer?.asked ?? '-'} | renderer: ${renderer} | threads: ${threads} | stack: ${stack}`,
   );
 }
 
@@ -69,11 +85,23 @@ export function expectSpinning(dump: ScreenStallDump): StackProbe {
   expect(renderer.gapMs).toBeGreaterThanOrEqual(CPU_SAMPLE_GAP_MS - 50);
   expect(renderer.processes.length).toBeGreaterThanOrEqual(1);
   expect(Math.max(...renderer.processes.map((p) => p.coreShare ?? 0))).toBeGreaterThanOrEqual(0.5);
+  // QA-35-R4: the other processes come with every reading; thread states only on a blocked one.
+  expectBrowserRead(renderer);
+  if (process.platform === 'linux') expect(dump.threads).toMatch(/^not read: renderer spinning /);
   expect(typeof dump.stack, `stack probe: ${JSON.stringify(dump.stack)}`).toBe('object');
   const stack = dump.stack as StackProbe;
   expect(stack.inJs).toBe(true);
   expect(stack.frames.length).toBeLessThanOrEqual(15);
   return stack;
+}
+
+/** QA-35-R4: the browser process is in `renderer.others`, read at both ends of the window; returns `others`. */
+export function expectBrowserRead(renderer: RendererProbe): ProcessCpuDelta[] {
+  const others = renderer.others ?? [];
+  expect(others[0]?.type, `others: ${JSON.stringify(others)}`).toBe('browser');
+  expect(others[0]?.cpuMs.every((c) => typeof c === 'number')).toBe(true);
+  expect(typeof others[0]?.coreShare).toBe('number');
+  return others;
 }
 
 /** A rAF callback that re-arms itself BEFORE it spins (unlike the game's frame): the hang is back on every frame. */

@@ -1,3 +1,4 @@
+import { readFile, readdir } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import type { Browser, CDPSession, Page } from '@playwright/test';
 
@@ -78,6 +79,23 @@ import type { Browser, CDPSession, Page } from '@playwright/test';
  * has; any other browser (the webkit-iphone project) gets `skipped: …` strings. On `hung` the base dump is
  * also printed to stdout before the probe starts: a 75 s poll + 5 s evaluate + up to 5 s of probe is close
  * to the 90 s test budget, and a test timeout would otherwise take the whole failure message with it.
+ *
+ * QA-35-R4 (2026-12-29): CI run 52266543685 read `blocked` (renderer cpuTime 3030 → 3040 ms in 1002 ms, no answer to
+ * `Debugger.pause`) and could say no more: what does a main thread that is not in JS wait on? Two more readings,
+ * both inside the same `hung`-only probe, read-only, nothing on a healthy test:
+ *   - `renderer.others` (`hung` only): the browser, GPU and every other non-renderer process over the SAME two
+ *     `SystemInfo.getProcessInfo` reads (the answers always carried them; R1 kept only `renderer`) — a GPU process
+ *     at a full core while the renderer is flat says "waiting on a busy GPU process"; everything flat says nothing
+ *     is working for it.
+ *   - `threads` (`hung` + `blocked` + Linux only): `/proc/<pid>/task/<tid>/{stat,wchan,syscall,schedstat}` of the
+ *     renderer(s) and the GPU process, snapshotted right after each of the two CPU reads (the second only once the
+ *     verdict is `blocked`). Per thread: state letter (R running / S sleeping / D uninterruptible / T stopped),
+ *     the kernel wait channel and the syscall it sits in (where readable), and over the window its CPU and its
+ *     run-queue wait (schedstat). The main thread (tid = pid, marked `*`) is the one that matters: S in a futex →
+ *     waiting on a lock / an event (a sync IPC reply is awaited that way); S in poll / epoll → its message loop
+ *     is idle; R with run-queue wait ≈ the window → descheduled (starved runner); D → stuck in the kernel.
+ *     `threads.reading` puts that next to the GPU / browser numbers. Each snapshot is capped at `PROC_READ_MS`; a
+ *     file the kernel will not show (wchan / syscall need ptrace access) is left out of its line, not an error.
  */
 
 /** Longest the dump's `page.evaluate` may take before the dump reports a hung main thread instead. */
@@ -122,6 +140,12 @@ export const RECOVERY_CONFIRM_GAP_MS = 100;
 export const RECOVERY_CONFIRM_WAIT_MS = 400;
 /** `armDebugger`: longest wait for `Debugger.enable` on a healthy page. */
 const ARM_MS = 1_000;
+/** QA-35-R4: longest one `/proc/<pid>/task` snapshot of one process may take (a readdir + four small files per thread). */
+export const PROC_READ_MS = 250;
+/** QA-35-R4: renderer processes whose threads are read (a one-page context has one; the rest are listed by cpuTime only). */
+export const THREAD_RENDERERS = 2;
+/** QA-35-R4: USER_HZ — `/proc/…/stat` utime / stime are in 1/100 s on every Linux ABI. */
+const MS_PER_TICK = 10;
 
 export interface ExpectScreenOptions {
   /** Poll timeout in ms (Playwright's `expect.timeout`, 15 s, when omitted — exactly as `expect.poll`). */
@@ -175,6 +199,65 @@ export interface RendererProbe {
   matched: string;
   processes: RendererProcessDelta[];
   note?: string;
+  /**
+   * QA-35-R4: every non-renderer process of the browser over the same two reads — `browser`, the GPU process,
+   * utilities (network service, storage, …) — browser first, then GPU, then by pid.
+   */
+  others?: ProcessCpuDelta[];
+}
+
+/** QA-35-R4: a non-renderer process over the two `getProcessInfo` reads (`type` as Chromium names it). */
+export interface ProcessCpuDelta extends RendererProcessDelta {
+  type: string;
+}
+
+/** QA-35-R4: one thread as `/proc/<pid>/task/<tid>/…` shows it at one snapshot. */
+export interface ThreadSample {
+  tid: number;
+  comm: string;
+  /** stat's state letter: R running / S sleeping / D uninterruptible / T, t stopped / Z, X dead (`?` unreadable). */
+  state: string;
+  /** utime + stime in ms (10 ms resolution); null when stat was unreadable. */
+  cpuMs: number | null;
+  /** schedstat: ns on a CPU / ns runnable but waiting on the run queue (null without schedstat). */
+  runNs: number | null;
+  waitNs: number | null;
+  /** The kernel function it sleeps in (null: running, or not shown without ptrace access). */
+  wchan: string | null;
+  /** The syscall it is in (`futex`, `#n` unnamed, `running`, `none`); null when not shown. */
+  syscall: string | null;
+}
+
+/** QA-35-R4: the main thread (tid = pid) of one process over the window. */
+export interface MainThread {
+  state: string;
+  wchan: string | null;
+  syscall: string | null;
+  /** CPU used in the window (schedstat when there, else stat's ticks); null when not in both snapshots. */
+  cpuMs: number | null;
+  /** Run-queue wait in the window (schedstat only): runnable but not given a CPU. */
+  runqMs: number | null;
+}
+
+/** QA-35-R4: one process's threads over the window. */
+export interface ProcessThreads {
+  pid: number;
+  role: 'renderer' | 'gpu';
+  /** null: tid = pid was not readable (the process is gone, or /proc refused). */
+  main: MainThread | null;
+  /** `tid[*] comm state [wchan=…] [sys=…] cpu+Nms [runq+Nms]` at the second snapshot, main (`*`) first, then by CPU used. */
+  threads: string[];
+  /** Why a snapshot is missing (unreadable /proc, timeout). */
+  error?: string;
+}
+
+/** QA-35-R4: the `threads` block of a `blocked` hung dump (Linux). */
+export interface ThreadsProbe {
+  /** ms between the two snapshots. */
+  gapMs: number;
+  processes: ProcessThreads[];
+  /** Waiting / descheduled / in the kernel, next to what the GPU and browser processes did meanwhile. */
+  reading: string;
 }
 
 export interface StackProbe {
@@ -224,7 +307,12 @@ export interface ScreenStallDump {
   renderer?: RendererProbe | string;
   /** QA-35-R1, `hung` only: the main thread's JS stack from a bounded `Debugger.pause`, or why there is none. */
   stack?: StackProbe | string;
-  /** QA-35-R1, `hung` only: what the two probes above cost (ms). */
+  /**
+   * QA-35-R4, `hung` only: thread states of the renderer and GPU process (`/proc`, Linux) on a `blocked` verdict;
+   * a string when not read (`spinning` — `stack` says where —, not Linux, no renderer reading) or unreadable.
+   */
+  threads?: ThreadsProbe | string;
+  /** QA-35-R1, `hung` only: what the probes above cost (ms). */
   hungProbeMs?: number;
 }
 
@@ -368,6 +456,7 @@ async function probeHung(page: Page, dump: ScreenStallDump): Promise<void> {
     if (!browser || engine !== 'chromium') {
       const note = `skipped: browser is ${engine} (the probe is Chromium CDP only)`;
       dump.renderer = note;
+      dump.threads = note;
       dump.stack = note;
       return;
     }
@@ -377,8 +466,11 @@ async function probeHung(page: Page, dump: ScreenStallDump): Promise<void> {
     } catch {
       /* a dump that cannot be printed is still returned */
     }
-    const renderer = await sampleRenderer(browser);
-    if (open) dump.renderer = renderer;
+    const { renderer, threads } = await sampleRenderer(browser);
+    if (open) {
+      dump.renderer = renderer;
+      dump.threads = threads;
+    }
     const stack = await pauseForStack(page, t0 + HUNG_PROBE_MS - PROBE_TAIL_MS);
     if (open) dump.stack = stack;
   };
@@ -389,6 +481,7 @@ async function probeHung(page: Page, dump: ScreenStallDump): Promise<void> {
   }
   open = false;
   dump.renderer ??= `not finished within ${HUNG_PROBE_MS} ms`;
+  dump.threads ??= `not finished within ${HUNG_PROBE_MS} ms`;
   dump.stack ??= `not finished within ${HUNG_PROBE_MS} ms`;
   dump.hungProbeMs = Date.now() - t0;
 }
@@ -397,11 +490,30 @@ interface RendererRead {
   atMs: number;
   /** pid → cumulative cpuTime in ms, renderer processes only. */
   cpuMs: Map<number, number>;
+  /** QA-35-R4: pid → type and cumulative cpuTime (ms) of every other process in the same answer. */
+  others: Map<number, OtherRead>;
 }
 
-/** Two `SystemInfo.getProcessInfo` reads `CPU_SAMPLE_GAP_MS` apart through a browser-level CDP session. Never throws. */
-async function sampleRenderer(browser: Browser): Promise<RendererProbe | string> {
+/** QA-35-R4: a non-renderer process in one `getProcessInfo` answer. */
+export interface OtherRead {
+  type: string;
+  cpuMs: number;
+}
+
+/** QA-35-R4: one `/proc` snapshot of the processes whose threads are read. */
+interface ThreadSnapshot {
+  atMs: number;
+  byPid: Map<number, ThreadSample[] | string>;
+}
+
+/**
+ * Two `SystemInfo.getProcessInfo` reads `CPU_SAMPLE_GAP_MS` apart through a browser-level CDP session; on Linux a
+ * `/proc` snapshot of the renderer(s) and GPU process right after each (the second only on a `blocked` verdict,
+ * QA-35-R4). Never throws.
+ */
+async function sampleRenderer(browser: Browser): Promise<{ renderer: RendererProbe | string; threads: ThreadsProbe | string }> {
   let session: CDPSession | null = null;
+  let threads: ThreadsProbe | string = 'not read: no renderer reading';
   try {
     session = await bounded(browser.newBrowserCDPSession(), BROWSER_SESSION_MS, 'browser.newBrowserCDPSession');
     const s = session;
@@ -409,18 +521,244 @@ async function sampleRenderer(browser: Browser): Promise<RendererProbe | string>
       const asked = Date.now();
       const { processInfo } = await bounded(s.send('SystemInfo.getProcessInfo'), CPU_READ_MS, 'SystemInfo.getProcessInfo');
       const cpuMs = new Map<number, number>();
-      for (const p of processInfo) if (p.type === 'renderer') cpuMs.set(p.id, Math.round(p.cpuTime * 1000));
-      return { atMs: (asked + Date.now()) / 2, cpuMs };
+      const others = new Map<number, OtherRead>();
+      for (const p of processInfo) {
+        const ms = Math.round(p.cpuTime * 1000);
+        if (p.type === 'renderer') cpuMs.set(p.id, ms);
+        else others.set(p.id, { type: p.type, cpuMs: ms });
+      }
+      return { atMs: (asked + Date.now()) / 2, cpuMs, others };
     };
     const a = await read();
+    const linux = process.platform === 'linux';
+    const roles = linux ? threadRoles(a) : [];
+    // In parallel with the gap, so the CPU window is the one R1 measured (a snapshot takes a few ms, ≤ PROC_READ_MS).
+    const snapshot = linux ? snapshotThreads(roles.map(([pid]) => pid)) : null;
     await sleep(CPU_SAMPLE_GAP_MS);
+    const before = await snapshot;
     const b = await read();
-    return rendererReading(a.cpuMs, b.cpuMs, Math.round(b.atMs - a.atMs));
+    const gapMs = Math.round(b.atMs - a.atMs);
+    const renderer = rendererReading(a.cpuMs, b.cpuMs, gapMs);
+    renderer.others = otherProcesses(a.others, b.others, gapMs);
+    try {
+      if (!linux || !before) threads = `skipped: /proc thread states are Linux only (platform ${process.platform})`;
+      else if (renderer.verdict !== 'blocked') threads = `not read: renderer ${renderer.verdict} (thread states are read on a blocked verdict only; stack says where a busy main thread is)`;
+      else if (!roles.length) threads = 'not read: no renderer or GPU process listed at the first read';
+      else {
+        const after = await snapshotThreads(roles.map(([pid]) => pid));
+        const threadGapMs = Math.round(after.atMs - before.atMs);
+        const processes = roles.map(([pid, role]) => processThreads(pid, role, before.byPid.get(pid) ?? 'not snapshotted', after.byPid.get(pid) ?? 'not snapshotted'));
+        threads = { gapMs: threadGapMs, processes, reading: threadsVerdict(processes, renderer.others, threadGapMs) };
+      }
+    } catch (e) {
+      threads = `failed: ${errText(e)}`;
+    }
+    return { renderer, threads };
   } catch (e) {
-    return `failed: ${errText(e)}`;
+    return { renderer: `failed: ${errText(e)}`, threads };
   } finally {
     session?.detach().catch(() => undefined);
   }
+}
+
+/** QA-35-R4: whose threads to read — the first `THREAD_RENDERERS` renderers by pid, then every GPU process. */
+function threadRoles(read: RendererRead): [number, ProcessThreads['role']][] {
+  const renderers = [...read.cpuMs.keys()].sort((x, y) => x - y).slice(0, THREAD_RENDERERS);
+  const gpus = [...read.others].filter(([, o]) => isGpu(o.type)).map(([pid]) => pid);
+  return [...renderers.map((pid): [number, 'renderer'] => [pid, 'renderer']), ...gpus.map((pid): [number, 'gpu'] => [pid, 'gpu'])];
+}
+
+const isGpu = (type: string): boolean => /gpu/i.test(type);
+
+/** QA-35-R4: the `others` list from two pid → {type, cpuMs} reads `gapMs` apart: browser first, then GPU, then by pid. */
+export function otherProcesses(before: ReadonlyMap<number, OtherRead>, after: ReadonlyMap<number, OtherRead>, gapMs: number): ProcessCpuDelta[] {
+  const rank = (type: string): number => (type === 'browser' ? 0 : isGpu(type) ? 1 : 2);
+  const pids = [...new Set([...before.keys(), ...after.keys()])];
+  return pids
+    .map((pid): ProcessCpuDelta => {
+      const c0 = before.get(pid)?.cpuMs ?? null;
+      const c1 = after.get(pid)?.cpuMs ?? null;
+      const deltaMs = c0 === null || c1 === null ? null : c1 - c0;
+      const type = after.get(pid)?.type ?? before.get(pid)?.type ?? '?';
+      return { type, pid, cpuMs: [c0, c1], deltaMs, coreShare: deltaMs === null || gapMs <= 0 ? null : Math.round((deltaMs / gapMs) * 100) / 100 };
+    })
+    .sort((x, y) => rank(x.type) - rank(y.type) || x.pid - y.pid);
+}
+
+/** QA-35-R4: `/proc` thread snapshots of `pids` now, each process capped at `PROC_READ_MS`. Never throws. */
+async function snapshotThreads(pids: readonly number[]): Promise<ThreadSnapshot> {
+  const atMs = Date.now();
+  const byPid = new Map<number, ThreadSample[] | string>();
+  await Promise.all(
+    pids.map(async (pid) => {
+      byPid.set(pid, await bounded(readThreads(pid), PROC_READ_MS, `/proc/${pid}/task`).catch((e: unknown) => `unreadable: ${errText(e)}`));
+    }),
+  );
+  return { atMs, byPid };
+}
+
+/** Every thread of `pid` from `/proc/<pid>/task/<tid>/{stat,wchan,syscall,schedstat}`; a string when the task dir is unreadable. */
+async function readThreads(pid: number): Promise<ThreadSample[] | string> {
+  const dir = `/proc/${pid}/task`;
+  let tids: string[];
+  try {
+    tids = await readdir(dir);
+  } catch (e) {
+    return `unreadable: ${errText(e)}`;
+  }
+  const text = (file: string): Promise<string | null> => readFile(file, 'utf8').catch(() => null);
+  return Promise.all(
+    tids.map(async (tid) => {
+      const base = `${dir}/${tid}`;
+      const [stat, wchan, syscall, schedstat] = await Promise.all([text(`${base}/stat`), text(`${base}/wchan`), text(`${base}/syscall`), text(`${base}/schedstat`)]);
+      return threadSample(Number(tid), stat, wchan, syscall, schedstat);
+    }),
+  );
+}
+
+/** x86-64 numbers of the syscalls a waiting Chromium thread is normally found in (`#n` for the rest, and on any other arch). */
+const X64_SYSCALLS: Readonly<Record<number, string>> = {
+  0: 'read',
+  1: 'write',
+  7: 'poll',
+  16: 'ioctl',
+  23: 'select',
+  24: 'sched_yield',
+  35: 'nanosleep',
+  44: 'sendto',
+  45: 'recvfrom',
+  46: 'sendmsg',
+  47: 'recvmsg',
+  61: 'wait4',
+  202: 'futex',
+  230: 'clock_nanosleep',
+  232: 'epoll_wait',
+  270: 'pselect6',
+  271: 'ppoll',
+  281: 'epoll_pwait',
+  441: 'epoll_pwait2',
+  449: 'futex_waitv',
+};
+
+/**
+ * QA-35-R4: one thread from its `/proc/<pid>/task/<tid>/` files (null = unreadable). `stat`'s comm may hold spaces and
+ * parentheses, so the fields are read after its LAST `)`; `wchan` `0` means none shown; `syscall` is `running`, `-1 …`
+ * (blocked, not in a syscall) or `<nr> <args…>`.
+ */
+export function threadSample(tid: number, stat: string | null, wchan: string | null, syscall: string | null, schedstat: string | null, arch: string = process.arch): ThreadSample {
+  let comm = '?';
+  let state = '?';
+  let cpuMs: number | null = null;
+  if (stat) {
+    const open = stat.indexOf('(');
+    const close = stat.lastIndexOf(')');
+    if (open >= 0 && close > open) {
+      comm = stat.slice(open + 1, close);
+      const f = stat.slice(close + 2).trim().split(/\s+/);
+      state = f[0] || '?';
+      const utime = Number(f[11]);
+      const stime = Number(f[12]);
+      if (Number.isFinite(utime) && Number.isFinite(stime) && f.length > 12) cpuMs = (utime + stime) * MS_PER_TICK;
+    }
+  }
+  const w = wchan?.trim() ?? '';
+  let sys: string | null = null;
+  const first = syscall?.trim().split(/\s+/)[0] ?? '';
+  if (first === 'running') sys = 'running';
+  else if (first === '-1') sys = 'none';
+  else if (/^\d+$/.test(first)) sys = (arch === 'x64' ? X64_SYSCALLS[Number(first)] : undefined) ?? `#${first}`;
+  const sched = schedstat?.trim().split(/\s+/).map(Number) ?? [];
+  const runNs = sched.length >= 2 && Number.isFinite(sched[0]) ? sched[0]! : null;
+  const waitNs = sched.length >= 2 && Number.isFinite(sched[1]) ? sched[1]! : null;
+  return { tid, comm, state, cpuMs, runNs, waitNs, wchan: w && w !== '0' ? w : null, syscall: sys };
+}
+
+/** QA-35-R4: one process's threads from its two snapshots (a string = that snapshot was unreadable). */
+export function processThreads(pid: number, role: ProcessThreads['role'], before: readonly ThreadSample[] | string, after: readonly ThreadSample[] | string): ProcessThreads {
+  const out: ProcessThreads = { pid, role, main: null, threads: [] };
+  const errors = [typeof before === 'string' ? `first snapshot ${before}` : '', typeof after === 'string' ? `second snapshot ${after}` : ''].filter(Boolean);
+  if (errors.length) out.error = errors.join('; ');
+  if (typeof after === 'string') return out;
+  const prior = new Map(typeof before === 'string' ? [] : before.map((t) => [t.tid, t]));
+  const rows = after.map((t) => {
+    const p = prior.get(t.tid);
+    const cpu = p && p.runNs !== null && t.runNs !== null ? Math.round((t.runNs - p.runNs) / 1e6) : p && p.cpuMs !== null && t.cpuMs !== null ? t.cpuMs - p.cpuMs : null;
+    const runq = p && p.waitNs !== null && t.waitNs !== null ? Math.round((t.waitNs - p.waitNs) / 1e6) : null;
+    const line = [
+      `${t.tid}${t.tid === pid ? '*' : ''}`,
+      t.comm,
+      t.state,
+      ...(t.wchan ? [`wchan=${t.wchan}`] : []),
+      ...(t.syscall ? [`sys=${t.syscall}`] : []),
+      cpu === null ? (p ? 'cpu+?' : 'new') : `cpu+${cpu}ms`,
+      ...(runq === null ? [] : [`runq+${runq}ms`]),
+    ].join(' ');
+    return { t, cpu, runq, line };
+  });
+  const main = rows.find((r) => r.t.tid === pid);
+  if (main) out.main = { state: main.t.state, wchan: main.t.wchan, syscall: main.t.syscall, cpuMs: main.cpu, runqMs: main.runq };
+  rows.sort((x, y) => Number(y.t.tid === pid) - Number(x.t.tid === pid) || (y.cpu ?? -1) - (x.cpu ?? -1) || x.t.tid - y.t.tid);
+  out.threads = rows.map((r) => r.line);
+  return out;
+}
+
+/** What a sleeping thread's wait channel / syscall says it waits on. */
+function sleepMeaning(where: string): string {
+  if (/futex/.test(where)) return 'a lock or an event (a synchronous IPC to the GPU or browser process is awaited this way too)';
+  if (/poll|select/.test(where)) return 'an idle message loop, waiting for its next task';
+  if (/recv|read|pipe|unix/.test(where)) return 'a read on a pipe or socket (IPC)';
+  if (/nanosleep/.test(where)) return 'a timed sleep';
+  return 'unclassified wait';
+}
+
+/** QA-35-R4: one main thread over the window, in words. */
+export function mainThreadReading(main: MainThread | null, gapMs: number): string {
+  if (!main) return 'main thread not readable';
+  const where = [main.wchan, main.syscall].filter(Boolean).join(' / ') || 'no wait channel shown';
+  const used = `${main.cpuMs === null ? '? ms' : `${main.cpuMs} ms`} of CPU${main.runqMs === null ? '' : `, ${main.runqMs} ms on the run queue`} in ${gapMs} ms`;
+  switch (main.state) {
+    case 'R':
+      if (main.runqMs !== null && main.runqMs >= gapMs / 2) return `descheduled — runnable (R) but waiting for a CPU (${used}): a starved runner, not a wait`;
+      if (main.cpuMs !== null && main.cpuMs >= gapMs / 2) return `running (R, ${used}): busy`;
+      return `runnable (R, ${used}): just woken, or descheduled`;
+    case 'S':
+      return `waiting — sleeping (S) in ${where} (${used}): ${sleepMeaning(where)}`;
+    case 'D':
+      return `in the kernel — uninterruptible (D) in ${where} (${used}): I/O, memory pressure or a kernel lock, not a JS or IPC wait`;
+    case 'T':
+    case 't':
+      return `stopped (${main.state}) by a signal or a tracer (${used})`;
+    case 'Z':
+    case 'X':
+      return `exited (${main.state})`;
+    default:
+      return `state ${main.state} in ${where} (${used})`;
+  }
+}
+
+/** QA-35-R4: the `threads.reading` line — each renderer's main thread, then what the GPU and browser processes did meanwhile. */
+export function threadsVerdict(processes: readonly ProcessThreads[], others: readonly ProcessCpuDelta[] | undefined, gapMs: number): string {
+  const parts: string[] = [];
+  const renderers = processes.filter((p) => p.role === 'renderer');
+  if (!renderers.length) parts.push('renderer: no thread snapshot');
+  for (const r of renderers) parts.push(`renderer ${r.pid} main thread: ${mainThreadReading(r.main, gapMs)}${r.error ? ` (${r.error})` : ''}`);
+  const share = (p: ProcessCpuDelta): string => (p.coreShare === null ? 'cpu ?' : `${p.coreShare.toFixed(2)} of a core`);
+  const busy = (p: ProcessCpuDelta): string =>
+    p.coreShare === null ? 'unknown' : p.coreShare >= SPINNING_CORE_SHARE ? 'busy' : p.coreShare >= 0.1 ? 'partly busy' : 'idle';
+  const gpus = (others ?? []).filter((o) => isGpu(o.type));
+  if (!others) parts.push('no reading of the other processes');
+  else if (!gpus.length) parts.push('no GPU process listed (GPU work runs in another process, or not at all)');
+  for (const g of gpus) {
+    const t = processes.find((p) => p.pid === g.pid);
+    const main = t?.main ? `, main thread ${t.main.state}${t.main.wchan || t.main.syscall ? ` in ${[t.main.wchan, t.main.syscall].filter(Boolean).join(' / ')}` : ''}` : '';
+    const what = busy(g);
+    const fit = what === 'busy' ? 'a renderer waiting on a busy GPU process fits' : what === 'idle' ? 'the renderer is not waiting on GPU work in progress' : 'GPU work in progress, not a full core';
+    parts.push(`GPU process ${g.pid}: ${share(g)}${main} — ${what}: ${fit}`);
+  }
+  for (const b of (others ?? []).filter((o) => o.type === 'browser')) parts.push(`browser ${b.pid}: ${share(b)} — ${busy(b)}`);
+  const restBusy = (others ?? []).filter((o) => o.type !== 'browser' && !isGpu(o.type) && (o.coreShare ?? 0) >= 0.1);
+  if (restBusy.length) parts.push(`also busy: ${restBusy.map((o) => `${o.type} ${o.pid} ${share(o)}`).join(', ')}`);
+  return parts.join('; ');
 }
 
 /** The `renderer` block from two pid → cpuTime (ms) reads `gapMs` apart. */

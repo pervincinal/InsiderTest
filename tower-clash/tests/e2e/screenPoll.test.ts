@@ -1,18 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CPU_SAMPLE_GAP_MS,
   HUNG_PROBE_MS,
+  PAUSE_WAIT_MS,
+  PROC_READ_MS,
   RECOVERY_CONFIRM_GAP_MS,
   RECOVERY_CONFIRM_WAIT_MS,
   SPINNING_CORE_SHARE,
   STACK_FRAMES,
   TERMINATE_ROUNDS,
+  THREAD_RENDERERS,
   confirmRecovery,
   confirmedAlive,
   formatFrames,
   lastAnswerOf,
+  mainThreadReading,
+  otherProcesses,
+  processThreads,
   rendererReading,
+  threadSample,
+  threadsVerdict,
 } from '../../e2e/helpers/screenPoll';
-import type { PausedFrame } from '../../e2e/helpers/screenPoll';
+import type { MainThread, OtherRead, PausedFrame, ProcessCpuDelta, ProcessThreads, ThreadSample } from '../../e2e/helpers/screenPoll';
 
 /*
  * QA-35-R1: the pure parts of the stall dump (e2e/helpers/screenPoll.ts). The CDP side is exercised by
@@ -290,5 +299,153 @@ describe('stall dump: the confirm step inside the probe budget (REV-0u)', () => 
     // pause and the 250 ms the probe keeps back (PROBE_TAIL_MS) — every wait is clamped to the deadline on top.
     const round = 300 + RECOVERY_CONFIRM_GAP_MS + RECOVERY_CONFIRM_WAIT_MS + 100;
     expect(1_050 + 100 + TERMINATE_ROUNDS * round + 700 + 250).toBeLessThanOrEqual(HUNG_PROBE_MS);
+  });
+});
+
+/*
+ * QA-35-R4: CI run 52266543685 read `blocked` and no more. The dump now keeps the browser / GPU / utility processes of
+ * the same two getProcessInfo reads (`renderer.others`) and, on a blocked verdict on Linux, `/proc` thread states of
+ * the renderer and GPU process (`threads`). The /proc texts below are the formats of the 2026-12-29 self-test run
+ * (chromium 158 on the agents' host, blocked-sync-xhr: renderer and GPU main threads both `S` in `__futex_wait`).
+ */
+describe('stall dump: the other processes over the same window (QA-35-R4)', () => {
+  const read = (entries: [number, string, number][]): Map<number, OtherRead> => new Map(entries.map(([pid, type, cpuMs]) => [pid, { type, cpuMs }]));
+
+  it('browser first, then GPU, then the rest by pid; each with the delta and the core share of the gap', () => {
+    const before = read([
+      [20392, 'network.mojom.NetworkService', 30],
+      [20390, 'GPU', 470],
+      [20348, 'browser', 190],
+      [20391, 'storage.mojom.StorageService', 10],
+    ]);
+    const after = read([
+      [20392, 'network.mojom.NetworkService', 30],
+      [20390, 'GPU', 490],
+      [20348, 'browser', 190],
+      [20391, 'storage.mojom.StorageService', 10],
+    ]);
+    expect(otherProcesses(before, after, 1006)).toEqual([
+      { type: 'browser', pid: 20348, cpuMs: [190, 190], deltaMs: 0, coreShare: 0 },
+      { type: 'GPU', pid: 20390, cpuMs: [470, 490], deltaMs: 20, coreShare: 0.02 },
+      { type: 'storage.mojom.StorageService', pid: 20391, cpuMs: [10, 10], deltaMs: 0, coreShare: 0 },
+      { type: 'network.mojom.NetworkService', pid: 20392, cpuMs: [30, 30], deltaMs: 0, coreShare: 0 },
+    ]);
+  });
+
+  it('a process in one read only keeps its type and a null delta; an empty answer is an empty list', () => {
+    expect(otherProcesses(read([[9, 'GPU', 100]]), read([[10, 'utility', 5]]), 1000)).toEqual([
+      { type: 'GPU', pid: 9, cpuMs: [100, null], deltaMs: null, coreShare: null },
+      { type: 'utility', pid: 10, cpuMs: [null, 5], deltaMs: null, coreShare: null },
+    ]);
+    expect(otherProcesses(new Map(), new Map(), 1000)).toEqual([]);
+  });
+});
+
+describe('stall dump: /proc thread states (QA-35-R4)', () => {
+  /** A /proc/<pid>/task/<tid>/stat line with `utime` / `stime` ticks (fields 14 / 15). */
+  const stat = (tid: number, comm: string, state: string, utime: number, stime: number): string =>
+    `${tid} (${comm}) ${state} 20350 20348 20348 0 -1 4194560 3210 0 1 0 ${utime} ${stime} 0 0 20 0 13 0 81405 2928640 364 18446744073709551615 1 1 0 0 0 0 0 0 0 0 0 0 17 2 0 0 0 0 0`;
+  const sample = (tid: number, comm: string, state: string, ticks: number, runMs: number, waitMs: number, wchan = '__futex_wait', sys = '202 0x1 0x80 0x0'): ThreadSample =>
+    threadSample(tid, stat(tid, comm, state, ticks, 0), `${wchan}`, sys, `${runMs * 1e6} ${waitMs * 1e6} 42\n`, 'x64');
+
+  it('parses stat after the LAST `)` (a comm with spaces and parentheses), ticks are 10 ms', () => {
+    expect(threadSample(7, stat(7, 'Web (Content) 2', 'S', 12, 3), '__futex_wait', '202 0x7f 0x80', '150000000 2000000 9\n', 'x64')).toEqual({
+      tid: 7,
+      comm: 'Web (Content) 2',
+      state: 'S',
+      cpuMs: 150,
+      runNs: 150_000_000,
+      waitNs: 2_000_000,
+      wchan: '__futex_wait',
+      syscall: 'futex',
+    });
+  });
+
+  it('wchan `0` is none; syscall `running` / `-1 …` / an unnamed or non-x64 number; unreadable files are nulls', () => {
+    const t = (wchan: string | null, sys: string | null, arch = 'x64'): Pick<ThreadSample, 'wchan' | 'syscall'> => {
+      const s = threadSample(1, stat(1, 'x', 'R', 0, 0), wchan, sys, null, arch);
+      return { wchan: s.wchan, syscall: s.syscall };
+    };
+    expect(t('0', 'running')).toEqual({ wchan: null, syscall: 'running' });
+    expect(t('do_epoll_wait\n', '232 0x3 0x7f 0x10')).toEqual({ wchan: 'do_epoll_wait', syscall: 'epoll_wait' });
+    expect(t(null, '-1 0x7ffd5dbdd530 0x7fca5df10897')).toEqual({ wchan: null, syscall: 'none' });
+    expect(t('', '999 0x0')).toEqual({ wchan: null, syscall: '#999' });
+    expect(t('futex_wait_queue', '98 0x0', 'arm64')).toEqual({ wchan: 'futex_wait_queue', syscall: '#98' });
+    expect(t(null, null)).toEqual({ wchan: null, syscall: null });
+    expect(threadSample(3, null, null, null, null, 'x64')).toEqual({ tid: 3, comm: '?', state: '?', cpuMs: null, runNs: null, waitNs: null, wchan: null, syscall: null });
+  });
+
+  it('one process over the window: main (`*`) first, then by CPU used; schedstat deltas in ms, stat ticks without it', () => {
+    const before = [sample(20415, 'chrome-headless', 'S', 170, 1740, 30), sample(20424, 'Compositor', 'S', 10, 100, 5), sample(20416, 'PerfettoTrace', 'S', 1, 10, 0, 'do_epoll_wait', '232 0x0')];
+    const after = [
+      sample(20416, 'PerfettoTrace', 'S', 1, 10, 0, 'do_epoll_wait', '232 0x0'),
+      threadSample(20424, stat(20424, 'Compositor', 'R', 11, 0), '0', 'running', '105000000 8000000 50', 'x64'),
+      sample(20415, 'chrome-headless', 'S', 170, 1740, 30),
+      threadSample(20999, stat(20999, 'ThreadPoolSingl', 'S', 0, 0), '__futex_wait', '202 0x0', null, 'x64'),
+    ];
+    const p = processThreads(20415, 'renderer', before, after);
+    expect(p.main).toEqual({ state: 'S', wchan: '__futex_wait', syscall: 'futex', cpuMs: 0, runqMs: 0 });
+    expect(p.threads).toEqual([
+      '20415* chrome-headless S wchan=__futex_wait sys=futex cpu+0ms runq+0ms',
+      '20424 Compositor R sys=running cpu+5ms runq+3ms',
+      '20416 PerfettoTrace S wchan=do_epoll_wait sys=epoll_wait cpu+0ms runq+0ms',
+      '20999 ThreadPoolSingl S wchan=__futex_wait sys=futex new',
+    ]);
+    expect(p.error).toBeUndefined();
+    // no schedstat on either side: the stat ticks (10 ms) and no runq
+    const noSched = (ticks: number): ThreadSample => threadSample(5, stat(5, 'gpu-main', 'R', ticks, 0), null, 'running', null, 'x64');
+    expect(processThreads(5, 'gpu', [noSched(10)], [noSched(60)]).main).toEqual({ state: 'R', wchan: null, syscall: 'running', cpuMs: 500, runqMs: null });
+  });
+
+  it('an unreadable snapshot is an error, not a throw; without the second one there is no main thread', () => {
+    const one = [sample(8, 'm', 'S', 0, 0, 0)];
+    expect(processThreads(8, 'renderer', 'unreadable: ENOENT', one)).toEqual({ pid: 8, role: 'renderer', main: { state: 'S', wchan: '__futex_wait', syscall: 'futex', cpuMs: null, runqMs: null }, threads: ['8* m S wchan=__futex_wait sys=futex new'], error: 'first snapshot unreadable: ENOENT' });
+    expect(processThreads(8, 'renderer', one, 'unreadable: /proc/8/task: no answer in 250 ms')).toEqual({ pid: 8, role: 'renderer', main: null, threads: [], error: 'second snapshot unreadable: /proc/8/task: no answer in 250 ms' });
+  });
+
+  it('a main thread in words: waiting (S) by what it sleeps in, descheduled (R + run queue), busy, the kernel (D), stopped', () => {
+    const m = (state: string, cpuMs: number | null, runqMs: number | null, wchan: string | null = null, syscall: string | null = null): MainThread => ({ state, wchan, syscall, cpuMs, runqMs });
+    expect(mainThreadReading(m('S', 0, 0, '__futex_wait', 'futex'), 1007)).toBe(
+      'waiting — sleeping (S) in __futex_wait / futex (0 ms of CPU, 0 ms on the run queue in 1007 ms): a lock or an event (a synchronous IPC to the GPU or browser process is awaited this way too)',
+    );
+    expect(mainThreadReading(m('S', 0, 0, 'do_epoll_wait', 'epoll_wait'), 1000)).toContain('an idle message loop');
+    expect(mainThreadReading(m('S', 0, null, 'unix_stream_read_generic', 'recvmsg'), 1000)).toContain('a read on a pipe or socket (IPC)');
+    expect(mainThreadReading(m('S', 0, null), 1000)).toBe('waiting — sleeping (S) in no wait channel shown (0 ms of CPU in 1000 ms): unclassified wait');
+    expect(mainThreadReading(m('R', 20, 900), 1000)).toMatch(/^descheduled — runnable \(R\) but waiting for a CPU \(20 ms of CPU, 900 ms on the run queue in 1000 ms\)/);
+    expect(mainThreadReading(m('R', 990, 5), 1000)).toMatch(/^running \(R, /);
+    expect(mainThreadReading(m('R', 3, null), 1000)).toMatch(/^runnable \(R, 3 ms of CPU in 1000 ms\): just woken, or descheduled$/);
+    expect(mainThreadReading(m('D', 0, 0, 'folio_wait_bit_common'), 1000)).toMatch(/^in the kernel — uninterruptible \(D\) in folio_wait_bit_common /);
+    expect(mainThreadReading(m('T', 0, 0), 1000)).toMatch(/^stopped \(T\) by a signal or a tracer/);
+    expect(mainThreadReading(m('Z', null, null), 1000)).toBe('exited (Z)');
+    expect(mainThreadReading(null, 1000)).toBe('main thread not readable');
+  });
+
+  it('threads.reading: the renderer next to what the GPU and browser processes did (idle / busy / absent)', () => {
+    const main: MainThread = { state: 'S', wchan: '__futex_wait', syscall: 'futex', cpuMs: 0, runqMs: 0 };
+    const procs: ProcessThreads[] = [
+      { pid: 20415, role: 'renderer', main, threads: [] },
+      { pid: 20390, role: 'gpu', main, threads: [] },
+    ];
+    const others = (gpuShare: number): ProcessCpuDelta[] => [
+      { type: 'browser', pid: 20348, cpuMs: [190, 190], deltaMs: 0, coreShare: 0 },
+      { type: 'GPU', pid: 20390, cpuMs: [470, 470 + gpuShare * 1000], deltaMs: gpuShare * 1000, coreShare: gpuShare },
+      { type: 'network.mojom.NetworkService', pid: 20392, cpuMs: [30, 230], deltaMs: 200, coreShare: 0.2 },
+    ];
+    expect(threadsVerdict(procs, others(0.02), 1007)).toBe(
+      'renderer 20415 main thread: waiting — sleeping (S) in __futex_wait / futex (0 ms of CPU, 0 ms on the run queue in 1007 ms): a lock or an event (a synchronous IPC to the GPU or browser process is awaited this way too); ' +
+        'GPU process 20390: 0.02 of a core, main thread S in __futex_wait / futex — idle: the renderer is not waiting on GPU work in progress; ' +
+        'browser 20348: 0.00 of a core — idle; also busy: network.mojom.NetworkService 20392 0.20 of a core',
+    );
+    expect(threadsVerdict(procs, others(0.97), 1000)).toContain('GPU process 20390: 0.97 of a core, main thread S in __futex_wait / futex — busy: a renderer waiting on a busy GPU process fits');
+    expect(threadsVerdict(procs, others(0.3), 1000)).toContain('— partly busy: GPU work in progress, not a full core');
+    expect(threadsVerdict([procs[0]!], [others(0)[0]!], 1000)).toContain('; no GPU process listed (GPU work runs in another process, or not at all); browser 20348');
+    expect(threadsVerdict([], undefined, 1000)).toBe('renderer: no thread snapshot; no reading of the other processes');
+  });
+
+  it('the blocked path fits the probe: two reads, the gap, the second /proc snapshot and the 2 s pause wait (the first snapshot runs inside the gap)', () => {
+    expect(PROC_READ_MS).toBeLessThan(CPU_SAMPLE_GAP_MS);
+    expect(THREAD_RENDERERS).toBe(2);
+    // session + two reads on a healthy browser ≈ 50 ms; PROBE_TAIL_MS 250 kept back
+    expect(50 + CPU_SAMPLE_GAP_MS + PROC_READ_MS + PAUSE_WAIT_MS + 250).toBeLessThanOrEqual(HUNG_PROBE_MS);
   });
 });
