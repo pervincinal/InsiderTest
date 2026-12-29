@@ -1,17 +1,17 @@
 {
   "board": {
-    "title": "Lövhə · 28 dekabr, gün 101",
+    "title": "Lövhə · 29 dekabr, gün 102",
     "stats": [
       {
         "b": "build 27",
-        "s": "Apple-da emaldan keçib, TestFlight üçün hazırdır"
+        "s": "TestFlight-dadır; Apple-a cavab səni gözləyir"
       },
       {
         "b": "50 / 50",
         "s": "səviyyə bot ilə keçir"
       },
       {
-        "b": "3156",
+        "b": "3168",
         "s": "unit test, e2e 199 + 4 + 7 + WebKit 6 + soak"
       },
       {
@@ -20,10 +20,10 @@
       },
       {
         "b": "build 8",
-        "s": "rədd edilib, Apple-ın mətni lazımdır"
+        "s": "rədd (2.1, məlumat lazımdır); cavab və video səndə"
       }
     ],
-    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 99–101). Statuslar 28 dekabr vəziyyətidir."
+    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 100–102). Statuslar 29 dekabr vəziyyətidir."
   },
   "team": [
     {
@@ -42,11 +42,11 @@
         "build nömrəsi, commit və push"
       ],
       "recent": [
+        "Gün 102: Devil's Advocate sırasını qeyd etdi; 19 saxlanan işi 1.0.1-ə köçürdü (HOLD-101): 1.0.0 = dəyişməmiş build 27.",
         "Gün 101: QA-64-ü təyin etdi; zəncir c103 yaşıl.",
-        "Gün 100: build 27 sorğu yolunu yenidən yoxladı — hər şey hazırdır, yalnız Apple müqaviləsi gözlənilir.",
-        "Gün 99: QA-63-ü təyin etdi; asılılıq yoxlaması (oyunda 0 zəiflik); Node 24 keçidini build 27-dən sonraya planladı."
+        "Gün 100: build 27 sorğu yolunu yenidən yoxladı — hər şey hazırdır, yalnız Apple müqaviləsi gözlənilir."
       ],
-      "status": "Bu gün işlədi · sabah gün 102 (sakit rejim)"
+      "status": "Bu gün işlədi · sabah gün 103"
     },
     {
       "id": "game-designer",
@@ -161,11 +161,11 @@
         "Bugs bölməsi"
       ],
       "recent": [
+        "Gün 102: QA-35-R4 (opus) — donma qeydi indi brauzer / GPU prosesinin CPU-sunu və axınların vəziyyətini yazır; +9 test.",
         "Gün 101: QA-64 (sonnet) — həftəlik təkrarlama yoxlaması: 665 run-ın hamısı keçdi, düşüb-təkrarda keçən test yoxdur.",
-        "Gün 99: QA-63 (sonnet) — həftəlik CI sağlamlığı: 4 run-ın hamısı ilk cəhddə yaşıl, sürət bazası mərkəzdə.",
-        "Gün 95: DOC-15 (sonnet) — texniki sənədlərdə 3 köhnə fakt düzəldi (WebKit test sayı, build nömrəsi, plan rəqəmləri)."
+        "Gün 99: QA-63 (sonnet) — həftəlik CI sağlamlığı: 4 run-ın hamısı ilk cəhddə yaşıl, sürət bazası mərkəzdə."
       ],
-      "status": "Bu gün işlədi (sonnet)"
+      "status": "Bu gün işlədi (opus)"
     },
     {
       "id": "tech-artist",
@@ -223,11 +223,11 @@
         "fastlane/"
       ],
       "recent": [
+        "Gün 102: DOC-27 — bələdçi 40 dəqiqəlik vərəqsiz (≈ 30 dəq telefon + ≈ 20 dəq video və cavab); SUP-1b — məxfilik səhifəsi: iPhone 1.0.0-da alış yoxdur, RevenueCat-ə məlumat getmir.",
         "Gün 98: PUB-59 (sonnet) — build 27 bələdçisinin 25 iddiası yoxlandı, hamısı aktualdır; playtest günü suallarına keçid əlavə olundu.",
-        "Gün 90: PUB-58 (sonnet) — build 27 qeydləri gün 72–89; test addımında Lisenziyalar üçün təyyarə rejimi söndürülür.",
-        "Gün 84: GUIDE-2 (sonnet) — build 27 bələdçisinin soyuq oxunuşu: tətbiqin AZ mətnləri ilə tutuşdurma; 6 düzəliş (Haqqında başlığı yoxdur → \"ən aşağıdakı kart\", yeniləmədən əvvəl skrinşot, Təyyarə rejimi, jurnallar SIFIRLA-dan əvvəl, build ≥ 27, jurnal .txt faylı kimi)."
+        "Gün 90: PUB-58 (sonnet) — build 27 qeydləri gün 72–89; test addımında Lisenziyalar üçün təyyarə rejimi söndürülür."
       ],
-      "status": "Bu gün işlədi (sonnet)"
+      "status": "Bu gün işlədi (opus)"
     },
     {
       "id": "monetization-designer",
@@ -263,8 +263,8 @@
         "qərarlar (defaultlar hesabatda)"
       ],
       "recent": [
-        "28 dekabr: Apple müqaviləsi qəbul edildi, build 27 sorğusu göndərildi (80b53bd).",
-        "Növbəti addım: AUD-Q1 / A2. Bələdçi: docs/publishing/BUILD27_DAY_AZ.md. Build 27-də Lisenziyalar sətrinə toxunanda Safari açılmalıdır."
+        "29 dekabr: bələdçi qısaldı — yalnız 20 dəqiqəlik qutu (1–10 və 12-ci addım), sonra video və Apple-a cavab.",
+        "Növbəti addım: docs/publishing/BUILD27_DAY_AZ.md, 1–7-ci addım. 11-ci addımı (sıfırlama) etmə."
       ],
       "status": "Səndə: cihaz yoxlaması (P0) + playtest vərəqi"
     }
@@ -281,8 +281,8 @@
             "stakeholder",
             "publisher"
           ],
-          "day": "bu gün",
-          "t": "Apple-ın rədd mətnini söhbətə yapışdır (App Store Connect → General → App Review). Apple-a cavab yazma, heç nəyi yenidən göndərmə."
+          "day": "telefon yoxlamasından sonra",
+          "t": "Apple 1.0.0-da nasazlıq adlandırmayıb, məlumat istəyib (2.1). Cavablar hazırdır; video və cavab bələdçinin 7-ci addımındadır."
         },
         {
           "id": "AUD-Q1 / A2",
@@ -291,8 +291,8 @@
             "stakeholder",
             "producer"
           ],
-          "day": "build 27 gələndə",
-          "t": "P0: build 27 gələndə Diaqnostikanı aç, 20 dəqiqəlik \"ağır nasazlıq\" alt-planı (TF-13 / TF-30 / TF-31), insan playtest vərəqi (~40 dəq, 15 səviyyə), dinamikdə dinləmə; jurnalı fayl / e-poçtla göndər — matçın qeydi içindədir."
+          "day": "indi",
+          "t": "Build 27-də 20 dəqiqəlik qutunun 1–10 və 12-ci addımları, jurnalı söhbətə göndər. 40 dəqiqəlik vərəq və 11-ci addım 1.0.1-ə keçdi (sənin qərarın)."
         },
         {
           "id": "Qərarlar",
@@ -301,7 +301,7 @@
             "stakeholder"
           ],
           "day": "istənilən vaxt",
-          "t": "Dörd qərar (defaultlar var): 2★ döşəməsi 1.0-a girsin (bəli), tutum yüksəlişi qalsın (bəli), musiqi (bəli), mağaza kadrları göndərməzdən əvvəl yenidən çəkilsin."
+          "t": "Yeni qərar yoxdur. 2★ döşəməsi və digər playtest qərarları 1.0.1-ə keçdi."
         }
       ]
     },
@@ -315,8 +315,8 @@
           "own": [
             "publisher"
           ],
-          "day": "növbəti",
-          "t": "10 mağaza kadrını build 27 ilə tutuşdurmaq, dəyişənləri yenidən çəkmək."
+          "day": "bağlı",
+          "t": "Apple kadrları build 27 ilə yenidən çəkildi (28 dekabr)."
         },
         {
           "id": "REL-27",
@@ -331,10 +331,10 @@
           "id": "SUBMIT-27",
           "p": "p0",
           "own": [
-            "mobile-engineer"
+            "stakeholder"
           ],
-          "day": "rədd mətni, telefon yoxlaması və kadrlardan sonra",
-          "t": "Build 27-ni App Review-a göndərmək."
+          "day": "telefon yoxlamasından sonra",
+          "t": "Brauzerdə: Apple-a cavab + video, build 27-ni seçmək, Resubmit (bələdçi, 7-ci addım)."
         },
         {
           "id": "ASC-2",
@@ -353,6 +353,24 @@
           ],
           "day": "bağlı",
           "t": "Dəstək səhifəsi 1.0.0-a uyğunlaşdırıldı: bu versiyada alış yoxdur."
+        },
+        {
+          "id": "DOC-27",
+          "p": "p1",
+          "own": [
+            "publisher"
+          ],
+          "day": "bağlı",
+          "t": "Bələdçi 40 dəqiqəlik vərəqsiz yeniləndi (29 dekabr)."
+        },
+        {
+          "id": "SUP-1b",
+          "p": "p1",
+          "own": [
+            "publisher"
+          ],
+          "day": "bağlı",
+          "t": "Məxfilik səhifəsi: iPhone 1.0.0-da alış yoxdur, RevenueCat-ə məlumat getmir (29 dekabr)."
         }
       ]
     },
@@ -420,21 +438,30 @@
       ]
     },
     {
-      "title": "Gün 101 — bağlandı (28 dekabr)",
+      "title": "Gün 102 — bağlandı (29 dekabr)",
       "items": [
         {
-          "id": "QA-64",
-          "p": "p3",
+          "id": "HOLD-101",
+          "p": "p1",
+          "own": [
+            "producer"
+          ],
+          "day": "bağlı",
+          "t": "1.0.0 = dəyişməmiş build 27; playtest-dən sonrakı 19 iş 1.0.1-də."
+        },
+        {
+          "id": "QA-35-R4",
+          "p": "p2",
           "own": [
             "qa-engineer"
           ],
           "day": "bağlı",
-          "t": "Təkrarlama yoxlaması 7: 665/665, sürət 36/36 normal."
+          "t": "Donma qeydinə brauzer / GPU prosesi və axın vəziyyəti əlavə olundu."
         }
       ]
     },
     {
-      "title": "Gün 102",
+      "title": "Gün 103",
       "items": [
         {
           "id": "CI",
@@ -442,7 +469,7 @@
           "own": [
             "producer"
           ],
-          "day": "gün 102",
+          "day": "gün 103",
           "t": "Sakit rejim: CI izləmə — MM-15 və playtest gözlənilir."
         },
         {
@@ -468,8 +495,8 @@
       ]
     },
     {
-      "title": "Sənin playtest-indən sonra",
-      "note": "insan məlumatı lazımdır",
+      "title": "1.0.1 — sənin playtest-indən sonra",
+      "note": "1.0.0 dəyişməmiş build 27 ilə gedir (HOLD-101)",
       "items": [
         {
           "id": "REV-75…79, 81",
