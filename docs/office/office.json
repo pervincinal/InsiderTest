@@ -1,6 +1,6 @@
 {
   "board": {
-    "title": "Lövhə · 29 dekabr, gün 102",
+    "title": "Lövhə · 30 dekabr, gün 103",
     "stats": [
       {
         "b": "build 27",
@@ -23,7 +23,7 @@
         "s": "rədd (2.1, məlumat lazımdır); cavab və video səndə"
       }
     ],
-    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 100–102). Statuslar 29 dekabr vəziyyətidir."
+    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 101–103). Statuslar 30 dekabr vəziyyətidir."
   },
   "team": [
     {
@@ -42,11 +42,11 @@
         "build nömrəsi, commit və push"
       ],
       "recent": [
+        "Gün 103: sakit gün (Devil's Advocate) — bütün açıq işlər səndədir; studiya kartının köhnə mətni düzəldi; zəncir c106 yaşıl.",
         "Gün 102: Devil's Advocate sırasını qeyd etdi; 19 saxlanan işi 1.0.1-ə köçürdü (HOLD-101): 1.0.0 = dəyişməmiş build 27.",
-        "Gün 101: QA-64-ü təyin etdi; zəncir c103 yaşıl.",
-        "Gün 100: build 27 sorğu yolunu yenidən yoxladı — hər şey hazırdır, yalnız Apple müqaviləsi gözlənilir."
+        "Gün 101: QA-64-ü təyin etdi; zəncir c103 yaşıl."
       ],
-      "status": "Bu gün işlədi · sabah gün 103"
+      "status": "Bu gün işlədi · sabah gün 104"
     },
     {
       "id": "game-designer",
@@ -438,30 +438,21 @@
       ]
     },
     {
-      "title": "Gün 102 — bağlandı (29 dekabr)",
+      "title": "Gün 103 — bağlandı (30 dekabr)",
       "items": [
         {
-          "id": "HOLD-101",
-          "p": "p1",
+          "id": "STAGE-TC",
+          "p": "p3",
           "own": [
             "producer"
           ],
           "day": "bağlı",
-          "t": "1.0.0 = dəyişməmiş build 27; playtest-dən sonrakı 19 iş 1.0.1-də."
-        },
-        {
-          "id": "QA-35-R4",
-          "p": "p2",
-          "own": [
-            "qa-engineer"
-          ],
-          "day": "bağlı",
-          "t": "Donma qeydinə brauzer / GPU prosesi və axın vəziyyəti əlavə olundu."
+          "t": "Studiya kartında Tower Clash-ın vəziyyəti yeniləndi."
         }
       ]
     },
     {
-      "title": "Gün 103",
+      "title": "Gün 104",
       "items": [
         {
           "id": "CI",
@@ -469,7 +460,7 @@
           "own": [
             "producer"
           ],
-          "day": "gün 103",
+          "day": "gün 104",
           "t": "Sakit rejim: CI izləmə — MM-15 və playtest gözlənilir."
         },
         {
