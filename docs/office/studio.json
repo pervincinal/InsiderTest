@@ -188,15 +188,6 @@
   "order": [
     {
       "game": "tower-clash",
-      "id": "STAGE-TC",
-      "t": "Studiya kartında Tower Clash mətnini düzəltmək: rədd səbəbi məlumdur (2.1, video və cavablar), build 27 TestFlight-dadır, növbə səndədir",
-      "why": "Kart hələ 'səbəbin mətni gözlənilir' yazırdı. Bir neçə dəqiqəlik işdir.",
-      "own": [
-        "producer"
-      ]
-    },
-    {
-      "game": "tower-clash",
       "id": "AUD-Q1 / A2",
       "t": "Build 27-ni telefonda yoxlamaq: qutunun 1–10 və 12-ci addımları, sonra jurnalı fayl kimi göndərmək",
       "why": "Apple telefonda yoxlama istəyir. Bunu yalnız sən edə bilərsən. Bələdçi hazırdır.",
@@ -207,8 +198,8 @@
     {
       "game": "tower-clash",
       "id": "REJ-8 / SUBMIT-27",
-      "t": "Video çəkmək, Apple-a cavab yazmaq, build 27-ni seçib yenidən göndərmək (bələdçinin 7-ci addımı)",
-      "why": "Buraxılışa gedən yeganə yol budur. Yalnız sən, brauzerdə edə bilərsən.",
+      "t": "Video çəkmək, Apple-a hazır cavabı göndərmək, build 27-ni seçib Resubmit (bələdçinin 7-ci addımı)",
+      "why": "Buraxılışa gedən yeganə yol budur. Bayram günləri Apple yoxlaması gec gələ bilər, amma göndəriş növbədə gözləyir. Ona görə gözləməyə səbəb yoxdur.",
       "own": [
         "stakeholder"
       ]
@@ -254,6 +245,24 @@
     }
   ],
   "decisions": [
+    {
+      "date": "31 dekabr",
+      "kind": "order",
+      "t": "Bu gün yenə sakit gündür. Komanda üçün iş yoxdur, açıq işlərin hamısı səndədir",
+      "why": "37693fb-dən sonra commit və sənin yeni mesajın yoxdur. aa25390-da son CI run-ları yaşıldır."
+    },
+    {
+      "date": "31 dekabr",
+      "kind": "order",
+      "t": "Bayram göndərişi dəyişmir: hazır olanda göndər, gözləmə",
+      "why": "Apple-ın bu ilki bayram tarixlərini yoxlaya bilmədik. Bağlanma olsa belə göndəriş növbədə qalır, yalnız cavab gec gəlir."
+    },
+    {
+      "date": "31 dekabr",
+      "kind": "no-hire",
+      "t": "Yeni agent götürülmür",
+      "why": "Yeni bacarıq tələb edən iki real açıq iş yoxdur."
+    },
     {
       "date": "30 dekabr",
       "kind": "order",
@@ -307,24 +316,6 @@
       "kind": "stop",
       "t": "Heyvanların Səsi bu sessiyada iş almır",
       "why": "Kodu ayrı məxfi repozitoriyadadır; burada onun faylı yoxdur."
-    },
-    {
-      "date": "29 dekabr",
-      "kind": "no-hire",
-      "t": "Yeni agent götürülmür",
-      "why": "Bütün açıq işlərin sahibi var; qalanları səni və ya Apple-ı gözləyir."
-    },
-    {
-      "date": "29 dekabr",
-      "kind": "order",
-      "t": "monetization-designer və ai-engineer istirahətdədir",
-      "why": "30 gündən çoxdur Tower Clash-da işləri yoxdur; ai-engineer-in işi 1.0.1-də qayıdır."
-    },
-    {
-      "date": "28 dekabr",
-      "kind": "order",
-      "t": "Əsas hədəf: Tower Clash-ı App Store-a çıxarmaq",
-      "why": "Bunu sən istədin. İlk dörd iş yalnız buna xidmət edir."
     }
   ]
 }
