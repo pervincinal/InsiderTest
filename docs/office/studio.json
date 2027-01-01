@@ -199,7 +199,7 @@
       "game": "tower-clash",
       "id": "REJ-8 / SUBMIT-27",
       "t": "Video çəkmək, Apple-a hazır cavabı göndərmək, build 27-ni seçib Resubmit (bələdçinin 7-ci addımı)",
-      "why": "Buraxılışa gedən yeganə yol budur. Bayram günləri Apple yoxlaması gec gələ bilər, amma göndəriş növbədə gözləyir. Ona görə gözləməyə səbəb yoxdur.",
+      "why": "Buraxılışa gedən yeganə yol budur. Göndəriş növbədə gözləyir, gözləməyə səbəb yoxdur.",
       "own": [
         "stakeholder"
       ]
@@ -245,6 +245,30 @@
     }
   ],
   "decisions": [
+    {
+      "date": "1 yanvar",
+      "kind": "order",
+      "t": "Bu gün yenə sakit gündür. Komanda üçün iş yoxdur, açıq işlərin hamısı səndədir",
+      "why": "67d9de6-dan sonra commit və sənin yeni mesajın yoxdur. aa25390-da 10 CI işinin hamısı yaşıldır."
+    },
+    {
+      "date": "1 yanvar",
+      "kind": "stop",
+      "t": "Yeni il üçün müəllif hüququ ilini dəyişmirik",
+      "why": "Mağaza mətnindəki © 2026 hüququn alındığı ildir; saytda və oyunun About kartında © sətri yoxdur."
+    },
+    {
+      "date": "1 yanvar",
+      "kind": "order",
+      "t": "Yeni il gündəlik və həftəlik yarışları pozmur",
+      "why": "Gün nömrəsi UTC ilə hesablanır; il keçidi testlərdə var (daily.test.ts, weekly.test.ts)."
+    },
+    {
+      "date": "1 yanvar",
+      "kind": "no-hire",
+      "t": "Yeni agent götürülmür; yalnız monetization-designer və ai-engineer istirahətdədir",
+      "why": "Son işləri 6 və 28 noyabrdadır; digər rollar 30 günə çatmayıb."
+    },
     {
       "date": "31 dekabr",
       "kind": "order",
@@ -292,30 +316,6 @@
       "kind": "order",
       "t": "Bu gün: əvvəl bələdçi, sonra məxfilik səhifəsi, sonra sənin telefon yoxlaman və yenidən göndərişin",
       "why": "Vərəqi 1.0.1-ə köçürdün. Bələdçi hələ onu istəyir. Məxfilik səhifəsi Apple-a cavabla ziddiyyət təşkil edir."
-    },
-    {
-      "date": "29 dekabr",
-      "kind": "order",
-      "t": "1.0.0 = build 27, dəyişmədən; sınaqdan sonrakı bütün dəyişikliklər 1.0.1-də",
-      "why": "Hər dəyişiklik yeni build və yeni yoxlama deməkdir. Vərəqdən asılı işlər onunla gedir."
-    },
-    {
-      "date": "29 dekabr",
-      "kind": "order",
-      "t": "11-ci addım (sıfırlama) hələ edilmir",
-      "why": "Sıfırlama açıq səviyyələri bağlayır və 1.0.1 vərəqini çətinləşdirir."
-    },
-    {
-      "date": "29 dekabr",
-      "kind": "stop",
-      "t": "App Store statusu yalnız sənin addımından sonra oxunur, hər sakit gün yox",
-      "why": "Cavabı Apple yox, sən gözləyirsən (§10.4)."
-    },
-    {
-      "date": "29 dekabr",
-      "kind": "stop",
-      "t": "Heyvanların Səsi bu sessiyada iş almır",
-      "why": "Kodu ayrı məxfi repozitoriyadadır; burada onun faylı yoxdur."
     }
   ]
 }
