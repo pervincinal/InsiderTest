@@ -199,7 +199,7 @@
       "game": "tower-clash",
       "id": "REJ-8 / SUBMIT-27",
       "t": "Video çəkmək, Apple-a hazır cavabı göndərmək, build 27-ni seçib Resubmit (bələdçinin 7-ci addımı)",
-      "why": "Buraxılışa gedən yeganə yol budur. Göndəriş növbədə gözləyir, gözləməyə səbəb yoxdur.",
+      "why": "Buraxılışa gedən yeganə yol budur. Cavab mətni hazırdır, yalnız kopyala-yapışdır.",
       "own": [
         "stakeholder"
       ]
@@ -246,6 +246,36 @@
   ],
   "decisions": [
     {
+      "date": "2 yanvar",
+      "kind": "order",
+      "t": "Bu gün yenə sakit gündür, dördüncü gün ardıcıl. Açıq işlərin hamısı səndədir",
+      "why": "e46e202-dən sonra commit və sənin mesajın yoxdur. aa25390-da CI-ın 10 işi yaşıldır."
+    },
+    {
+      "date": "2 yanvar",
+      "kind": "stop",
+      "t": "Bələdçini yenidən yazmırıq: o, artıq bir səhifəlik siyahıdır və cavab mətni hazırdır",
+      "why": "Bələdçi 21 sətirdir, 29 dekabrda qısaldılıb. Onun mane olduğunu göstərən mesaj yoxdur."
+    },
+    {
+      "date": "2 yanvar",
+      "kind": "order",
+      "t": "Hesabata bir sətir: bələdçidə səni dayandıran addım varsa, yalnız nömrəsini yaz",
+      "why": "Komandaya iş yaratmır, sənə bir sətirlik yol açır."
+    },
+    {
+      "date": "2 yanvar",
+      "kind": "order",
+      "t": "Apple-ın cavabsız rəddi neçə gündən sonra bağladığı sənədlərimizdə yoxdur; müddət uydurmuruq",
+      "why": "§10.4 yalnız \"Unresolved Issues\" vəziyyətini və Resubmit-ə qədər video əlavəsini yazır."
+    },
+    {
+      "date": "2 yanvar",
+      "kind": "no-hire",
+      "t": "Yeni agent götürülmür",
+      "why": "Açıq işlər sənin və Apple-ın əlindədir."
+    },
+    {
       "date": "1 yanvar",
       "kind": "order",
       "t": "Bu gün yenə sakit gündür. Komanda üçün iş yoxdur, açıq işlərin hamısı səndədir",
@@ -286,36 +316,6 @@
       "kind": "no-hire",
       "t": "Yeni agent götürülmür",
       "why": "Yeni bacarıq tələb edən iki real açıq iş yoxdur."
-    },
-    {
-      "date": "30 dekabr",
-      "kind": "order",
-      "t": "Bu gün sakit gündür. Yalnız studiya kartındakı köhnə mətn düzəlir, qalan işlər səni gözləyir",
-      "why": "Açıq işlərin hamısı səndədir (AUD-Q1, REJ-8 / SUBMIT-27). CI aa25390-da 10 işin hamısı yaşıldır."
-    },
-    {
-      "date": "30 dekabr",
-      "kind": "stop",
-      "t": "TestFlight-dakı 'What to Test' mətnində BƏRPA ET sətri indi düzəlmir",
-      "why": "Bələdçi bu mətnə istinad etmir; sətir yalnız mətn yenidən yapışdırılanda vacibdir."
-    },
-    {
-      "date": "30 dekabr",
-      "kind": "stop",
-      "t": "1.0.1 və marketinq işləri təkrar göndərişdən əvvəl başlamır",
-      "why": "HOLD-101: 1.0.0 dəyişməz build 27-dir."
-    },
-    {
-      "date": "30 dekabr",
-      "kind": "no-hire",
-      "t": "Yeni agent götürülmür",
-      "why": "İki real açıq iş tələb edən yeni bacarıq yoxdur. Açıq işlər səndədir."
-    },
-    {
-      "date": "29 dekabr",
-      "kind": "order",
-      "t": "Bu gün: əvvəl bələdçi, sonra məxfilik səhifəsi, sonra sənin telefon yoxlaman və yenidən göndərişin",
-      "why": "Vərəqi 1.0.1-ə köçürdün. Bələdçi hələ onu istəyir. Məxfilik səhifəsi Apple-a cavabla ziddiyyət təşkil edir."
     }
   ]
 }

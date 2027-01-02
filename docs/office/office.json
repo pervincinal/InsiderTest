@@ -1,6 +1,6 @@
 {
   "board": {
-    "title": "Lövhə · 1 yanvar, gün 105",
+    "title": "Lövhə · 2 yanvar, gün 106",
     "stats": [
       {
         "b": "build 27",
@@ -23,7 +23,7 @@
         "s": "rədd (2.1, məlumat lazımdır); cavab və video səndə"
       }
     ],
-    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 103–105). Statuslar 1 yanvar vəziyyətidir."
+    "footer": "Mənbə: <code>.claude/agents/*.md</code> rol faylları, <code>docs/BACKLOG.md</code> və son hesabatlar (gün 104–106). Statuslar 2 yanvar vəziyyətidir."
   },
   "team": [
     {
@@ -42,11 +42,11 @@
         "build nömrəsi, commit və push"
       ],
       "recent": [
+        "Gün 106: sakit gün (Devil's Advocate); bələdçi dəyişmir — bir addımda dayanmısansa, nömrəsini yaz; zəncir c109 yaşıl.",
         "Gün 105: sakit gün (Devil's Advocate); il keçidi yoxlandı — heç nə pozulmur; zəncir c108 yaşıl.",
-        "Gün 104: sakit gün (Devil's Advocate) — bütün açıq işlər səndədir; bayram tövsiyəsi: hazır olanda göndər; zəncir c107 yaşıl.",
-        "Gün 103: sakit gün (Devil's Advocate) — bütün açıq işlər səndədir; studiya kartının köhnə mətni düzəldi; zəncir c106 yaşıl."
+        "Gün 104: sakit gün (Devil's Advocate) — bütün açıq işlər səndədir; bayram tövsiyəsi: hazır olanda göndər; zəncir c107 yaşıl."
       ],
-      "status": "Bu gün işlədi · sabah gün 106"
+      "status": "Bu gün işlədi · sabah gün 107"
     },
     {
       "id": "game-designer",
@@ -438,7 +438,7 @@
       ]
     },
     {
-      "title": "Gün 105 — bağlandı (1 yanvar)",
+      "title": "Gün 106 — bağlandı (2 yanvar)",
       "items": [
         {
           "id": "Sakit gün",
@@ -447,12 +447,12 @@
             "producer"
           ],
           "day": "bağlı",
-          "t": "İl keçidi yoxlandı: mağaza mətni və gündəlik yarışlar düzgündür; yoxlamalar yaşıl."
+          "t": "Komanda üçün bloklanmamış iş yoxdur; yoxlamalar yaşıl."
         }
       ]
     },
     {
-      "title": "Gün 106",
+      "title": "Gün 107",
       "items": [
         {
           "id": "CI",
@@ -460,7 +460,7 @@
           "own": [
             "producer"
           ],
-          "day": "gün 106",
+          "day": "gün 107",
           "t": "Sakit rejim: CI izləmə — MM-15 və playtest gözlənilir."
         },
         {
